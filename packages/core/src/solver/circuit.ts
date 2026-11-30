@@ -27,7 +27,12 @@ export interface SolverOptions {
    * ground from making the matrix singular. Use 0 to disable it.
    */
   gmin?: number;
+  /** Time step of the transient analysis in seconds. Default: 1 / 48000. */
+  dt?: number;
 }
+
+/** Default time step of the transient analysis: one sample at 48 kHz. */
+export const DEFAULT_DT = 1 / 48000;
 
 /** A component of the circuit, with its resolved parameters and its pins mapped to nodes. */
 interface Instance {
@@ -248,6 +253,10 @@ export class CircuitSolver {
   private readonly instances = new Map<string, Instance>();
   private readonly netIndex = new Map<string, number>();
   private readonly gmin: number;
+  private readonly dt: number;
+  /** All components as an array, to loop without creating iterators in the audio path. */
+  private list: Instance[] = [];
+  private stepCount = 0;
   private readonly ws: Workspace = {
     n: 0,
     size: 0,
@@ -268,6 +277,11 @@ export class CircuitSolver {
       throw new RangeError(`gmin must be a finite number >= 0, got ${gmin}`);
     }
     this.gmin = gmin;
+    const dt = options.dt ?? DEFAULT_DT;
+    if (!Number.isFinite(dt) || dt <= 0) {
+      throw new RangeError(`dt must be a finite number > 0, got ${dt}`);
+    }
+    this.dt = dt;
 
     this.addComponents(circuit, registry);
     this.connectNets(circuit);
@@ -385,9 +399,10 @@ export class CircuitSolver {
   /** Counts the voltage sources, then sizes the arrays of the workspace. */
   private allocate(): void {
     const ctx = this.matrixCtx;
+    this.list = [...this.instances.values()];
     ctx.dry = true;
     let total = 0;
-    for (const inst of this.instances.values()) {
+    for (const inst of this.list) {
       ctx.use(inst);
       inst.plugin.model.stampMatrix(ctx);
       inst.vsBase = total;
@@ -410,7 +425,7 @@ export class CircuitSolver {
     const ctx = this.matrixCtx;
     ws.a.fill(0);
     ctx.dt = dt;
-    for (const inst of this.instances.values()) {
+    for (const inst of this.list) {
       ctx.use(inst);
       inst.plugin.model.stampMatrix(ctx);
       if (ctx.localVs !== inst.vsCount) {
@@ -436,16 +451,45 @@ export class CircuitSolver {
     ws.z.fill(0);
     ctx.time = time;
     ctx.dt = dt;
-    for (const inst of this.instances.values()) {
+    for (let i = 0; i < this.list.length; i++) {
+      const inst = this.list[i]!;
       ctx.use(inst);
       inst.plugin.model.stampRhs(ctx);
     }
     luSolve(factor, ws.z, ws.x);
   }
 
-  /** Solves the DC operating point (capacitors open, time 0). */
+  /**
+   * Solves the DC operating point (capacitors open, time 0) and makes it the starting state of the
+   * transient analysis: the time goes back to 0 and the state of every component is reset.
+   */
   solveDc(): void {
+    this.stepCount = 0;
+    for (const inst of this.list) inst.state.fill(0);
     this.solve(0, Infinity);
+    this.ws.xPrev.set(this.ws.x);
+  }
+
+  /**
+   * Advances the transient analysis by one time step (`dt`). Without a previous `solveDc` it starts
+   * from zero volts everywhere (uncharged capacitors). Does not allocate memory.
+   */
+  step(): void {
+    this.stepCount++;
+    const dt = this.dt;
+    this.solve(this.stepCount * dt, dt);
+    const ctx = this.rhsCtx;
+    for (let i = 0; i < this.list.length; i++) {
+      const inst = this.list[i]!;
+      ctx.use(inst);
+      inst.plugin.model.commit?.(ctx);
+    }
+    this.ws.xPrev.set(this.ws.x);
+  }
+
+  /** Time of the last solve in seconds (0 after `solveDc`). */
+  get time(): number {
+    return this.stepCount * this.dt;
   }
 
   /** Voltage of a net in volts, from the last solve. `gnd` is always 0. */
