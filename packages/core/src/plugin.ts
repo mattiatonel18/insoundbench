@@ -1,8 +1,8 @@
 /**
  * Component plugin API. See docs/plugin-api.md.
  *
- * PROVISIONAL: the solver contract (`DeviceModel`, `StampContext`) will be validated in Phase 1 and
- * may change before 1.0.
+ * PROVISIONAL: the solver contract (`DeviceModel`, `MatrixContext`, `RhsContext`) is being
+ * validated in Phase 1 and may still change before 1.0.
  */
 import type { ParamValue, Point } from './format';
 
@@ -57,26 +57,27 @@ export interface SymbolDefinition {
   svg: string;
 }
 
-/**
- * What a model sees and does during one solver iteration. Pins are referred to by pin id; the
- * solver maps them to circuit nodes. Voltages are relative to ground.
- */
-export interface StampContext {
-  /** Time step in seconds. */
+/** What both phases of a model can see. Pins are referred to by pin id; voltages are relative to ground. */
+export interface ModelContext {
+  /** Time step in seconds. It is `Infinity` during DC analysis (capacitors then act as open circuits). */
   readonly dt: number;
-  /** Per-instance state (for example the previous capacitor current). Read and write. */
-  readonly state: Float64Array;
   param(id: string): ParamValue;
   numberParam(id: string): number;
-  /** Voltage of a pin at the current iteration. */
+  /** Voltage of a pin at the current iteration (the last solution; 0 before the first solve). */
   voltage(pin: string): number;
-  /** Voltage of a pin at the previous time step. */
-  previousVoltage(pin: string): number;
+}
+
+/**
+ * Context of `stampMatrix`: the part of the equations that stays the same from one sample to the
+ * next. Only structure and conductances are written here, never values that change over time.
+ */
+export interface MatrixContext extends ModelContext {
   /** Adds a conductance between two pins. */
   addConductance(pinA: string, pinB: string, siemens: number): void;
-  /** Adds a current source: `amps` flows through the device from `fromPin` to `toPin`. */
-  addCurrent(fromPin: string, toPin: string, amps: number): void;
-  /** Adds a voltage-controlled current source (current out of `outPlus` into `outMinus`). */
+  /**
+   * Adds a voltage-controlled current source: the current `siemens * (V(inPlus) - V(inMinus))`
+   * flows through the device from `outPlus` to `outMinus`.
+   */
   addTransconductance(
     outPlus: string,
     outMinus: string,
@@ -84,19 +85,46 @@ export interface StampContext {
     inMinus: string,
     siemens: number,
   ): void;
-  /** Adds an ideal voltage source between two pins. */
-  addVoltageSource(plus: string, minus: string, volts: number): void;
+  /**
+   * Adds an ideal voltage source (`V(plus) - V(minus)` is set by `setVoltage`). Returns its local
+   * index, counting from 0 in call order. A model must always add the same number of sources.
+   */
+  addVoltageSource(plus: string, minus: string): number;
 }
 
+/**
+ * Context of `stampRhs`: the part that can change at every sample (sources, the history of
+ * reactive components). It never changes the matrix.
+ */
+export interface RhsContext extends ModelContext {
+  /** Time in seconds since the start of the simulation. */
+  readonly time: number;
+  /** Per-instance state (for example the previous capacitor current). Read and write. */
+  readonly state: Float64Array;
+  /** Voltage of a pin at the previous time step. */
+  previousVoltage(pin: string): number;
+  /** Adds a current source: `amps` flows through the device from `fromPin` to `toPin`. */
+  addCurrent(fromPin: string, toPin: string, amps: number): void;
+  /** Sets the voltage of a source added by `addVoltageSource`, by its local index. */
+  setVoltage(index: number, volts: number): void;
+}
+
+/**
+ * The model of a component, in two phases. For linear models the solver calls `stampMatrix` only
+ * when the circuit is compiled or when a parameter or the time step changes, and factorizes the
+ * matrix then. After that, each sample only needs `stampRhs` and a cheap solve.
+ */
 export interface DeviceModel {
   /** True if the model needs Newton-Raphson iterations (diodes, op-amps in saturation). */
   readonly nonlinear: boolean;
   /** Number of state values the model keeps per instance. */
   readonly stateSize: number;
-  /** Writes the model into the circuit equations for the current iteration. */
-  stamp(ctx: StampContext): void;
+  /** Writes the constant part of the model (see `MatrixContext`). */
+  stampMatrix(ctx: MatrixContext): void;
+  /** Writes the part that changes at every sample (see `RhsContext`). */
+  stampRhs(ctx: RhsContext): void;
   /** Called once the time step has converged, to update the state. */
-  commit?(ctx: StampContext): void;
+  commit?(ctx: RhsContext): void;
 }
 
 export interface ComponentPlugin {

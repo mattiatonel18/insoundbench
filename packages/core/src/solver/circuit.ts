@@ -1,0 +1,492 @@
+/**
+ * Circuit compiler and modified nodal analysis (MNA) solver.
+ *
+ * Unknowns are ordered as [node voltages..., voltage-source branch currents...]. Ground is not an
+ * unknown. A voltage source carries the current flowing from its `plus` pin through the source to
+ * its `minus` pin (SPICE convention), so a battery that delivers power has a negative current.
+ */
+import { GROUND_NET, SUBCIRCUIT_TYPE_PREFIX } from '../format';
+import type { CircuitDefinition, ParamValue } from '../format';
+import type {
+  ComponentPlugin,
+  MatrixContext,
+  ParamDefinition,
+  PluginRegistry,
+  RhsContext,
+} from '../plugin';
+import { CircuitError } from './errors';
+import { luFactor, luSolve } from './matrix';
+import type { LuFactorization } from './matrix';
+
+/** Default conductance from every node to ground, in siemens (1 pS). Keeps floating nodes at 0 V. */
+export const DEFAULT_GMIN = 1e-12;
+
+export interface SolverOptions {
+  /**
+   * Conductance added from every node to ground. A tiny value stops sub-networks without a path to
+   * ground from making the matrix singular. Use 0 to disable it.
+   */
+  gmin?: number;
+}
+
+/** A component of the circuit, with its resolved parameters and its pins mapped to nodes. */
+interface Instance {
+  readonly id: string;
+  readonly plugin: ComponentPlugin;
+  readonly params: Map<string, ParamValue>;
+  /** Node index by pin id. -1 is ground. */
+  readonly nodes: Map<string, number>;
+  readonly state: Float64Array;
+  /** Index of its first voltage source among all voltage sources of the circuit. */
+  vsBase: number;
+  vsCount: number;
+}
+
+/** Arrays shared by the solver and the model contexts. Sized once the circuit is compiled. */
+interface Workspace {
+  /** Number of node unknowns (without ground). */
+  n: number;
+  /** Total number of unknowns: nodes plus voltage-source currents. */
+  size: number;
+  a: Float64Array;
+  z: Float64Array;
+  x: Float64Array;
+  xPrev: Float64Array;
+}
+
+function pinNode(inst: Instance, pin: string): number {
+  const node = inst.nodes.get(pin);
+  if (node === undefined) {
+    throw new Error(`Component ${inst.id} (${inst.plugin.id}) has no pin "${pin}"`);
+  }
+  return node;
+}
+
+function paramValue(inst: Instance, id: string): ParamValue {
+  const value = inst.params.get(id);
+  if (value === undefined) {
+    throw new Error(`Component ${inst.id} (${inst.plugin.id}) has no parameter "${id}"`);
+  }
+  return value;
+}
+
+function numberParam(inst: Instance, id: string): number {
+  const value = paramValue(inst, id);
+  if (typeof value !== 'number') {
+    throw new Error(`Parameter "${id}" of component ${inst.id} is not a number`);
+  }
+  return value;
+}
+
+function nodeVoltage(values: Float64Array, node: number): number {
+  return node < 0 ? 0 : values[node]!;
+}
+
+class MatrixCtx implements MatrixContext {
+  dt = Infinity;
+  /** When true, only voltage sources are counted and nothing is written. */
+  dry = false;
+  /** Voltage sources added so far by the current instance. */
+  localVs = 0;
+  private current: Instance | undefined;
+  private readonly ws: Workspace;
+
+  constructor(ws: Workspace) {
+    this.ws = ws;
+  }
+
+  use(inst: Instance): void {
+    this.current = inst;
+    this.localVs = 0;
+  }
+
+  private get inst(): Instance {
+    if (this.current === undefined) throw new Error('No component selected');
+    return this.current;
+  }
+
+  private add(row: number, col: number, value: number): void {
+    if (row < 0 || col < 0) return;
+    const k = row * this.ws.size + col;
+    this.ws.a[k] = this.ws.a[k]! + value;
+  }
+
+  param(id: string): ParamValue {
+    return paramValue(this.inst, id);
+  }
+
+  numberParam(id: string): number {
+    return numberParam(this.inst, id);
+  }
+
+  voltage(pin: string): number {
+    return nodeVoltage(this.ws.x, pinNode(this.inst, pin));
+  }
+
+  addConductance(pinA: string, pinB: string, siemens: number): void {
+    if (this.dry) return;
+    const a = pinNode(this.inst, pinA);
+    const b = pinNode(this.inst, pinB);
+    this.add(a, a, siemens);
+    this.add(b, b, siemens);
+    this.add(a, b, -siemens);
+    this.add(b, a, -siemens);
+  }
+
+  addTransconductance(
+    outPlus: string,
+    outMinus: string,
+    inPlus: string,
+    inMinus: string,
+    siemens: number,
+  ): void {
+    if (this.dry) return;
+    const op = pinNode(this.inst, outPlus);
+    const om = pinNode(this.inst, outMinus);
+    const ip = pinNode(this.inst, inPlus);
+    const im = pinNode(this.inst, inMinus);
+    this.add(op, ip, siemens);
+    this.add(op, im, -siemens);
+    this.add(om, ip, -siemens);
+    this.add(om, im, siemens);
+  }
+
+  addVoltageSource(plus: string, minus: string): number {
+    const local = this.localVs++;
+    if (this.dry) return local;
+    const p = pinNode(this.inst, plus);
+    const m = pinNode(this.inst, minus);
+    const row = this.ws.n + this.inst.vsBase + local;
+    this.add(row, p, 1);
+    this.add(row, m, -1);
+    this.add(p, row, 1);
+    this.add(m, row, -1);
+    return local;
+  }
+}
+
+class RhsCtx implements RhsContext {
+  dt = Infinity;
+  time = 0;
+  private current: Instance | undefined;
+  private readonly ws: Workspace;
+
+  constructor(ws: Workspace) {
+    this.ws = ws;
+  }
+
+  use(inst: Instance): void {
+    this.current = inst;
+  }
+
+  private get inst(): Instance {
+    if (this.current === undefined) throw new Error('No component selected');
+    return this.current;
+  }
+
+  get state(): Float64Array {
+    return this.inst.state;
+  }
+
+  param(id: string): ParamValue {
+    return paramValue(this.inst, id);
+  }
+
+  numberParam(id: string): number {
+    return numberParam(this.inst, id);
+  }
+
+  voltage(pin: string): number {
+    return nodeVoltage(this.ws.x, pinNode(this.inst, pin));
+  }
+
+  previousVoltage(pin: string): number {
+    return nodeVoltage(this.ws.xPrev, pinNode(this.inst, pin));
+  }
+
+  addCurrent(fromPin: string, toPin: string, amps: number): void {
+    const from = pinNode(this.inst, fromPin);
+    const to = pinNode(this.inst, toPin);
+    if (from >= 0) this.ws.z[from] = this.ws.z[from]! - amps;
+    if (to >= 0) this.ws.z[to] = this.ws.z[to]! + amps;
+  }
+
+  setVoltage(index: number, volts: number): void {
+    const inst = this.inst;
+    if (!Number.isInteger(index) || index < 0 || index >= inst.vsCount) {
+      throw new RangeError(`Component ${inst.id} has no voltage source with index ${index}`);
+    }
+    this.ws.z[this.ws.n + inst.vsBase + index] = volts;
+  }
+}
+
+/** Throws `CircuitError('invalid-param')` if `value` is not valid for `def`. */
+export function checkParam(owner: string, def: ParamDefinition, value: ParamValue): void {
+  const fail = (why: string): never => {
+    throw new CircuitError('invalid-param', `Parameter "${def.id}" of ${owner}: ${why}`);
+  };
+  if (def.kind === 'boolean') {
+    if (typeof value !== 'boolean') fail('expected true or false');
+  } else if (def.kind === 'choice') {
+    if (typeof value !== 'string' || !(def.choices ?? []).includes(value)) {
+      fail(`expected one of: ${(def.choices ?? []).join(', ')}`);
+    }
+  } else {
+    if (typeof value !== 'number' || !Number.isFinite(value)) fail('expected a finite number');
+    const v = value as number;
+    if (def.min !== undefined && v < def.min) fail(`${v} is below the minimum ${def.min}`);
+    if (def.max !== undefined && v > def.max) fail(`${v} is above the maximum ${def.max}`);
+  }
+}
+
+/**
+ * A compiled circuit that can be solved. The constructor checks the description and maps nets to
+ * nodes; it throws `CircuitError` for any problem it finds. Changing a parameter with `setParam`
+ * does not recompile: the matrix is rebuilt and factorized again at the next solve.
+ */
+export class CircuitSolver {
+  private readonly instances = new Map<string, Instance>();
+  private readonly netIndex = new Map<string, number>();
+  private readonly gmin: number;
+  private readonly ws: Workspace = {
+    n: 0,
+    size: 0,
+    a: new Float64Array(0),
+    z: new Float64Array(0),
+    x: new Float64Array(0),
+    xPrev: new Float64Array(0),
+  };
+  private readonly matrixCtx = new MatrixCtx(this.ws);
+  private readonly rhsCtx = new RhsCtx(this.ws);
+  private factor: LuFactorization | null = null;
+  private factoredDt = Number.NaN;
+  private dirty = true;
+
+  constructor(circuit: CircuitDefinition, registry: PluginRegistry, options: SolverOptions = {}) {
+    const gmin = options.gmin ?? DEFAULT_GMIN;
+    if (!Number.isFinite(gmin) || gmin < 0) {
+      throw new RangeError(`gmin must be a finite number >= 0, got ${gmin}`);
+    }
+    this.gmin = gmin;
+
+    this.addComponents(circuit, registry);
+    this.connectNets(circuit);
+    this.allocate();
+  }
+
+  private addComponents(circuit: CircuitDefinition, registry: PluginRegistry): void {
+    for (const c of circuit.components) {
+      if (this.instances.has(c.id)) {
+        throw new CircuitError('duplicate-component', `Duplicate component id "${c.id}"`);
+      }
+      if (c.type.startsWith(SUBCIRCUIT_TYPE_PREFIX)) {
+        throw new CircuitError(
+          'subcircuit-not-flattened',
+          `Component ${c.id} is a subcircuit instance (${c.type}); flatten the circuit first`,
+        );
+      }
+      const plugin = registry.get(c.type);
+      if (plugin === undefined) {
+        throw new CircuitError(
+          'unknown-component-type',
+          `Component ${c.id}: unknown type ${c.type}`,
+        );
+      }
+      if (plugin.model.nonlinear) {
+        throw new CircuitError(
+          'unsupported-model',
+          `Component ${c.id} (${c.type}) is nonlinear, which is not supported yet`,
+        );
+      }
+
+      const params = new Map<string, ParamValue>();
+      for (const def of plugin.params) params.set(def.id, def.default);
+      for (const [id, value] of Object.entries(c.params ?? {})) {
+        const def = plugin.params.find((p) => p.id === id);
+        if (def === undefined) {
+          throw new CircuitError('invalid-param', `Component ${c.id}: unknown parameter "${id}"`);
+        }
+        checkParam(`component ${c.id}`, def, value);
+        params.set(id, value);
+      }
+
+      this.instances.set(c.id, {
+        id: c.id,
+        plugin,
+        params,
+        nodes: new Map(),
+        state: new Float64Array(plugin.model.stateSize),
+        vsBase: 0,
+        vsCount: 0,
+      });
+    }
+  }
+
+  private connectNets(circuit: CircuitDefinition): void {
+    let nodeCount = 0;
+    let hasGround = false;
+
+    for (const net of circuit.nets) {
+      if (this.netIndex.has(net.id)) {
+        throw new CircuitError('duplicate-net', `Duplicate net id "${net.id}"`);
+      }
+      let node: number;
+      if (net.id === GROUND_NET) {
+        node = -1;
+        hasGround = true;
+      } else {
+        node = nodeCount++;
+      }
+      this.netIndex.set(net.id, node);
+
+      for (const ref of net.pins) {
+        const inst = this.instances.get(ref.component);
+        if (inst === undefined) {
+          throw new CircuitError(
+            'unknown-component',
+            `Net ${net.id} refers to unknown component "${ref.component}"`,
+          );
+        }
+        if (!inst.plugin.pins.some((p) => p.id === ref.pin)) {
+          throw new CircuitError(
+            'unknown-pin',
+            `Net ${net.id}: component ${ref.component} (${inst.plugin.id}) has no pin "${ref.pin}"`,
+          );
+        }
+        if (inst.nodes.has(ref.pin)) {
+          throw new CircuitError(
+            'pin-in-multiple-nets',
+            `Pin ${ref.component}.${ref.pin} appears more than once in the nets`,
+          );
+        }
+        inst.nodes.set(ref.pin, node);
+      }
+    }
+
+    if (!hasGround) {
+      throw new CircuitError('no-ground', `The circuit has no ground net ("${GROUND_NET}")`);
+    }
+    for (const inst of this.instances.values()) {
+      for (const pin of inst.plugin.pins) {
+        if (!inst.nodes.has(pin.id)) {
+          throw new CircuitError(
+            'pin-not-connected',
+            `Pin ${inst.id}.${pin.id} is not connected to any net`,
+          );
+        }
+      }
+    }
+    if (nodeCount === 0) {
+      throw new CircuitError('empty-circuit', 'The circuit has no node other than ground');
+    }
+    this.ws.n = nodeCount;
+  }
+
+  /** Counts the voltage sources, then sizes the arrays of the workspace. */
+  private allocate(): void {
+    const ctx = this.matrixCtx;
+    ctx.dry = true;
+    let total = 0;
+    for (const inst of this.instances.values()) {
+      ctx.use(inst);
+      inst.plugin.model.stampMatrix(ctx);
+      inst.vsBase = total;
+      inst.vsCount = ctx.localVs;
+      total += inst.vsCount;
+    }
+    ctx.dry = false;
+
+    const ws = this.ws;
+    ws.size = ws.n + total;
+    ws.a = new Float64Array(ws.size * ws.size);
+    ws.z = new Float64Array(ws.size);
+    ws.x = new Float64Array(ws.size);
+    ws.xPrev = new Float64Array(ws.size);
+  }
+
+  /** Builds the matrix for time step `dt` and factorizes it. */
+  private refactor(dt: number): LuFactorization {
+    const ws = this.ws;
+    const ctx = this.matrixCtx;
+    ws.a.fill(0);
+    ctx.dt = dt;
+    for (const inst of this.instances.values()) {
+      ctx.use(inst);
+      inst.plugin.model.stampMatrix(ctx);
+      if (ctx.localVs !== inst.vsCount) {
+        throw new Error(`Component ${inst.id} changed its number of voltage sources`);
+      }
+    }
+    for (let i = 0; i < ws.n; i++) {
+      ws.a[i * ws.size + i] = ws.a[i * ws.size + i]! + this.gmin;
+    }
+    this.factor = luFactor(ws.a, ws.size);
+    this.factoredDt = dt;
+    this.dirty = false;
+    return this.factor;
+  }
+
+  private solve(time: number, dt: number): void {
+    const factor =
+      this.dirty || this.factor === null || this.factoredDt !== dt
+        ? this.refactor(dt)
+        : this.factor;
+    const ws = this.ws;
+    const ctx = this.rhsCtx;
+    ws.z.fill(0);
+    ctx.time = time;
+    ctx.dt = dt;
+    for (const inst of this.instances.values()) {
+      ctx.use(inst);
+      inst.plugin.model.stampRhs(ctx);
+    }
+    luSolve(factor, ws.z, ws.x);
+  }
+
+  /** Solves the DC operating point (capacitors open, time 0). */
+  solveDc(): void {
+    this.solve(0, Infinity);
+  }
+
+  /** Voltage of a net in volts, from the last solve. `gnd` is always 0. */
+  netVoltage(netId: string): number {
+    const node = this.netIndex.get(netId);
+    if (node === undefined) throw new CircuitError('unknown-net', `Unknown net "${netId}"`);
+    return nodeVoltage(this.ws.x, node);
+  }
+
+  /**
+   * Current of a voltage source of a component, in amperes, from the last solve. It flows from the
+   * `plus` pin through the source to the `minus` pin.
+   */
+  branchCurrent(componentId: string, index = 0): number {
+    const inst = this.getInstance(componentId);
+    if (!Number.isInteger(index) || index < 0 || index >= inst.vsCount) {
+      throw new RangeError(`Component ${componentId} has no voltage source with index ${index}`);
+    }
+    return this.ws.x[this.ws.n + inst.vsBase + index]!;
+  }
+
+  /** Changes a parameter. The circuit is not recompiled; the matrix is rebuilt at the next solve. */
+  setParam(componentId: string, paramId: string, value: ParamValue): void {
+    const inst = this.getInstance(componentId);
+    const def = inst.plugin.params.find((p) => p.id === paramId);
+    if (def === undefined) {
+      throw new CircuitError(
+        'invalid-param',
+        `Component ${componentId}: unknown parameter "${paramId}"`,
+      );
+    }
+    checkParam(`component ${componentId}`, def, value);
+    inst.params.set(paramId, value);
+    this.dirty = true;
+  }
+
+  private getInstance(componentId: string): Instance {
+    const inst = this.instances.get(componentId);
+    if (inst === undefined) {
+      throw new CircuitError('unknown-component', `Unknown component "${componentId}"`);
+    }
+    return inst;
+  }
+}
