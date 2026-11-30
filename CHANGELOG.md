@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Dense LU linear solver with partial pivoting (`packages/core/src/solver/matrix.ts`).
 - Circuit compiler and DC solver (modified nodal analysis) with resistor, voltage source and current source components.
 - Plugin API: separate `stampMatrix` / `stampRhs` phases and simulation time in the model context (still provisional).
+- Transient analysis (`step()`) with trapezoidal integration, a capacitor and a sine source. RC filters match the formulas within 1 % up to fs/20.
 
 ## [0.0.2] - 2026-11-30
 
