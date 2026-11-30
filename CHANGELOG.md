@@ -14,3 +14,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 - Initial repository files: license (GPL-3.0-or-later), README (English and Italian), contribution guide, code of conduct.
+- GitHub Actions workflow that runs lint, typecheck, tests and build on every pull request and push to `main`.
