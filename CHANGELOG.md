@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- Dense LU linear solver with partial pivoting (`packages/core/src/solver/matrix.ts`).
 
 ## [0.0.2] - 2026-11-30
 
