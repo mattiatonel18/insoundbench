@@ -16,23 +16,16 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      # No dependency cache yet: setup-node's pnpm cache needs a committed pnpm-lock.yaml.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
+          cache: pnpm
 
-      # There is no pnpm-lock.yaml in the repository yet, so the lockfile cannot be frozen.
-      - run: pnpm install --no-frozen-lockfile
-
-      # Lets us download the generated lockfile and commit it.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pnpm-lock
-          path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
 
       - run: pnpm lint
       - run: pnpm typecheck
