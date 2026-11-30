@@ -1,0 +1,132 @@
+# Circuit file format (version 1)
+
+A circuit file is a UTF-8 JSON document that describes one pedal: its circuit, reusable
+subcircuits, front panel and drawing. The TypeScript types in
+[`packages/core/src/format.ts`](../packages/core/src/format.ts) are the reference; this document
+explains them.
+
+## Principles
+
+- **Simulation and drawing are separate.** `circuit` and `subcircuits` hold what the solver needs;
+  `layout` holds what only the editor needs. A circuit imported from SPICE can have no layout.
+- **Values are SI numbers.** Resistance in ohm, capacitance in farad, voltage in volt
+  (`10000`, `1.6e-8`). Notations such as `10k` or `16n` belong to the user interface only.
+- **Component types are namespaced.** `core/resistor` is built in; third-party types use their own
+  namespace (for example `acme/fuzz`).
+- **Readers are tolerant.** They ignore unknown fields and reject files whose `formatVersion` is
+  higher than the one they support.
+
+## Top-level structure
+
+| Field           | Required | Description                                                          |
+| --------------- | -------- | -------------------------------------------------------------------- |
+| `format`        | yes      | Always `"insoundbench-circuit"`.                                     |
+| `formatVersion` | yes      | Integer, currently `1`.                                              |
+| `meta`          | yes      | `name`, optional `description`, `author`, `license` (SPDX id).       |
+| `circuit`       | yes      | The top-level circuit: `components` and `nets`.                      |
+| `subcircuits`   | no       | Reusable definitions by id (see below).                              |
+| `panel`         | no       | Front panel controls. If missing, a panel is generated automatically. |
+| `layout`        | no       | Drawing data by definition: `@main` or a subcircuit id.              |
+
+## Components
+
+```json
+{ "id": "R1", "type": "core/resistor", "params": { "resistance": 10000 } }
+```
+
+- `id` is unique inside its definition.
+- `type` is a plugin id, or `sub:<id>` for an instance of a subcircuit.
+- `params` are optional; missing values use the defaults declared by the component type
+  (see [plugin-api.md](plugin-api.md)).
+
+## Nets and ground
+
+A net is an electrical node. Every pin listed in a net is at the same voltage:
+
+```json
+{ "id": "out", "pins": [{ "component": "R1", "pin": "b" }, { "component": "C1", "pin": "a" }] }
+```
+
+The net id `gnd` is reserved for the ground (0 V) reference and needs no component. Connectivity
+always comes from `nets`; the wires in `layout` are only a drawing.
+
+## Subcircuits
+
+A subcircuit is a circuit with **ports** (connections to the outside, each bound to an inner net)
+and optional **exposed parameters** (inner component parameters that instances can set):
+
+```json
+"subcircuits": {
+  "gain-stage": {
+    "name": "Gain stage",
+    "components": [],
+    "nets": [],
+    "ports": [{ "id": "in", "net": "n_in" }, { "id": "out", "net": "n_out" }],
+    "params": [{ "id": "gain", "component": "P1", "param": "position" }]
+  }
+}
+```
+
+An instance is a normal component: `{ "id": "S1", "type": "sub:gain-stage", "params": { "gain": 0.5 } }`.
+Its pins are the ports of the definition. Subcircuits can contain other subcircuit instances; the
+hierarchy is flattened before simulation.
+
+## Front panel
+
+Each control drives one parameter of a component of the top-level circuit (for a subcircuit
+instance, one of its exposed parameters):
+
+```json
+"panel": {
+  "controls": [
+    { "id": "drive", "kind": "knob", "label": "Drive", "target": { "component": "P1", "param": "position" } },
+    { "id": "boost", "kind": "switch", "label": "Boost", "target": { "component": "SW1", "param": "closed" } }
+  ]
+}
+```
+
+`kind` is `knob`, `switch` or `button`. `position` (optional) places the control on the panel.
+
+## Layout
+
+`layout` maps a definition (`@main` for the top-level circuit, or a subcircuit id) to the placement
+of each component (`x`, `y`, `rotation` 0/90/180/270, optional `mirrored`) and to the polylines of
+the wires (`net` plus `points`).
+
+## Versioning
+
+`formatVersion` increases on every breaking change, together with a migration note in the
+changelog. Adding an optional field is not a breaking change.
+
+## Example: RC low-pass filter
+
+```json
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": { "name": "RC low-pass filter", "description": "First-order low-pass, cutoff about 1 kHz." },
+  "circuit": {
+    "components": [
+      { "id": "IN", "type": "core/input" },
+      { "id": "R1", "type": "core/resistor", "params": { "resistance": 10000 } },
+      { "id": "C1", "type": "core/capacitor", "params": { "capacitance": 1.6e-8 } },
+      { "id": "OUT", "type": "core/output" }
+    ],
+    "nets": [
+      { "id": "in", "pins": [{ "component": "IN", "pin": "signal" }, { "component": "R1", "pin": "a" }] },
+      { "id": "out", "pins": [{ "component": "R1", "pin": "b" }, { "component": "C1", "pin": "a" }, { "component": "OUT", "pin": "signal" }] },
+      { "id": "gnd", "pins": [{ "component": "C1", "pin": "b" }] }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "IN": { "x": 0, "y": 0, "rotation": 0 },
+        "R1": { "x": 100, "y": 0, "rotation": 0 },
+        "C1": { "x": 200, "y": 60, "rotation": 90 },
+        "OUT": { "x": 300, "y": 0, "rotation": 0 }
+      }
+    }
+  }
+}
+```
