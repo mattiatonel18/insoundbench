@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 - pnpm monorepo skeleton with the `core`, `audio` and `ui` packages, TypeScript, ESLint, Prettier and Vitest.
 - `circuits/` folder for example circuits.
+- `ui` package: Vite + Svelte web app with an empty page, an Italian/English language selector and the version in the footer.
 
 ## [0.0.1] - 2026-11-30
 
