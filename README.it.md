@@ -1,0 +1,56 @@
+# Insoundbench
+
+Italiano · [English](README.md)
+
+**Insoundbench** è un simulatore open source, nel browser, di pedali per chitarra e basso. Disegni lo schema di un pedale, suoni il tuo strumento attraverso di esso in tempo reale e senti il suono cambiare mentre giri le manopole.
+
+> **Stato:** pre-alpha, versione `0.0.1`. Non c'è ancora nulla di utilizzabile; il repository è in fase di preparazione (Fase 0).
+
+## Idea
+
+1. Disegnare uno schema elettrico posizionando componenti e fili.
+2. Raggruppare parti dello schema in sottocircuiti riutilizzabili.
+3. Vedere il circuito come modulo "esterno": un pannello con manopole e interruttori collegati ai potenziometri e agli interruttori dello schema.
+4. Suonare una chitarra reale o virtuale dentro il simulatore e sentire il circuito.
+
+In seguito: una sezione modulare in stile Eurorack, dove i circuiti creati diventano moduli collegabili con cavi di patch.
+
+## Principi
+
+- Funziona interamente nel browser, senza backend. Priorità al desktop (Chrome/Edge).
+- Solver ad analisi nodale (MNA) in tempo reale, eseguito in un AudioWorklet.
+- Ogni tipo di componente è un plugin (pin, parametri, simbolo, modello matematico).
+- Alimentazione standard a 9 V; la polarizzazione a 4,5 V la costruisci tu, come in un pedale vero.
+
+## Roadmap
+
+| Fase | Obiettivo |
+|------|-----------|
+| 0 | Struttura del repository, CI, pagina vuota pubblicata, documento del formato JSON |
+| 1 | Solver MNA per resistenze, condensatori, sorgenti |
+| 2 | Diodi, OpAmp rail-to-rail, potenziometri, interruttori |
+| 3 | Editor di schemi |
+| 4 | Audio in tempo reale: ingresso scheda audio, chitarra virtuale, file audio, limitatore |
+| 5 | Pannello esterno generato automaticamente |
+| 6 | Sottocircuiti e importazione SPICE |
+| 7 | Sezione modulare, transistor, importazione KiCad (dopo il MVP) |
+
+## Struttura del repository
+
+```
+packages/core   modello dati, netlist, solver
+packages/audio  AudioWorklet, sorgenti audio
+packages/ui     editor di schemi e pannello
+circuits/       circuiti d'esempio
+docs/           formato dei file e API dei plugin
+```
+
+## Contribuire
+
+Vedi [CONTRIBUTING.md](CONTRIBUTING.md) (in inglese) e il [Codice di condotta](CODE_OF_CONDUCT.md).
+
+## Licenza
+
+GPL-3.0-or-later. Vedi [LICENSE](LICENSE).
+
+Insoundbench non usa nomi commerciali di pedali né copia la grafica di prodotti commerciali. I circuiti sono descritti solo dal loro comportamento elettrico.

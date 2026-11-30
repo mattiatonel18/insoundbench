@@ -1,0 +1,11 @@
+{
+  "name": "insoundbench",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Browser-based guitar/bass pedal circuit simulator: draw a schematic, play through it in real time.",
+  "license": "GPL-3.0-or-later",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  }
+}
