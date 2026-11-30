@@ -5,18 +5,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-11-30
+
+Closes Phase 0 (repository, CI, deploy and format documentation).
+
 ### Added
 - pnpm monorepo skeleton with the `core`, `audio` and `ui` packages, TypeScript, ESLint, Prettier and Vitest.
 - `circuits/` folder for example circuits.
-- `ui` package: Vite + Svelte web app with an empty page, an Italian/English language selector and the version in the footer.
+- `ui` package: Vite and Svelte 5 web app with an Italian/English language selector, and the app version and license shown in the footer.
+- GitHub Actions CI (lint, typecheck, tests and build) on pull requests and on pushes to `main`.
+- Automatic deployment of the static site to GitHub Pages from `main`.
+- Circuit file format, version 1 (`docs/file-format.md`, types in `packages/core/src/format.ts`).
+- Component plugin API, provisional until Phase 1 (`docs/plugin-api.md`, types in `packages/core/src/plugin.ts`).
+- Labels, milestones (Phases 0-7) and one issue per phase on GitHub.
+
+### Changed
+- Branch protection on `main`: changes go through pull requests with the `check` job passing.
 
 ## [0.0.1] - 2026-11-30
 
 ### Added
 - Initial repository files: license (GPL-3.0-or-later), README (English and Italian), contribution guide, code of conduct.
-- GitHub Actions workflow that runs lint, typecheck, tests and build on every pull request and push to `main`.
-- Circuit file format (version 1) and component plugin API: documentation in `docs/` and TypeScript types in `core`.
-
-## [0.0.2] - 2026-11-30
-
-### Added
