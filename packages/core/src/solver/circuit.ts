@@ -10,6 +10,7 @@ import type { CircuitDefinition, ParamValue } from '../format';
 import type {
   ComponentPlugin,
   MatrixContext,
+  ModelContext,
   ParamDefinition,
   PluginRegistry,
   RhsContext,
@@ -17,6 +18,8 @@ import type {
 import { CircuitError } from './errors';
 import { luFactor, luSolve } from './matrix';
 import type { LuFactorization } from './matrix';
+import { DEFAULT_NEWTON, NonlinearNetwork } from './nonlinear';
+import type { NewtonOptions, NonlinearDevice } from './nonlinear';
 
 /** Default conductance from every node to ground, in siemens (1 pS). Keeps floating nodes at 0 V. */
 export const DEFAULT_GMIN = 1e-12;
@@ -29,6 +32,8 @@ export interface SolverOptions {
   gmin?: number;
   /** Time step of the transient analysis in seconds. Default: 1 / 48000. */
   dt?: number;
+  /** Newton-Raphson settings for circuits with nonlinear components. */
+  newton?: Partial<NewtonOptions>;
 }
 
 /** Default time step of the transient analysis: one sample at 48 kHz. */
@@ -53,6 +58,8 @@ interface Workspace {
   n: number;
   /** Total number of unknowns: nodes plus voltage-source currents. */
   size: number;
+  /** Time step of the current solve (`Infinity` in DC analysis). */
+  dt: number;
   a: Float64Array;
   z: Float64Array;
   x: Float64Array;
@@ -225,6 +232,33 @@ class RhsCtx implements RhsContext {
   }
 }
 
+/** Context given to the nonlinear part of one component: its parameters, tied to that instance. */
+class InstanceCtx implements ModelContext {
+  private readonly inst: Instance;
+  private readonly ws: Workspace;
+
+  constructor(inst: Instance, ws: Workspace) {
+    this.inst = inst;
+    this.ws = ws;
+  }
+
+  get dt(): number {
+    return this.ws.dt;
+  }
+
+  param(id: string): ParamValue {
+    return paramValue(this.inst, id);
+  }
+
+  numberParam(id: string): number {
+    return numberParam(this.inst, id);
+  }
+
+  voltage(pin: string): number {
+    return nodeVoltage(this.ws.x, pinNode(this.inst, pin));
+  }
+}
+
 /** Throws `CircuitError('invalid-param')` if `value` is not valid for `def`. */
 export function checkParam(owner: string, def: ParamDefinition, value: ParamValue): void {
   const fail = (why: string): never => {
@@ -254,12 +288,16 @@ export class CircuitSolver {
   private readonly netIndex = new Map<string, number>();
   private readonly gmin: number;
   private readonly dt: number;
+  private readonly newton: NewtonOptions;
   /** All components as an array, to loop without creating iterators in the audio path. */
   private list: Instance[] = [];
+  /** The nonlinear parts of the circuit, or null if every component is linear. */
+  private network: NonlinearNetwork | null = null;
   private stepCount = 0;
   private readonly ws: Workspace = {
     n: 0,
     size: 0,
+    dt: Infinity,
     a: new Float64Array(0),
     z: new Float64Array(0),
     x: new Float64Array(0),
@@ -282,6 +320,10 @@ export class CircuitSolver {
       throw new RangeError(`dt must be a finite number > 0, got ${dt}`);
     }
     this.dt = dt;
+    this.newton = { ...DEFAULT_NEWTON, ...options.newton };
+    if (!Number.isInteger(this.newton.maxIterations) || this.newton.maxIterations < 1) {
+      throw new RangeError('newton.maxIterations must be an integer >= 1');
+    }
 
     this.addComponents(circuit, registry);
     this.connectNets(circuit);
@@ -306,10 +348,10 @@ export class CircuitSolver {
           `Component ${c.id}: unknown type ${c.type}`,
         );
       }
-      if (plugin.model.nonlinear) {
+      if (plugin.model.nonlinear && plugin.model.ports === undefined) {
         throw new CircuitError(
           'unsupported-model',
-          `Component ${c.id} (${c.type}) is nonlinear, which is not supported yet`,
+          `Component ${c.id} (${c.type}) is nonlinear but declares no \`ports\``,
         );
       }
 
@@ -417,6 +459,22 @@ export class CircuitSolver {
     ws.z = new Float64Array(ws.size);
     ws.x = new Float64Array(ws.size);
     ws.xPrev = new Float64Array(ws.size);
+
+    const devices: NonlinearDevice[] = [];
+    for (const inst of this.list) {
+      const ports = inst.plugin.model.ports;
+      if (ports === undefined) continue;
+      devices.push({
+        id: inst.id,
+        ports,
+        ctx: new InstanceCtx(inst, ws),
+        controlPlus: ports.controls.map((c) => pinNode(inst, c.plus)),
+        controlMinus: ports.controls.map((c) => pinNode(inst, c.minus)),
+        outputFrom: ports.outputs.map((o) => pinNode(inst, o.from)),
+        outputTo: ports.outputs.map((o) => pinNode(inst, o.to)),
+      });
+    }
+    this.network = devices.length > 0 ? new NonlinearNetwork(devices, ws.size, this.newton) : null;
   }
 
   /** Builds the matrix for time step `dt` and factorizes it. */
@@ -436,6 +494,7 @@ export class CircuitSolver {
       ws.a[i * ws.size + i] = ws.a[i * ws.size + i]! + this.gmin;
     }
     this.factor = luFactor(ws.a, ws.size);
+    this.network?.prepare(this.factor);
     this.factoredDt = dt;
     this.dirty = false;
     return this.factor;
@@ -451,12 +510,14 @@ export class CircuitSolver {
     ws.z.fill(0);
     ctx.time = time;
     ctx.dt = dt;
+    ws.dt = dt;
     for (let i = 0; i < this.list.length; i++) {
       const inst = this.list[i]!;
       ctx.use(inst);
       inst.plugin.model.stampRhs(ctx);
     }
     luSolve(factor, ws.z, ws.x);
+    this.network?.solve(ws.x);
   }
 
   /**
@@ -466,8 +527,28 @@ export class CircuitSolver {
   solveDc(): void {
     this.stepCount = 0;
     for (const inst of this.list) inst.state.fill(0);
+    this.network?.reset();
     this.solve(0, Infinity);
     this.ws.xPrev.set(this.ws.x);
+    if (this.network !== null && !this.network.converged) {
+      throw new CircuitError(
+        'no-convergence',
+        `The nonlinear solver did not converge in ${this.newton.maxIterations} iterations`,
+      );
+    }
+  }
+
+  /**
+   * False if the last solve of a circuit with nonlinear components did not converge. `step()` never
+   * throws in that case (it runs in the audio thread): it uses the best estimate and sets this.
+   */
+  get converged(): boolean {
+    return this.network === null || this.network.converged;
+  }
+
+  /** Newton iterations used by the last solve (0 for a linear circuit). */
+  get newtonIterations(): number {
+    return this.network === null ? 0 : this.network.iterations;
   }
 
   /**

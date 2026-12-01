@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Nonlinear solver: Newton-Raphson on the control voltages of nonlinear parts only, with the linear network factorized once (DK method). Plugin API: `ports` for nonlinear models.
+- Diode component (`core/diode`) with silicon, germanium and LED presets and custom parameters, checked against an independent reference.
+
 ## [0.1.0] - 2026-12-01
 
 Closes Phase 1 (linear solver).

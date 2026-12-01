@@ -11,7 +11,8 @@ export type CircuitErrorCode =
   | 'subcircuit-not-flattened'
   | 'unsupported-model'
   | 'no-ground'
-  | 'empty-circuit';
+  | 'empty-circuit'
+  | 'no-convergence';
 
 /** A problem in the circuit description found while compiling or controlling it. */
 export class CircuitError extends Error {
