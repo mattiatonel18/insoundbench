@@ -1,4 +1,6 @@
 export * from './circuit';
 export * from './errors';
 export * from './matrix';
+export { DEFAULT_NEWTON } from './nonlinear';
+export type { NewtonOptions } from './nonlinear';
 export * from './registry';

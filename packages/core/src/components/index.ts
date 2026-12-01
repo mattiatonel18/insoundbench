@@ -1,16 +1,19 @@
 import type { ComponentPlugin, PluginRegistry } from '../plugin';
 import { capacitor } from './capacitor';
 import { currentSource } from './current-source';
+import { diode } from './diode';
 import { resistor } from './resistor';
 import { sineSource } from './sine-source';
 import { voltageSource } from './voltage-source';
 
-export { capacitor, currentSource, resistor, sineSource, voltageSource };
+export { capacitor, currentSource, diode, resistor, sineSource, voltageSource };
+export { DIODE_MODELS, THERMAL_VOLTAGE, pnjlim } from './diode';
 
 /** Built-in components of the `core/` namespace. */
 export const corePlugins: readonly ComponentPlugin[] = [
   resistor,
   capacitor,
+  diode,
   voltageSource,
   sineSource,
   currentSource,

@@ -152,3 +152,58 @@ export function solveLinear(
 ): Float64Array {
   return luSolve(luFactor(a, size, pivotTolerance), b);
 }
+
+/**
+ * Solves `A x = b` for a small dense system, in place and without allocating memory: `a` and `b`
+ * are overwritten and the solution is left in `b`. Gaussian elimination with partial pivoting.
+ * Returns false (and leaves the contents undefined) if the matrix is singular or has non-finite
+ * entries. Meant for the small systems of the Newton iterations.
+ */
+export function solveInPlace(a: Float64Array, b: Float64Array, n: number): boolean {
+  let scale = 0;
+  for (let k = 0; k < n * n; k++) {
+    const v = Math.abs(a[k]!);
+    if (!(v <= Number.MAX_VALUE)) return false;
+    if (v > scale) scale = v;
+  }
+
+  for (let k = 0; k < n; k++) {
+    let p = k;
+    let best = Math.abs(a[k * n + k]!);
+    for (let i = k + 1; i < n; i++) {
+      const v = Math.abs(a[i * n + k]!);
+      if (v > best) {
+        best = v;
+        p = i;
+      }
+    }
+    if (!(best > DEFAULT_PIVOT_TOLERANCE * scale)) return false;
+
+    if (p !== k) {
+      for (let j = k; j < n; j++) {
+        const t = a[k * n + j]!;
+        a[k * n + j] = a[p * n + j]!;
+        a[p * n + j] = t;
+      }
+      const tb = b[k]!;
+      b[k] = b[p]!;
+      b[p] = tb;
+    }
+
+    const pivot = a[k * n + k]!;
+    for (let i = k + 1; i < n; i++) {
+      const f = a[i * n + k]! / pivot;
+      if (f !== 0) {
+        for (let j = k + 1; j < n; j++) a[i * n + j] = a[i * n + j]! - f * a[k * n + j]!;
+        b[i] = b[i]! - f * b[k]!;
+      }
+    }
+  }
+
+  for (let i = n - 1; i >= 0; i--) {
+    let s = b[i]!;
+    for (let j = i + 1; j < n; j++) s -= a[i * n + j]! * b[j]!;
+    b[i] = s / a[i * n + i]!;
+  }
+  return true;
+}

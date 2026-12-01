@@ -110,13 +110,41 @@ export interface RhsContext extends ModelContext {
 }
 
 /**
+ * The nonlinear part of a model: currents that depend on voltages through an arbitrary function.
+ *
+ * The solver keeps the linear network apart. It factorizes it once and, at every sample, runs
+ * Newton-Raphson iterations only on the control voltages of the nonlinear parts (one unknown per
+ * control voltage), so the cost does not grow with the size of the circuit. This is the idea of
+ * the DK method (Yeh et al.) and of Holters and Zölzer.
+ */
+export interface NonlinearPorts {
+  /** Voltages the currents depend on: each one is `V(plus) - V(minus)` between two pins. */
+  readonly controls: readonly { readonly plus: string; readonly minus: string }[];
+  /** Currents the device produces: `amps` flows through the device from `from` to `to`. */
+  readonly outputs: readonly { readonly from: string; readonly to: string }[];
+  /**
+   * Computes the output currents `i` and their derivatives at the control voltages `v`.
+   * `jac[j * controls.length + c]` is the derivative of output `j` with respect to control `c`.
+   * Must not allocate memory.
+   */
+  evaluate(ctx: ModelContext, v: Float64Array, i: Float64Array, jac: Float64Array): void;
+  /**
+   * Optional. Limits a new value of control `control` (a candidate of the Newton step) given its
+   * previous value, to keep exponential devices from overshooting. Return `vNew` to leave it as is.
+   */
+  limit?(ctx: ModelContext, control: number, vNew: number, vOld: number): number;
+}
+
+/**
  * The model of a component, in two phases. For linear models the solver calls `stampMatrix` only
  * when the circuit is compiled or when a parameter or the time step changes, and factorizes the
  * matrix then. After that, each sample only needs `stampRhs` and a cheap solve.
  */
 export interface DeviceModel {
-  /** True if the model needs Newton-Raphson iterations (diodes, op-amps in saturation). */
+  /** True if the model has a nonlinear part (diodes, op-amps in saturation): `ports` is required. */
   readonly nonlinear: boolean;
+  /** The nonlinear part. Required when `nonlinear` is true. The linear stamps may still be used. */
+  readonly ports?: NonlinearPorts;
   /** Number of state values the model keeps per instance. */
   readonly stateSize: number;
   /** Writes the constant part of the model (see `MatrixContext`). */
