@@ -13,7 +13,7 @@
  * control voltages, however large the circuit is. `Z` and `K` are computed when the matrix is
  * factorized; each sample only needs a solve with `A` plus the Newton iterations.
  */
-import type { ModelContext, NonlinearPorts } from '../plugin';
+import type { NonlinearContext, NonlinearPorts } from '../plugin';
 import { luSolve, solveInPlace } from './matrix';
 import type { LuFactorization } from './matrix';
 
@@ -25,6 +25,9 @@ export interface NewtonOptions {
   vRelTol: number;
 }
 
+/** How many times in a row a rejected Newton step can be halved. */
+const MAX_BACKTRACKS = 8;
+
 export const DEFAULT_NEWTON: NewtonOptions = {
   maxIterations: 50,
   vAbsTol: 1e-9,
@@ -35,7 +38,7 @@ export const DEFAULT_NEWTON: NewtonOptions = {
 export interface NonlinearDevice {
   readonly id: string;
   readonly ports: NonlinearPorts;
-  readonly ctx: ModelContext;
+  readonly ctx: NonlinearContext;
   readonly controlPlus: readonly number[];
   readonly controlMinus: readonly number[];
   readonly outputFrom: readonly number[];
@@ -84,6 +87,8 @@ export class NonlinearNetwork {
   private readonly vLin: Float64Array;
   private readonly f: Float64Array;
   private readonly delta: Float64Array;
+  /** Control voltages at the last accepted iteration, to step back from a bad Newton step. */
+  private readonly vAccepted: Float64Array;
   private readonly i: Float64Array;
   /** Derivatives of all currents with respect to all control voltages, outputCount x controlCount. */
   private readonly jBig: Float64Array;
@@ -150,6 +155,7 @@ export class NonlinearNetwork {
     this.vLin = new Float64Array(nCtrl);
     this.f = new Float64Array(nCtrl);
     this.delta = new Float64Array(nCtrl);
+    this.vAccepted = new Float64Array(nCtrl);
     this.i = new Float64Array(nOut);
     this.jBig = new Float64Array(nOut * nCtrl);
     this.jac = new Float64Array(nCtrl * nCtrl);
@@ -208,14 +214,36 @@ export class NonlinearNetwork {
 
     let converged = false;
     let iterations = 0;
+    let lastNorm = Infinity;
+    let backtracks = 0;
     while (iterations < maxIterations) {
       iterations++;
       this.evaluate();
 
+      let norm = 0;
       for (let p = 0; p < P; p++) {
         let s = 0;
         for (let q = 0; q < Q; q++) s += this.kMat[p * Q + q]! * this.i[q]!;
         this.f[p] = this.v[p]! - this.vLin[p]! - s;
+        const a = Math.abs(this.f[p]!);
+        if (a > norm || Number.isNaN(a)) norm = a;
+      }
+
+      // Damping: if the last step made the residual bigger (typical of a steep curve that was
+      // overshot, such as an op-amp leaving saturation), go back and take half of that step.
+      if (norm > lastNorm && backtracks < MAX_BACKTRACKS) {
+        backtracks++;
+        for (let p = 0; p < P; p++) {
+          const base = this.vAccepted[p]!;
+          this.v[p] = base + 0.5 * (this.v[p]! - base);
+        }
+        continue;
+      }
+      lastNorm = norm;
+      backtracks = 0;
+      for (let p = 0; p < P; p++) this.vAccepted[p] = this.v[p]!;
+
+      for (let p = 0; p < P; p++) {
         for (let c = 0; c < P; c++) {
           let kj = 0;
           for (let q = 0; q < Q; q++) kj += this.kMat[p * Q + q]! * this.jBig[q * P + c]!;
