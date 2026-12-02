@@ -62,6 +62,11 @@ export class EditorError extends Error {
 /** Names allowed for nets: letters, digits and underscore, not starting with a digit. */
 const NET_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+/** True if `name` can be the name of a net (see `addLabel`). */
+export function isValidNetName(name: string): boolean {
+  return NET_NAME.test(name);
+}
+
 function checkPoint(p: Point): void {
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
     throw new EditorError('invalid-point', `Not a valid point: (${p.x}, ${p.y})`);
@@ -180,7 +185,7 @@ export function removeWire(s: Schematic, id: string): Schematic {
 /** Adds a net label. The name `gnd` marks ground. */
 export function addLabel(s: Schematic, at: Point, name: string): Schematic {
   checkPoint(at);
-  if (!NET_NAME.test(name)) {
+  if (!isValidNetName(name)) {
     throw new EditorError('invalid-label', `"${name}" is not a valid net name`);
   }
   const label: NetLabel = { id: `l${s.nextId}`, at: { ...at }, name };
@@ -188,7 +193,7 @@ export function addLabel(s: Schematic, at: Point, name: string): Schematic {
 }
 
 export function renameLabel(s: Schematic, id: string, name: string): Schematic {
-  if (!NET_NAME.test(name)) {
+  if (!isValidNetName(name)) {
     throw new EditorError('invalid-label', `"${name}" is not a valid net name`);
   }
   if (!s.labels.some((l) => l.id === id)) {
