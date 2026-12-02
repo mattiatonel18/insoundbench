@@ -1,0 +1,217 @@
+import { EPSILON, samePoint, transformOffset } from './geometry';
+import type { Point, Rotation } from './geometry';
+import type { KindInfo, KindLookup } from './kinds';
+
+export type ParamValue = number | string | boolean;
+
+export interface PlacedComponent {
+  id: string;
+  type: string;
+  /** Top-left corner of the unrotated symbol. The symbol turns around its center. */
+  x: number;
+  y: number;
+  rotation: Rotation;
+  mirrored: boolean;
+  params: Readonly<Record<string, ParamValue>>;
+}
+
+/** A horizontal or vertical straight wire. A longer path is made of several wires. */
+export interface Wire {
+  id: string;
+  a: Point;
+  b: Point;
+}
+
+/** A name on a point of the schematic. All points with the same name are connected. */
+export interface NetLabel {
+  id: string;
+  at: Point;
+  name: string;
+}
+
+/** The drawing, as an immutable value: every operation returns a new one. */
+export interface Schematic {
+  readonly components: readonly PlacedComponent[];
+  readonly wires: readonly Wire[];
+  readonly labels: readonly NetLabel[];
+  /** Counter for the ids of wires and labels. */
+  readonly nextId: number;
+}
+
+export const emptySchematic: Schematic = { components: [], wires: [], labels: [], nextId: 1 };
+
+export type EditorErrorCode =
+  | 'unknown-type'
+  | 'unknown-component'
+  | 'duplicate-id'
+  | 'unknown-wire'
+  | 'unknown-label'
+  | 'invalid-wire'
+  | 'invalid-label'
+  | 'invalid-point';
+
+export class EditorError extends Error {
+  readonly code: EditorErrorCode;
+  constructor(code: EditorErrorCode, message: string) {
+    super(message);
+    this.name = 'EditorError';
+    this.code = code;
+  }
+}
+
+/** Names allowed for nets: letters, digits and underscore, not starting with a digit. */
+const NET_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function checkPoint(p: Point): void {
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+    throw new EditorError('invalid-point', `Not a valid point: (${p.x}, ${p.y})`);
+  }
+}
+
+function getComponent(s: Schematic, id: string): PlacedComponent {
+  const c = s.components.find((x) => x.id === id);
+  if (c === undefined) throw new EditorError('unknown-component', `Unknown component "${id}"`);
+  return c;
+}
+
+function replaceComponent(s: Schematic, next: PlacedComponent): Schematic {
+  return { ...s, components: s.components.map((c) => (c.id === next.id ? next : c)) };
+}
+
+/** The first free id of the kind: R1, R2, ... (an id freed by a deletion is used again). */
+export function nextComponentId(s: Schematic, kind: KindInfo): string {
+  const used = new Set(s.components.map((c) => c.id));
+  for (let n = 1; ; n++) {
+    const id = `${kind.prefix}${n}`;
+    if (!used.has(id)) return id;
+  }
+}
+
+export interface AddComponentOptions {
+  id?: string;
+  rotation?: Rotation;
+  mirrored?: boolean;
+  params?: Readonly<Record<string, ParamValue>>;
+}
+
+/** Places a component whose symbol has its top-left corner at `at`. */
+export function addComponent(
+  s: Schematic,
+  kinds: KindLookup,
+  type: string,
+  at: Point,
+  options: AddComponentOptions = {},
+): Schematic {
+  const kind = kinds(type);
+  if (kind === undefined) throw new EditorError('unknown-type', `Unknown component type "${type}"`);
+  checkPoint(at);
+  const id = options.id ?? nextComponentId(s, kind);
+  if (s.components.some((c) => c.id === id)) {
+    throw new EditorError('duplicate-id', `Component id "${id}" is already used`);
+  }
+  const placed: PlacedComponent = {
+    id,
+    type,
+    x: at.x,
+    y: at.y,
+    rotation: options.rotation ?? 0,
+    mirrored: options.mirrored ?? false,
+    params: { ...options.params },
+  };
+  return { ...s, components: [...s.components, placed] };
+}
+
+export function moveComponent(s: Schematic, id: string, at: Point): Schematic {
+  const c = getComponent(s, id);
+  checkPoint(at);
+  if (c.x === at.x && c.y === at.y) return s;
+  return replaceComponent(s, { ...c, x: at.x, y: at.y });
+}
+
+/** Turns a component clockwise by a multiple of 90 degrees. */
+export function rotateComponent(s: Schematic, id: string, degrees: 90 | 180 | 270 = 90): Schematic {
+  const c = getComponent(s, id);
+  const rotation = ((c.rotation + degrees) % 360) as Rotation;
+  return replaceComponent(s, { ...c, rotation });
+}
+
+export function mirrorComponent(s: Schematic, id: string): Schematic {
+  const c = getComponent(s, id);
+  return replaceComponent(s, { ...c, mirrored: !c.mirrored });
+}
+
+export function setParam(s: Schematic, id: string, param: string, value: ParamValue): Schematic {
+  const c = getComponent(s, id);
+  if (c.params[param] === value) return s;
+  return replaceComponent(s, { ...c, params: { ...c.params, [param]: value } });
+}
+
+export function removeComponent(s: Schematic, id: string): Schematic {
+  getComponent(s, id);
+  return { ...s, components: s.components.filter((c) => c.id !== id) };
+}
+
+/**
+ * Adds a horizontal or vertical wire. A wire that is already there is not added twice (the same
+ * schematic is returned).
+ */
+export function addWire(s: Schematic, a: Point, b: Point): Schematic {
+  checkPoint(a);
+  checkPoint(b);
+  if (samePoint(a, b)) throw new EditorError('invalid-wire', 'A wire needs two different points');
+  if (Math.abs(a.x - b.x) > EPSILON && Math.abs(a.y - b.y) > EPSILON) {
+    throw new EditorError('invalid-wire', 'A wire must be horizontal or vertical');
+  }
+  const exists = s.wires.some(
+    (w) => (samePoint(w.a, a) && samePoint(w.b, b)) || (samePoint(w.a, b) && samePoint(w.b, a)),
+  );
+  if (exists) return s;
+  const wire: Wire = { id: `w${s.nextId}`, a: { ...a }, b: { ...b } };
+  return { ...s, wires: [...s.wires, wire], nextId: s.nextId + 1 };
+}
+
+export function removeWire(s: Schematic, id: string): Schematic {
+  if (!s.wires.some((w) => w.id === id)) {
+    throw new EditorError('unknown-wire', `Unknown wire "${id}"`);
+  }
+  return { ...s, wires: s.wires.filter((w) => w.id !== id) };
+}
+
+/** Adds a net label. The name `gnd` marks ground. */
+export function addLabel(s: Schematic, at: Point, name: string): Schematic {
+  checkPoint(at);
+  if (!NET_NAME.test(name)) {
+    throw new EditorError('invalid-label', `"${name}" is not a valid net name`);
+  }
+  const label: NetLabel = { id: `l${s.nextId}`, at: { ...at }, name };
+  return { ...s, labels: [...s.labels, label], nextId: s.nextId + 1 };
+}
+
+export function renameLabel(s: Schematic, id: string, name: string): Schematic {
+  if (!NET_NAME.test(name)) {
+    throw new EditorError('invalid-label', `"${name}" is not a valid net name`);
+  }
+  if (!s.labels.some((l) => l.id === id)) {
+    throw new EditorError('unknown-label', `Unknown label "${id}"`);
+  }
+  return { ...s, labels: s.labels.map((l) => (l.id === id ? { ...l, name } : l)) };
+}
+
+export function removeLabel(s: Schematic, id: string): Schematic {
+  if (!s.labels.some((l) => l.id === id)) {
+    throw new EditorError('unknown-label', `Unknown label "${id}"`);
+  }
+  return { ...s, labels: s.labels.filter((l) => l.id !== id) };
+}
+
+/** Position of a pin of a placed component in the schematic. */
+export function pinPosition(kind: KindInfo, c: PlacedComponent, pinId: string): Point {
+  const pin = kind.pins.find((p) => p.id === pinId);
+  if (pin === undefined) {
+    throw new EditorError('unknown-component', `${kind.type} has no pin "${pinId}"`);
+  }
+  const cx = kind.width / 2;
+  const cy = kind.height / 2;
+  const t = transformOffset(pin.x - cx, pin.y - cy, c.rotation, c.mirrored);
+  return { x: c.x + cx + t.x, y: c.y + cy + t.y };
+}
