@@ -10,7 +10,7 @@ import type { CircuitDefinition, ParamValue } from '../format';
 import type {
   ComponentPlugin,
   MatrixContext,
-  ModelContext,
+  NonlinearContext,
   ParamDefinition,
   PluginRegistry,
   RhsContext,
@@ -233,7 +233,7 @@ class RhsCtx implements RhsContext {
 }
 
 /** Context given to the nonlinear part of one component: its parameters, tied to that instance. */
-class InstanceCtx implements ModelContext {
+class InstanceCtx implements NonlinearContext {
   private readonly inst: Instance;
   private readonly ws: Workspace;
 
@@ -244,6 +244,10 @@ class InstanceCtx implements ModelContext {
 
   get dt(): number {
     return this.ws.dt;
+  }
+
+  get state(): Float64Array {
+    return this.inst.state;
   }
 
   param(id: string): ParamValue {
@@ -529,6 +533,8 @@ export class CircuitSolver {
     for (const inst of this.list) inst.state.fill(0);
     this.network?.reset();
     this.solve(0, Infinity);
+    // Let components start their state from the operating point (dt is infinite here).
+    this.commitAll();
     this.ws.xPrev.set(this.ws.x);
     if (this.network !== null && !this.network.converged) {
       throw new CircuitError(
@@ -559,13 +565,18 @@ export class CircuitSolver {
     this.stepCount++;
     const dt = this.dt;
     this.solve(this.stepCount * dt, dt);
+    this.commitAll();
+    this.ws.xPrev.set(this.ws.x);
+  }
+
+  /** Calls `commit` of every component with the solution just found. */
+  private commitAll(): void {
     const ctx = this.rhsCtx;
     for (let i = 0; i < this.list.length; i++) {
       const inst = this.list[i]!;
       ctx.use(inst);
       inst.plugin.model.commit?.(ctx);
     }
-    this.ws.xPrev.set(this.ws.x);
   }
 
   /** Time of the last solve in seconds (0 after `solveDc`). */

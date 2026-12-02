@@ -109,6 +109,12 @@ export interface RhsContext extends ModelContext {
   setVoltage(index: number, volts: number): void;
 }
 
+/** What the nonlinear part of a model can read: parameters and its own state. */
+export interface NonlinearContext extends ModelContext {
+  /** Per-instance state, as in `RhsContext`. Read it here; update it in `commit`. */
+  readonly state: Float64Array;
+}
+
 /**
  * The nonlinear part of a model: currents that depend on voltages through an arbitrary function.
  *
@@ -127,12 +133,12 @@ export interface NonlinearPorts {
    * `jac[j * controls.length + c]` is the derivative of output `j` with respect to control `c`.
    * Must not allocate memory.
    */
-  evaluate(ctx: ModelContext, v: Float64Array, i: Float64Array, jac: Float64Array): void;
+  evaluate(ctx: NonlinearContext, v: Float64Array, i: Float64Array, jac: Float64Array): void;
   /**
    * Optional. Limits a new value of control `control` (a candidate of the Newton step) given its
    * previous value, to keep exponential devices from overshooting. Return `vNew` to leave it as is.
    */
-  limit?(ctx: ModelContext, control: number, vNew: number, vOld: number): number;
+  limit?(ctx: NonlinearContext, control: number, vNew: number, vOld: number): number;
 }
 
 /**
