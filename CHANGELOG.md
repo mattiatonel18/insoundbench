@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Nonlinear solver: Newton-Raphson on the control voltages of nonlinear parts only, with the linear network factorized once (DK method). Plugin API: `ports` for nonlinear models.
 - Diode component (`core/diode`) with silicon, germanium and LED presets and custom parameters, checked against an independent reference.
+- `core/opamp` component: rail-to-rail op-amp with dominant pole (gain, GBW), output resistance and soft saturation between the supply pins.
+- Components can read their state in the nonlinear part (`NonlinearContext`); component state is initialised from the DC operating point.
+
+### Changed
+- Newton iterations are damped (step halving) when a step makes the residual worse.
 
 ## [0.1.0] - 2026-12-01
 
