@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { corePlugins, registerCorePlugins, wiperFraction } from '../../src/components';
+import type { CircuitDefinition, ComponentInstance, Net } from '../../src/format';
+import { CircuitError, CircuitSolver, createPluginRegistry } from '../../src/solver';
+
+const V = (id: string, volts: number): ComponentInstance => ({
+  id,
+  type: 'core/voltage-source',
+  params: { voltage: volts },
+});
+const R = (id: string, ohms: number): ComponentInstance => ({
+  id,
+  type: 'core/resistor',
+  params: { resistance: ohms },
+});
+
+function net(id: string, ...refs: string[]): Net {
+  return {
+    id,
+    pins: refs.map((ref) => {
+      const [component = '', pin = ''] = ref.split('.');
+      return { component, pin };
+    }),
+  };
+}
+
+function solverFor(circuit: CircuitDefinition): CircuitSolver {
+  const registry = createPluginRegistry();
+  registerCorePlugins(registry);
+  return new CircuitSolver(circuit, registry, { gmin: 0 });
+}
+
+/** 9 V across a potentiometer (a to ground, b to 9 V), with an optional load on the wiper. */
+function potCircuit(params: Record<string, number | string>, load?: number): CircuitDefinition {
+  const components: ComponentInstance[] = [
+    V('V1', 9),
+    { id: 'P1', type: 'core/potentiometer', params },
+  ];
+  const out = ['P1.w'];
+  const gnd = ['V1.minus', 'P1.a'];
+  if (load !== undefined) {
+    components.push(R('RL', load));
+    out.push('RL.a');
+    gnd.push('RL.b');
+  }
+  return {
+    components,
+    nets: [net('gnd', ...gnd), net('hot', 'V1.plus', 'P1.b'), net('out', ...out)],
+  };
+}
+
+describe('core/potentiometer', () => {
+  it('divides the voltage by the knob position', () => {
+    for (const position of [0, 0.1, 0.5, 0.9, 1]) {
+      const s = solverFor(potCircuit({ resistance: 10000, position }));
+      s.solveDc();
+      expect(Math.abs(s.netVoltage('out') - 9 * position)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('is loaded by what is connected to the wiper', () => {
+    const f = 0.5;
+    const total = 100000;
+    const load = 47000;
+    const s = solverFor(potCircuit({ resistance: total, position: f }, load));
+    s.solveDc();
+    const bottom = (f * total * load) / (f * total + load);
+    const expected = (9 * bottom) / (bottom + (1 - f) * total);
+    expect(Math.abs(s.netVoltage('out') - expected)).toBeLessThan(1e-9);
+  });
+
+  it('log taper gives about 18 % at mid-travel; revlog is its mirror', () => {
+    expect(wiperFraction('log', 0.5)).toBeCloseTo(0.1829, 3);
+    expect(wiperFraction('log', 0)).toBe(0);
+    expect(wiperFraction('log', 1)).toBeCloseTo(1, 12);
+    expect(wiperFraction('revlog', 0.5)).toBeCloseTo(1 - 0.1829, 3);
+    expect(wiperFraction('linear', 0.3)).toBe(0.3);
+    const s = solverFor(potCircuit({ resistance: 10000, position: 0.5, taper: 'log' }));
+    s.solveDc();
+    expect(Math.abs(s.netVoltage('out') - 9 * wiperFraction('log', 0.5))).toBeLessThan(1e-6);
+  });
+
+  it('turning the knob while running changes the output without recompiling', () => {
+    const s = solverFor(potCircuit({ resistance: 10000, position: 0.2 }, 1e6));
+    s.solveDc();
+    s.step();
+    const before = s.netVoltage('out');
+    s.setParam('P1', 'position', 0.8);
+    s.step();
+    expect(Math.abs(before - 9 * 0.2)).toBeLessThan(0.01);
+    expect(Math.abs(s.netVoltage('out') - 9 * 0.8)).toBeLessThan(0.02);
+  });
+
+  it('rejects a position outside 0..1', () => {
+    expect(() => solverFor(potCircuit({ resistance: 10000, position: 1.5 }))).toThrow(CircuitError);
+    const s = solverFor(potCircuit({ resistance: 10000, position: 0.5 }));
+    expect(() => s.setParam('P1', 'position', -0.1)).toThrow(CircuitError);
+  });
+});
+
+function contactCircuit(type: string, param: string, value: boolean): CircuitDefinition {
+  return {
+    components: [
+      V('V1', 9),
+      R('R1', 1000),
+      { id: 'S1', type, params: { [param]: value } },
+      R('R2', 1000),
+    ],
+    nets: [
+      net('gnd', 'V1.minus', 'R2.b'),
+      net('in', 'V1.plus', 'R1.a'),
+      net('x', 'R1.b', 'S1.a'),
+      net('y', 'S1.b', 'R2.a'),
+    ],
+  };
+}
+
+describe('core/switch and core/pushbutton', () => {
+  const cases: [string, string][] = [
+    ['core/switch', 'closed'],
+    ['core/pushbutton', 'pressed'],
+  ];
+  for (const [type, param] of cases) {
+    it(`${type}: conducts when ${param}, blocks otherwise`, () => {
+      const closed = solverFor(contactCircuit(type, param, true));
+      closed.solveDc();
+      expect(Math.abs(closed.netVoltage('y') - (9 * 1000) / 2000.01)).toBeLessThan(1e-4);
+      const open = solverFor(contactCircuit(type, param, false));
+      open.solveDc();
+      expect(Math.abs(open.netVoltage('y'))).toBeLessThan(1e-6);
+      expect(Math.abs(open.netVoltage('x') - 9)).toBeLessThan(1e-6);
+    });
+
+    it(`${type}: can change while running`, () => {
+      const s = solverFor(contactCircuit(type, param, false));
+      s.solveDc();
+      s.step();
+      expect(Math.abs(s.netVoltage('y'))).toBeLessThan(1e-6);
+      s.setParam('S1', param, true);
+      s.step();
+      expect(s.netVoltage('y')).toBeGreaterThan(4.4);
+      s.setParam('S1', param, false);
+      s.step();
+      expect(Math.abs(s.netVoltage('y'))).toBeLessThan(1e-6);
+    });
+  }
+});
+
+describe('core plugins', () => {
+  it('have unique ids in the core/ namespace', () => {
+    const ids = corePlugins.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id.startsWith('core/')).toBe(true);
+    for (const id of ['core/potentiometer', 'core/switch', 'core/pushbutton', 'core/opamp']) {
+      expect(ids.includes(id)).toBe(true);
+    }
+  });
+
+  it('declare every pin of their symbol', () => {
+    for (const p of corePlugins) {
+      expect(Object.keys(p.symbol.pins).sort()).toEqual(p.pins.map((x) => x.id).sort());
+    }
+  });
+});
