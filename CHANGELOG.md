@@ -14,6 +14,7 @@ Closes Phase 2 (nonlinear components and controls).
 - Nonlinear solver (DK method): Newton-Raphson on the control voltages only, with step limiting and damping. `solveDc()` reports `no-convergence`; `step()` sets `converged`.
 - `core/diode` (silicon, germanium, LED, custom), `core/opamp` (rail-to-rail, dominant pole, soft saturation), `core/potentiometer` (linear and log tapers), `core/switch` and `core/pushbutton`. Parameters marked `live` change while running without recompiling.
 - Components can read their state in the nonlinear part (`NonlinearContext`); component state starts from the DC operating point.
+- Schematic drawing area: palette of core components, select/move/rotate/mirror/delete, wires with automatic connection to pins, ground and net labels, junction dots, live checks and undo/redo, in Italian and English.
 
 ### Changed
 

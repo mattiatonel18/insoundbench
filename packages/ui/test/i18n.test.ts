@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectLocale, translate } from '../src/i18n';
+import { componentName, detectLocale, issueText, translate } from '../src/i18n';
 
 describe('detectLocale', () => {
   it('prefers a valid stored locale', () => {
@@ -19,5 +19,20 @@ describe('translate', () => {
   it('replaces named parameters', () => {
     expect(translate('en', 'footer.version', { version: '1.2.3' })).toBe('Version 1.2.3');
     expect(translate('it', 'footer.version', { version: '1.2.3' })).toBe('Versione 1.2.3');
+  });
+});
+
+describe('editor texts', () => {
+  it('translates the checks with their details', () => {
+    const issue = { code: 'pin-unconnected', component: 'R1', pin: 'a' };
+    expect(issueText('en', issue)).toBe('Pin R1.a is not connected.');
+    expect(issueText('it', issue)).toBe('Il pin R1.a non è collegato.');
+    expect(issueText('en', { code: 'something-new' })).toBe('something-new');
+  });
+
+  it('names component types, with a fallback for unknown ones', () => {
+    expect(componentName('it', 'core/resistor', 'Resistor')).toBe('Resistenza');
+    expect(componentName('en', 'core/opamp', 'x')).toBe('Op-amp');
+    expect(componentName('it', 'plugin/other', 'Other part')).toBe('Other part');
   });
 });
