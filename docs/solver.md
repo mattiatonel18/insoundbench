@@ -1,8 +1,7 @@
 # Solver
 
 How the circuit is simulated, and what accuracy and speed to expect. The code is in
-[`packages/core/src/solver/`](../packages/core/src/solver/). Figures are from Phase 1 (linear
-circuits: resistors, capacitors, sources) and are measured, not estimated.
+[`packages/core/src/solver/`](../packages/core/src/solver/). Figures are measured, not estimated.
 
 ## Method
 
@@ -20,14 +19,35 @@ circuits: resistors, capacitors, sources) and are measured, not estimated.
   DC path to ground from making the matrix singular, as in SPICE. It shifts results by about
   `gmin * R`: for example 5 parts per billion in a 10 kΩ divider. It can be set to 0.
 
+## Nonlinear components
+
+Diodes and op-amps follow the **DK method** (Yeh; Holters and Zölzer). The linear network is kept
+apart and factorized once, as before. With `A x = z + B i` (`i` are the currents of the nonlinear
+parts), the solution is `x = xLin + Z i` with `Z = A⁻¹ B`, and the control voltages are
+`v = vLin + K i` with `K = C Z`. `Z` and `K` are computed when the matrix is factorized. At every
+sample, Newton-Raphson solves only `v - vLin - K f(v) = 0`: one unknown per control voltage (one for
+a diode, two for an op-amp), however big the circuit is.
+
+- The starting guess is the solution of the previous sample, so 2 to 4 iterations are usual.
+- Diodes limit the steps with `pnjlim` (SPICE). The op-amp limits the input step in the knee and
+  stops at its center when a step would cross it.
+- A step that makes the residual bigger is halved (up to 8 times in a row).
+- Defaults: 50 iterations at most, tolerance 1 nV + 1e-9 of the value.
+- `solveDc()` throws `CircuitError('no-convergence')`. `step()` never throws (it runs in the audio
+  thread): it uses the best estimate and sets `converged` to false.
+- The Holters-Zölzer decomposition into small groups is not used: the gain is small and it needs an
+  exponential search.
+
 ## Conventions
 
 - The current of a voltage source flows from `plus` through the source to `minus`: a source that
   delivers power has a negative current.
 - A current source pushes its current through the device from `plus` to `minus`.
 - The circuit is checked when compiled: unknown types, pins or parameters, pins in no net or in
-  two nets, a missing `gnd` net, unflattened subcircuits and nonlinear models raise a
-  `CircuitError` with a code.
+  two nets, a missing `gnd` net and unflattened subcircuits raise a `CircuitError` with a code.
+- Parameters marked `live` (potentiometer position, switches, source values) can change while the
+  circuit runs with `setParam`: the matrix is rebuilt and factorized at the next sample, without
+  recompiling.
 
 ## Accuracy
 
@@ -72,13 +92,30 @@ For comparison, refactorizing a matrix of 40 unknowns at every sample costs abou
 does not fit in the budget. This is why the model stamps are split in two phases (see
 [plugin-api.md](plugin-api.md)).
 
+With nonlinear parts (same method; time per sample in one core of Node, budget 20.8 µs):
+
+| Circuit                                   | Time per sample | Newton iterations | Share of the budget |
+| ----------------------------------------- | --------------- | ----------------- | ------------------- |
+| 15 RC sections + 2 diodes (33 components) | 3.0 µs          | 2.5               | 14 %                |
+| 15 RC sections + 4 diodes (36 components) | 4.5-5.9 µs      | 2.9-3.0           | 21-28 %             |
+| 1 op-amp stage with RC coupling (8 comp.) | 1.1 µs          | 2.3               | 5 %                 |
+| 2 op-amp stages (13 components)           | 2.5-2.8 µs      | 2.6-3.0           | 12-13 %             |
+| 3 op-amp stages (18 components)           | 4.5-6.2 µs      | 2.6-2.8           | 22-30 %             |
+| 4 op-amp stages (23 components)           | 8.3-8.9 µs      | 2.8-3.9           | 40-43 %             |
+
+The cost grows faster than the number of nonlinear parts (the Newton system has one row per control
+voltage). A typical pedal has one or two op-amps, so it fits; larger circuits may need
+optimizations (Phase 4).
+
 The target for the MVP (provisional, to be confirmed): the solver uses at most 25 % of the
-real-time budget for a circuit of 30 components, including nonlinear parts. Circuits with diodes
-and op-amps need several Newton-Raphson iterations per sample, so Phase 2 will measure this again.
+real-time budget for a circuit of 30 components, including nonlinear parts.
 
 ## Limits at this stage
 
-- Only linear models are supported; diodes and op-amps arrive in Phase 2.
+- Cascades of three or more high-gain op-amp stages in hard clipping (for example a total gain of
+  600 on a 9 V supply) may not converge on 1-2 % of the samples. `step()` then sets `converged` to
+  false. One or two clipping stages always converged in the measurements.
+- The op-amp has no offset, slew rate or quiescent current.
 - Subcircuit instances must be flattened before compiling (Phase 6).
 - There are no initial conditions for capacitors: the analysis starts from the DC solution
   (`solveDc`) or from zero volts everywhere.

@@ -3,11 +3,26 @@ import { capacitor } from './capacitor';
 import { currentSource } from './current-source';
 import { diode } from './diode';
 import { opamp } from './opamp';
+import { potentiometer } from './potentiometer';
 import { resistor } from './resistor';
 import { sineSource } from './sine-source';
+import { pushbutton, toggleSwitch } from './switch';
 import { voltageSource } from './voltage-source';
 
-export { capacitor, currentSource, diode, opamp, resistor, sineSource, voltageSource };
+export {
+  capacitor,
+  currentSource,
+  diode,
+  opamp,
+  potentiometer,
+  pushbutton,
+  resistor,
+  sineSource,
+  toggleSwitch,
+  voltageSource,
+};
+export { wiperFraction } from './potentiometer';
+export { CONTACT_OFF, CONTACT_ON } from './switch';
 export { DIODE_MODELS, THERMAL_VOLTAGE, pnjlim } from './diode';
 
 /** Built-in components of the `core/` namespace. */
@@ -16,6 +31,9 @@ export const corePlugins: readonly ComponentPlugin[] = [
   capacitor,
   diode,
   opamp,
+  potentiometer,
+  toggleSwitch,
+  pushbutton,
   voltageSource,
   sineSource,
   currentSource,

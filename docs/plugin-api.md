@@ -66,10 +66,28 @@ Kinds of model:
   `dt` (in `stampMatrix`) and a current that depends on the previous state (in `stampRhs`). They
   update the state in `commit`. `dt` is `Infinity` in DC analysis, so a capacitor then has a
   conductance of 0 and is an open circuit.
-- **Nonlinear models** (`nonlinear: true`) such as diodes and the rail-to-rail op-amp stamp the
-  linearisation around the current voltages; the solver repeats the iteration (Newton-Raphson)
-  until it converges, then calls `commit`. Not supported yet: the solver rejects them with the
-  error `unsupported-model` until Phase 2.
+- **Nonlinear models** (`nonlinear: true`) such as diodes and the op-amp declare `ports`: the
+  control voltages their currents depend on, the currents they produce, and `evaluate`, which
+  returns the currents and their derivatives. The solver keeps the linear network apart, factorizes
+  it once and runs Newton-Raphson only on the control voltages (see `docs/solver.md`). A model can
+  also use `stampMatrix` for its linear part (the op-amp stamps its output resistance there) and
+  `commit` to update its state.
+
+**`NonlinearPorts`**:
+
+- `controls`: list of `{ plus, minus }` pins; each one is a voltage `V(plus) - V(minus)` (an unknown
+  of the iteration).
+- `outputs`: list of `{ from, to }` pins; each one is a current that flows through the device from
+  `from` to `to`.
+- `evaluate(ctx, v, i, jac)`: fills the currents `i` and the derivatives `jac[j * controls.length + c]`
+  (output `j` with respect to control `c`) for the control voltages `v`. It must not allocate memory.
+  `ctx` is a `NonlinearContext`: the parameters, `dt`, the pin voltages of the last linear solve and
+  `state` (read it here, update it in `commit`).
+- `limit(ctx, control, vNew, vOld)` (optional): limits a Newton step, for example `pnjlim` for
+  diodes. Return `vNew` to leave it unchanged.
+
+`commit` also runs once after the DC analysis (with `dt = Infinity`), so a model can start its state
+from the operating point.
 
 ## Conventions
 
@@ -81,27 +99,32 @@ Kinds of model:
 
 ## Built-in types
 
-Available now (Phase 1):
+Available now (Phase 2):
 
-| Id                    | Pins            | Parameters                                     |
-| --------------------- | --------------- | ---------------------------------------------- |
-| `core/resistor`       | `a`, `b`        | `resistance` (1 mΩ to 1 TΩ, E24)               |
-| `core/capacitor`      | `a`, `b`        | `capacitance` (1 fF to 1 F, E12)               |
-| `core/voltage-source` | `plus`, `minus` | `voltage` (default 9 V)                        |
-| `core/current-source` | `plus`, `minus` | `current`                                      |
-| `core/sine-source`    | `plus`, `minus` | `amplitude`, `frequency`, `offset` (for tests) |
+| Id                    | Pins                              | Parameters                                                          |
+| --------------------- | --------------------------------- | ------------------------------------------------------------------- |
+| `core/resistor`       | `a`, `b`                          | `resistance` (1 mΩ to 1 TΩ, E24)                                    |
+| `core/capacitor`      | `a`, `b`                          | `capacitance` (1 fF to 1 F, E12)                                    |
+| `core/diode`          | `anode`, `cathode`                | `model` (silicon, germanium, led, custom), `is`, `n`                |
+| `core/opamp`          | `inp`, `inn`, `out`, `vcc`, `vee` | `gain` (1e5), `gbw` (1 MHz), `rout` (75 Ω)                          |
+| `core/potentiometer`  | `a`, `w`, `b`                     | `resistance`, `position` (0-1, live), `taper` (linear, log, revlog) |
+| `core/switch`         | `a`, `b`                          | `closed` (live)                                                     |
+| `core/pushbutton`     | `a`, `b`                          | `pressed` (live)                                                    |
+| `core/voltage-source` | `plus`, `minus`                   | `voltage` (default 9 V)                                             |
+| `core/current-source` | `plus`, `minus`                   | `current`                                                           |
+| `core/sine-source`    | `plus`, `minus`                   | `amplitude`, `frequency`, `offset` (for tests)                      |
+
+The op-amp is rail-to-rail: the output moves between the `vee` and `vcc` pins, with a soft knee, a
+dominant pole at `gbw / gain` and the output resistance `rout`. It has no offset, slew rate or
+quiescent current. At position 0 the wiper of a potentiometer is at `a`; the `log` taper gives
+about 18 % of the track at mid-travel. A closed contact is 10 mΩ, an open one 1 TΩ.
 
 Planned:
 
-| Id                   | Pins                                   | Main parameters                      |
-| -------------------- | -------------------------------------- | ------------------------------------ |
-| `core/diode`         | `anode`, `cathode`                     | `model` (silicon, germanium, LED)    |
-| `core/opamp`         | `inp`, `inn`, `out`, `vplus`, `vminus` | gain, bandwidth (rail-to-rail 0-9 V) |
-| `core/potentiometer` | `a`, `wiper`, `b`                      | `resistance`, `taper`, `position`    |
-| `core/switch`        | `a`, `b`                               | `closed` (live)                      |
-| `core/pushbutton`    | `a`, `b`                               | `pressed` (live)                     |
-| `core/supply`        | `positive`                             | `voltage` (default 9 V)              |
-| `core/input`         | `signal`                               | audio source                         |
-| `core/output`        | `signal`                               | output probe                         |
+| Id            | Pins       | Main parameters |
+| ------------- | ---------- | --------------- |
+| `core/supply` | `positive` | `voltage` (9 V) |
+| `core/input`  | `signal`   | audio source    |
+| `core/output` | `signal`   | output probe    |
 
 Transistors (BJT, JFET) are not part of the MVP: they will be new plugins with three pins.

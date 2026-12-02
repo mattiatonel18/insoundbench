@@ -5,15 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+Closes Phase 2 (nonlinear components and controls).
+
 ### Added
 
-- Nonlinear solver: Newton-Raphson on the control voltages of nonlinear parts only, with the linear network factorized once (DK method). Plugin API: `ports` for nonlinear models.
-- Diode component (`core/diode`) with silicon, germanium and LED presets and custom parameters, checked against an independent reference.
-- `core/opamp` component: rail-to-rail op-amp with dominant pole (gain, GBW), output resistance and soft saturation between the supply pins.
-- Components can read their state in the nonlinear part (`NonlinearContext`); component state is initialised from the DC operating point.
+- Nonlinear solver (DK method): Newton-Raphson on the control voltages only, with step limiting and damping. `solveDc()` reports `no-convergence`; `step()` sets `converged`.
+- `core/diode` (silicon, germanium, LED, custom), `core/opamp` (rail-to-rail, dominant pole, soft saturation), `core/potentiometer` (linear and log tapers), `core/switch` and `core/pushbutton`. Parameters marked `live` change while running without recompiling.
+- Components can read their state in the nonlinear part (`NonlinearContext`); component state starts from the DC operating point.
 
 ### Changed
-- Newton iterations are damped (step halving) when a step makes the residual worse.
+
+- `docs/plugin-api.md` and `docs/solver.md` describe nonlinear models, the new components, accuracy limits and measured performance.
 
 ## [0.1.0] - 2026-12-01
 
