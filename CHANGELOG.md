@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- Schematic editor model (`packages/ui/src/editor`): placement, wires and net labels, connectivity with T-junctions, conversion to a circuit for the solver, checks (missing ground, unconnected pins, shorted sources, label conflicts) and undo/redo.
+
 ## [0.2.0] - 2026-12-02
 
 Closes Phase 2 (nonlinear components and controls).
