@@ -1,0 +1,154 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "Diode clipper",
+    "description": "A 1 kHz sine through a resistor into two antiparallel silicon diodes: the output is clipped at about +-0.5 V.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "V1",
+        "type": "core/sine-source",
+        "params": {
+          "amplitude": 1,
+          "frequency": 1000
+        }
+      },
+      {
+        "id": "R1",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 1000
+        }
+      },
+      {
+        "id": "D1",
+        "type": "core/diode"
+      },
+      {
+        "id": "D2",
+        "type": "core/diode"
+      }
+    ],
+    "nets": [
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "V1",
+            "pin": "plus"
+          },
+          {
+            "component": "R1",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "V1",
+            "pin": "minus"
+          },
+          {
+            "component": "D1",
+            "pin": "cathode"
+          },
+          {
+            "component": "D2",
+            "pin": "anode"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "R1",
+            "pin": "b"
+          },
+          {
+            "component": "D1",
+            "pin": "anode"
+          },
+          {
+            "component": "D2",
+            "pin": "cathode"
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "V1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "R1": {
+          "x": 240,
+          "y": 60,
+          "rotation": 0
+        },
+        "D1": {
+          "x": 440,
+          "y": 65,
+          "rotation": 0
+        },
+        "D2": {
+          "x": 640,
+          "y": 65,
+          "rotation": 0
+        }
+      },
+      "wires": [],
+      "labels": [
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "in",
+          "x": 240,
+          "y": 70
+        },
+        {
+          "name": "out",
+          "x": 300,
+          "y": 70
+        },
+        {
+          "name": "out",
+          "x": 440,
+          "y": 80
+        },
+        {
+          "name": "out",
+          "x": 680,
+          "y": 80
+        },
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "gnd",
+          "x": 480,
+          "y": 80
+        },
+        {
+          "name": "gnd",
+          "x": 640,
+          "y": 80
+        }
+      ]
+    }
+  }
+}

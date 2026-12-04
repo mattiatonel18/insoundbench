@@ -4,12 +4,39 @@
  * TODO: import from `@insoundbench/core` once it is a dependency of this package (that needs a new
  * `pnpm-lock.yaml`, which has to be generated with `pnpm install`).
  */
-import { corePlugins } from '../../core/src/index';
+import {
+  CircuitError,
+  CircuitSolver,
+  FORMAT_ID,
+  FORMAT_VERSION,
+  MAIN_LAYOUT_KEY,
+  SingularMatrixError,
+  corePlugins,
+  createPluginRegistry,
+  registerCorePlugins,
+} from '../../core/src/index';
 import type { ComponentPlugin } from '../../core/src/index';
 import { lookupFromPlugins } from './editor';
 
-export { corePlugins };
-export type { ComponentPlugin, ParamDefinition } from '../../core/src/index';
+export {
+  CircuitError,
+  CircuitSolver,
+  FORMAT_ID,
+  FORMAT_VERSION,
+  MAIN_LAYOUT_KEY,
+  SingularMatrixError,
+  corePlugins,
+  createPluginRegistry,
+  registerCorePlugins,
+};
+export type {
+  CircuitDefinition,
+  CircuitFile,
+  CircuitMeta,
+  ComponentPlugin,
+  ParamDefinition,
+  DefinitionLayout,
+} from '../../core/src/index';
 
 /** What the editor knows about each core component (pins, symbol size, id prefix). */
 export const coreKinds = lookupFromPlugins(corePlugins);

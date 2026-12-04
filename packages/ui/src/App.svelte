@@ -1,10 +1,14 @@
 <script lang="ts">
   import { coreKinds, corePlugins, symbolMarkup } from './core';
+  import { FileError, fromFile, parseFile, toFile, type FileExtras } from './file';
+  import { solveOperatingPoint, type OperatingPoint } from './simulate';
+  import { formatSi } from './units';
   import {
     Editor,
     EditorController,
     analyze,
     componentBounds,
+    emptySchematic,
     isValidNetName,
     junctionPoints,
     pinPosition,
@@ -84,6 +88,73 @@
   $effect(() => {
     document.documentElement.lang = locale;
   });
+
+  // Saving and opening. `extras` is what the file has that the editor does not edit.
+  let circuitName = $state('Untitled');
+  let extras: FileExtras = {};
+  let fileInput = $state<HTMLInputElement | null>(null);
+  let fileMessage = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
+  let result = $state<OperatingPoint | null>(null);
+
+  const hasErrors = $derived(view.issues.some((issue) => issue.severity === 'error'));
+
+  function confirmDiscard(key: MessageKey): boolean {
+    return editor.schematic.components.length === 0 || window.confirm(t(key));
+  }
+
+  function newCircuit() {
+    if (!confirmDiscard('file.confirmNew')) return;
+    editor.load(emptySchematic);
+    extras = {};
+    circuitName = 'Untitled';
+    fileMessage = null;
+    result = null;
+  }
+
+  function saveCircuit() {
+    const file = toFile(editor.schematic, coreKinds, {
+      ...extras,
+      meta: { ...extras.meta, name: circuitName.trim() || 'Untitled' },
+    });
+    const blob = new Blob([JSON.stringify(file, null, 2) + '\n'], { type: 'application/json' });
+    const link = document.createElement('a');
+    const base = (file.meta.name || 'circuit').replace(/[^\p{L}\p{N}_-]+/gu, '-').toLowerCase();
+    link.href = URL.createObjectURL(blob);
+    link.download = `${base}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  async function onFileChosen(event: Event & { currentTarget: HTMLInputElement }) {
+    const input = event.currentTarget;
+    const chosen = input.files?.[0];
+    input.value = ''; // so the same file can be chosen again
+    if (!chosen) return;
+    try {
+      const file = parseFile(await chosen.text());
+      const opened = fromFile(file, coreKinds);
+      if (!confirmDiscard('file.confirmOpen')) return;
+      editor.load(opened.schematic);
+      extras = opened.extras;
+      circuitName = file.meta.name;
+      result = null;
+      fileMessage = opened.redrawn ? { kind: 'info', text: t('file.redrawn') } : null;
+    } catch (error) {
+      const text =
+        error instanceof FileError
+          ? t(`file.error.${error.code}` as MessageKey, { detail: error.detail })
+          : t('file.error.read');
+      fileMessage = { kind: 'error', text };
+    }
+  }
+
+  function calculateDc() {
+    result = solveOperatingPoint(analyze(editor.schematic, coreKinds).circuit);
+  }
+
+  function dcErrorText(failure: Extract<OperatingPoint, { ok: false }>): string {
+    return t(`dc.error.${failure.reason}` as MessageKey, { message: failure.message });
+  }
 
   function onLanguageChange(event: Event & { currentTarget: HTMLSelectElement }) {
     const value = event.currentTarget.value;
@@ -174,8 +245,29 @@
   </header>
 
   <p class="status">{t('app.status')}</p>
+  {#if fileMessage}
+    <p class="file-message {fileMessage.kind}" role="status">{fileMessage.text}</p>
+  {/if}
 
   <div class="toolbar">
+    <button type="button" onclick={newCircuit}>{t('file.new')}</button>
+    <button type="button" onclick={() => fileInput?.click()}>{t('file.open')}</button>
+    <button type="button" onclick={saveCircuit}>{t('file.save')}</button>
+    <input
+      bind:this={fileInput}
+      type="file"
+      accept=".json,application/json"
+      hidden
+      onchange={onFileChosen}
+    />
+    <input
+      type="text"
+      aria-label={t('file.name')}
+      placeholder={t('file.name')}
+      size="16"
+      bind:value={circuitName}
+    />
+    <span class="separator"></span>
     <button
       type="button"
       aria-pressed={state.tool.kind === 'select'}
@@ -374,6 +466,35 @@
               <li class={issue.severity}>{issueText(locale, issue)}</li>
             {/each}
           </ul>
+        {/if}
+      </section>
+
+      <section class="dc" aria-live="polite">
+        <h2>{t('dc.title')}</h2>
+        <button type="button" disabled={hasErrors} onclick={calculateDc}>{t('dc.button')}</button>
+        {#if hasErrors}
+          <p>{t('dc.blocked')}</p>
+        {/if}
+        {#if result}
+          {#if result.ok}
+            <h3>{t('dc.voltages')}</h3>
+            <ul>
+              {#each result.voltages as v (v.net)}
+                <li>{v.net}: {formatSi(v.volts, 'V')}</li>
+              {/each}
+            </ul>
+            {#if result.currents.length > 0}
+              <h3>{t('dc.currents')}</h3>
+              <ul>
+                {#each result.currents as c (c.component)}
+                  <li>{c.component}: {formatSi(c.amps, 'A')}</li>
+                {/each}
+              </ul>
+            {/if}
+            <p class="note">{t('dc.note')}</p>
+          {:else}
+            <p class="error">{dcErrorText(result)}</p>
+          {/if}
         {/if}
       </section>
     </div>
@@ -716,6 +837,21 @@
     color: var(--error);
   }
 
+  .file-message.error,
+  .dc .error {
+    color: #b3261e;
+  }
+  .dc h3 {
+    margin: 0.6rem 0 0.2rem;
+    font-size: 0.9rem;
+  }
+  .dc ul {
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+  .dc .note {
+    opacity: 0.7;
+  }
   .issues .warning {
     color: var(--warning);
   }

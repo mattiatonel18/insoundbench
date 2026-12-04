@@ -92,6 +92,7 @@ instance, one of its exposed parameters):
 `layout` maps a definition (`@main` for the top-level circuit, or a subcircuit id) to the placement
 of each component (`x`, `y`, `rotation` 0/90/180/270, optional `mirrored`) and to the polylines of
 the wires (`net` plus `points`).
+layout["@main"].labels (optional): net labels, { "name": "gnd", "x": 120, "y": 80 }. Points with the same name are the same net. Wires that touch no pin connect nothing and are not saved.
 
 ## Versioning
 
