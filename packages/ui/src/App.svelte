@@ -12,16 +12,22 @@
   } from './editor';
   import {
     LOCALES,
+    choiceLabel,
     componentName,
     detectLocale,
     isLocale,
     issueText,
+    paramLabel,
     readStoredLocale,
     storeLocale,
     translate,
     type Locale,
     type MessageKey,
   } from './i18n';
+
+  import { controlFor, formatParam, paramValue, parseParam, summary } from './params';
+  import { stepInSeries } from './units';
+  import type { ParamDefinition } from './core';
 
   const version = __APP_VERSION__;
   const languageNames: Record<Locale, string> = { it: 'Italiano', en: 'English' };
@@ -119,6 +125,37 @@
   }
 
   const hasSelectedComponent = $derived(state.selection?.kind === 'component');
+
+  const selected = $derived.by(() => {
+    const selection = state.selection;
+    if (selection?.kind !== 'component') return null;
+    return view.schematic.components.find((c) => c.id === selection.id) ?? null;
+  });
+  const selectedPlugin = $derived(selected ? (pluginByType.get(selected.type) ?? null) : null);
+
+  /** Applies the text typed for a numeric parameter; puts the old value back if it is not valid. */
+  function onValueChange(
+    event: Event & { currentTarget: HTMLInputElement },
+    id: string,
+    def: ParamDefinition,
+    current: number,
+  ) {
+    const result = parseParam(def, event.currentTarget.value);
+    if (result.ok) {
+      controller.setParam(id, def.id, result.value);
+      event.currentTarget.value = formatParam(def, result.value);
+    } else {
+      event.currentTarget.value = formatParam(def, current);
+    }
+  }
+
+  /** Moves a parameter to the next or previous value of its series of preferred values. */
+  function stepValue(id: string, def: ParamDefinition, current: number, direction: 1 | -1) {
+    if (def.series === undefined) return;
+    const next = stepInSeries(current, direction, def.series);
+    const result = parseParam(def, String(next));
+    if (result.ok) controller.setParam(id, def.id, result.value);
+  }
 </script>
 
 <svelte:window onkeydown={onKeyDown} />
@@ -249,6 +286,12 @@
               <text x={bounds.x + bounds.width / 2} y={bounds.y - 4} text-anchor="middle" class="name"
                 >{c.id}</text
               >
+              <text
+                x={bounds.x + bounds.width / 2}
+                y={bounds.y + bounds.height + 14}
+                text-anchor="middle"
+                class="name value">{summary(plugin.params, c.params)}</text
+              >
               {#each kind.pins as pin (pin.id)}
                 {@const at = pinPosition(kind, pos, pin.id)}
                 <circle
@@ -334,6 +377,88 @@
         {/if}
       </section>
     </div>
+
+    <aside class="properties" aria-label={t('properties.title')}>
+      <h2>{t('properties.title')}</h2>
+      {#if selected && selectedPlugin}
+        <p class="component-title">
+          {selected.id} · {componentName(locale, selectedPlugin.id, selectedPlugin.label)}
+        </p>
+        {#each selectedPlugin.params as def (def.id)}
+          {@const value = paramValue(def, selected.params)}
+          {@const control = controlFor(def)}
+          {@const label = paramLabel(locale, def.id, def.label)}
+          {@const owner = selected.id}
+          <div class="param">
+            {#if control === 'toggle'}
+              <label class="inline">
+                <input
+                  type="checkbox"
+                  checked={value === true}
+                  onchange={(event) => controller.setParam(owner, def.id, event.currentTarget.checked)}
+                />
+                <span>{label}</span>
+              </label>
+            {:else if control === 'choice'}
+              <label class="stacked">
+                <span>{label}</span>
+                <select
+                  onchange={(event) => controller.setParam(owner, def.id, event.currentTarget.value)}
+                >
+                  {#each def.choices ?? [] as choice (choice)}
+                    <option value={choice} selected={choice === value}
+                      >{choiceLabel(locale, choice)}</option
+                    >
+                  {/each}
+                </select>
+              </label>
+            {:else if control === 'slider'}
+              <label class="stacked">
+                <span>{label}: {Math.round(Number(value) * 100)} %</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={Number(value)}
+                  onchange={(event) =>
+                    controller.setParam(owner, def.id, Number(event.currentTarget.value))}
+                />
+              </label>
+            {:else if typeof value === 'number'}
+              <label class="stacked">
+                <span>{label}</span>
+                <span class="param-row">
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    size="10"
+                    value={formatParam(def, value)}
+                    onchange={(event) => onValueChange(event, owner, def, value)}
+                  />
+                  {#if def.series}
+                    <button
+                      type="button"
+                      title={t('properties.stepDown')}
+                      aria-label={t('properties.stepDown')}
+                      onclick={() => stepValue(owner, def, value, -1)}>−</button
+                    >
+                    <button
+                      type="button"
+                      title={t('properties.stepUp')}
+                      aria-label={t('properties.stepUp')}
+                      onclick={() => stepValue(owner, def, value, 1)}>+</button
+                    >
+                  {/if}
+                </span>
+              </label>
+            {/if}
+          </div>
+        {/each}
+      {:else}
+        <p class="hint">{t('properties.none')}</p>
+      {/if}
+    </aside>
   </div>
 
   <footer>
@@ -452,6 +577,41 @@
     flex-direction: column;
     gap: 0.35rem;
     min-width: 11rem;
+  }
+
+
+  .properties {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 15rem;
+  }
+
+  .component-title {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .param label.stacked {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+
+  .param label.inline {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .param-row {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .value {
+    opacity: 0.8;
   }
 
   .canvas-column {

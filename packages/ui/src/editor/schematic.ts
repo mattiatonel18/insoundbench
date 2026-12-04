@@ -1,4 +1,4 @@
-import { EPSILON, samePoint, transformOffset } from './geometry';
+import { EPSILON, GRID, samePoint, snap, transformOffset } from './geometry';
 import type { Point, Rotation } from './geometry';
 import type { KindInfo, KindLookup } from './kinds';
 
@@ -209,8 +209,26 @@ export function removeLabel(s: Schematic, id: string): Schematic {
   return { ...s, labels: s.labels.filter((l) => l.id !== id) };
 }
 
+/** Where and how a symbol is placed. */
+export type Placement = Pick<PlacedComponent, 'x' | 'y' | 'rotation' | 'mirrored'>;
+
+/**
+ * The top-left corner closest to `placed` that puts the first pin of the component on the grid.
+ * The pins of the components are a whole number of grid steps apart, so all of them are then on
+ * the grid, whatever the size of the symbol (a capacitor and a resistor line up).
+ */
+export function alignToGrid(kind: KindInfo, placed: Placement, grid = GRID): Point {
+  const first = kind.pins[0];
+  if (first === undefined) return { x: snap(placed.x, grid), y: snap(placed.y, grid) };
+  const offset = pinPosition(kind, { ...placed, x: 0, y: 0 }, first.id);
+  return {
+    x: snap(placed.x + offset.x, grid) - offset.x,
+    y: snap(placed.y + offset.y, grid) - offset.y,
+  };
+}
+
 /** Position of a pin of a placed component in the schematic. */
-export function pinPosition(kind: KindInfo, c: PlacedComponent, pinId: string): Point {
+export function pinPosition(kind: KindInfo, c: Placement, pinId: string): Point {
   const pin = kind.pins.find((p) => p.id === pinId);
   if (pin === undefined) {
     throw new EditorError('unknown-component', `${kind.type} has no pin "${pinId}"`);

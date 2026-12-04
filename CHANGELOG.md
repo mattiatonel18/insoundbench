@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 - Schematic editor model (`packages/ui/src/editor`): placement, wires and net labels, connectivity with T-junctions, conversion to a circuit for the solver, checks (missing ground, unconnected pins, shorted sources, label conflicts) and undo/redo.
 - Schematic drawing area: palette of core components, select/move/rotate/mirror/delete, wires with automatic connection to pins, ground and net labels, junction dots, live checks and undo/redo, in Italian and English.
+- Parameter panel: values with SI prefixes (4.7k, 100n), steps along the E12/E24/E96 series, potentiometer position and taper, switches, diode type. The main value is drawn next to each component.
+
+### Fixed
+- Pins of different components line up on the grid (a capacitor now meets the pin of a resistor).
 
 ## [0.2.0] - 2026-12-02
 
