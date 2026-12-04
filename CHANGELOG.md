@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Schematic drawing area: palette of core components, select/move/rotate/mirror/delete, wires with automatic connection to pins, ground and net labels, junction dots, live checks and undo/redo, in Italian and English.
 - Parameter panel: values with SI prefixes (4.7k, 100n), steps along the E12/E24/E96 series, potentiometer position and taper, switches, diode type. The main value is drawn next to each component.
 - Op-amp symbol: inputs marked correctly (+ on the non-inverting pin) and supply pins reach the body; the potentiometer wiper reaches the track.
+- Potentiometer symbol: the wiper arrow moves with the knob position and taper (plugins can now draw their symbol from parameters: `symbol.dynamic`).
 
 ### Fixed
 - Pins of different components line up on the grid (a capacitor now meets the pin of a resistor).
