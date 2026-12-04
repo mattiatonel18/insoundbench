@@ -2,7 +2,7 @@
 
 [Italiano](README.it.md) · English
 
-**Insoundbench** is an open source, browser-based simulator for guitar and bass effect pedals. Draw a pedal schematic, play your instrument through it in real time, and hear the sound change as you turn the knobs.
+**[Insoundbench](https://mattiatonel18.github.io/insoundbench/)** is an open source, browser-based simulator for guitar and bass effect pedals. Draw a pedal schematic, play your instrument through it in real time, and hear the sound change as you turn the knobs.
 
 > **Status:** pre-alpha, version `0.0.1`. Nothing is usable yet; the repository is being set up (Phase 0).
 
