@@ -10,15 +10,15 @@ plugin; the solver and the editor do not change.
 
 ## What a plugin declares
 
-| Field      | Purpose                                                                        |
-| ---------- | ------------------------------------------------------------------------------ |
-| `id`       | Namespaced id, for example `core/resistor`. `core/` is reserved for built-ins. |
-| `label`    | Name shown in the interface.                                                   |
-| `category` | `passive`, `semiconductor`, `active`, `control`, `source` or `port`.           |
-| `pins`     | Connection points (`id`, `label`). Any number of pins is allowed.              |
-| `params`   | Parameters: `kind`, `default`, limits, `series` (E12/E24/E96), `live` flag.    |
-| `symbol`   | Size, pin positions and SVG markup of the schematic symbol.                    |
-| `model`    | The mathematical model used by the solver.                                     |
+| Field      | Purpose                                                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | Namespaced id, for example `core/resistor`. `core/` is reserved for built-ins.                                                                                                                       |
+| `label`    | Name shown in the interface.                                                                                                                                                                         |
+| `category` | `passive`, `semiconductor`, `active`, `control`, `source` or `port`.                                                                                                                                 |
+| `pins`     | Connection points (`id`, `label`). Any number of pins is allowed.                                                                                                                                    |
+| `params`   | Parameters: `kind`, `default`, limits, `series` (E12/E24/E96), `live` flag.                                                                                                                          |
+| `symbol`   | Size, pin positions and SVG markup of the schematic symbol. `dynamic(param)` (optional) returns markup that depends on the parameters, for example the wiper of a potentiometer; pins must not move. |
+| `model`    | The mathematical model used by the solver.                                                                                                                                                           |
 
 Parameters are stored in SI units. Free values are always allowed; `series` only tells the
 interface which preferred values to suggest. A parameter with `live: true` (potentiometer position,

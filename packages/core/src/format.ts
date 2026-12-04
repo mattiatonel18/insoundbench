@@ -137,6 +137,13 @@ export interface DefinitionLayout {
   /** Placement by component id. */
   components: Record<string, ComponentPlacement>;
   wires?: WireLayout[];
+  /** Net labels (a name on a point, such as the ground symbol). Points with the same name are one net. */
+  labels?: LabelLayout[];
+}
+
+/** A name written on a point of the schematic. */
+export interface LabelLayout extends Point {
+  name: string;
 }
 
 export interface ComponentPlacement extends Point {

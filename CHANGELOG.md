@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
+Closes Phase 3 (schematic editor).
+
 ### Added
 - Schematic editor model (`packages/ui/src/editor`): placement, wires and net labels, connectivity with T-junctions, conversion to a circuit for the solver, checks (missing ground, unconnected pins, shorted sources, label conflicts) and undo/redo.
 - Schematic drawing area: palette of core components, select/move/rotate/mirror/delete, wires with automatic connection to pins, ground and net labels, junction dots, live checks and undo/redo, in Italian and English.
