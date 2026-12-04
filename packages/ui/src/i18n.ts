@@ -38,6 +38,34 @@ const en = {
   'issue.label-conflict': 'The net {net} has different names.',
   'issue.source-shorted': 'Source {component} is short-circuited.',
   'issue.component-shorted': 'All pins of {component} are on the same net.',
+  'properties.title': 'Properties',
+  'properties.none': 'Select a component to edit its values.',
+  'properties.stepUp': 'Next value in the series',
+  'properties.stepDown': 'Previous value in the series',
+  'param.resistance': 'Resistance',
+  'param.capacitance': 'Capacitance',
+  'param.model': 'Type',
+  'param.is': 'Saturation current (custom)',
+  'param.n': 'Emission coefficient (custom)',
+  'param.gain': 'Open-loop gain',
+  'param.gbw': 'Gain-bandwidth product',
+  'param.rout': 'Output resistance',
+  'param.position': 'Position',
+  'param.taper': 'Taper',
+  'param.closed': 'Closed',
+  'param.pressed': 'Pressed',
+  'param.voltage': 'Voltage',
+  'param.current': 'Current',
+  'param.amplitude': 'Amplitude',
+  'param.frequency': 'Frequency',
+  'param.offset': 'Offset',
+  'choice.linear': 'Linear',
+  'choice.log': 'Logarithmic',
+  'choice.revlog': 'Reverse logarithmic',
+  'choice.silicon': 'Silicon',
+  'choice.germanium': 'Germanium',
+  'choice.led': 'LED',
+  'choice.custom': 'Custom',
   'component.resistor': 'Resistor',
   'component.capacitor': 'Capacitor',
   'component.diode': 'Diode',
@@ -89,6 +117,34 @@ const it: Record<MessageKey, string> = {
   'issue.label-conflict': 'Il nodo {net} ha nomi diversi.',
   'issue.source-shorted': 'Il generatore {component} è in corto circuito.',
   'issue.component-shorted': 'Tutti i pin di {component} sono sullo stesso nodo.',
+  'properties.title': 'Proprietà',
+  'properties.none': 'Seleziona un componente per modificarne i valori.',
+  'properties.stepUp': 'Valore successivo della serie',
+  'properties.stepDown': 'Valore precedente della serie',
+  'param.resistance': 'Resistenza',
+  'param.capacitance': 'Capacità',
+  'param.model': 'Tipo',
+  'param.is': 'Corrente di saturazione (personalizzato)',
+  'param.n': 'Coefficiente di emissione (personalizzato)',
+  'param.gain': 'Guadagno ad anello aperto',
+  'param.gbw': 'Prodotto guadagno-banda',
+  'param.rout': "Resistenza d'uscita",
+  'param.position': 'Posizione',
+  'param.taper': 'Andamento',
+  'param.closed': 'Chiuso',
+  'param.pressed': 'Premuto',
+  'param.voltage': 'Tensione',
+  'param.current': 'Corrente',
+  'param.amplitude': 'Ampiezza',
+  'param.frequency': 'Frequenza',
+  'param.offset': 'Offset',
+  'choice.linear': 'Lineare',
+  'choice.log': 'Logaritmico',
+  'choice.revlog': 'Logaritmico inverso',
+  'choice.silicon': 'Silicio',
+  'choice.germanium': 'Germanio',
+  'choice.led': 'LED',
+  'choice.custom': 'Personalizzato',
   'component.resistor': 'Resistenza',
   'component.capacitor': 'Condensatore',
   'component.diode': 'Diodo',
@@ -170,4 +226,16 @@ export function componentName(locale: Locale, type: string, fallback: string): s
 
 function isMessageKey(key: string): key is MessageKey {
   return Object.prototype.hasOwnProperty.call(en, key);
+}
+
+/** Label of a parameter of a component; falls back to the label of the plugin. */
+export function paramLabel(locale: Locale, id: string, fallback: string): string {
+  const key = `param.${id}`;
+  return isMessageKey(key) ? translate(locale, key) : fallback;
+}
+
+/** Label of a value of a `choice` parameter; falls back to the value itself. */
+export function choiceLabel(locale: Locale, value: string): string {
+  const key = `choice.${value}`;
+  return isMessageKey(key) ? translate(locale, key) : value;
 }

@@ -1,10 +1,11 @@
-import { EPSILON, samePoint, snap, snapPoint } from './geometry';
-import type { Point } from './geometry';
+import { EPSILON, samePoint, snapPoint } from './geometry';
+import type { Point, Rotation as PlacedRotation } from './geometry';
 import type { Editor } from './history';
 import { hitTest, isConnectionPoint, nearestConnectionPoint } from './hit';
 import type { Hit } from './hit';
 import type { KindInfo, KindLookup } from './kinds';
 import {
+  alignToGrid,
   addComponent,
   addLabel,
   addWire,
@@ -15,8 +16,9 @@ import {
   removeLabel,
   removeWire,
   rotateComponent,
+  setParam,
 } from './schematic';
-import type { Schematic } from './schematic';
+import type { ParamValue, Schematic } from './schematic';
 
 export type Tool =
   | { kind: 'select' }
@@ -38,6 +40,9 @@ export interface KeyInput {
 
 interface Drag {
   id: string;
+  kind: KindInfo;
+  rotation: PlacedRotation;
+  mirrored: boolean;
   grabX: number;
   grabY: number;
   startX: number;
@@ -107,8 +112,14 @@ export class EditorController {
     this.pointer = p;
     const d = this.dragState;
     if (d !== null) {
-      d.x = snap(p.x - d.grabX);
-      d.y = snap(p.y - d.grabY);
+      const at = alignToGrid(d.kind, {
+        x: p.x - d.grabX,
+        y: p.y - d.grabY,
+        rotation: d.rotation,
+        mirrored: d.mirrored,
+      });
+      d.x = at.x;
+      d.y = at.y;
       this.drag = { id: d.id, x: d.x, y: d.y };
     }
     this.notify();
@@ -197,15 +208,20 @@ export class EditorController {
   rotateSelection(): boolean {
     const sel = this.selection;
     if (sel === null || sel.kind !== 'component') return false;
-    this.editor.apply((s) => rotateComponent(s, sel.id));
+    this.editor.apply((s) => this.realigned(rotateComponent(s, sel.id), sel.id));
     return true;
   }
 
   mirrorSelection(): boolean {
     const sel = this.selection;
     if (sel === null || sel.kind !== 'component') return false;
-    this.editor.apply((s) => mirrorComponent(s, sel.id));
+    this.editor.apply((s) => this.realigned(mirrorComponent(s, sel.id), sel.id));
     return true;
+  }
+
+  /** Changes a parameter of a component (one step of the history). */
+  setParam(id: string, param: string, value: ParamValue): void {
+    this.editor.apply((s) => setParam(s, id, param, value));
   }
 
   deleteSelection(): boolean {
@@ -236,14 +252,27 @@ export class EditorController {
 
   // ---------------------------------------------------------------------------------------
 
+  /** After a turn or a mirror, moves the component the least needed to keep its pins on the grid. */
+  private realigned(s: Schematic, id: string): Schematic {
+    const c = s.components.find((x) => x.id === id);
+    const kind = c === undefined ? undefined : this.kinds(c.type);
+    if (c === undefined || kind === undefined) return s;
+    return moveComponent(s, id, alignToGrid(kind, c));
+  }
+
   private selectAt(p: Point): void {
     const hit = hitTest(this.editor.schematic, this.kinds, p);
     this.selection = hit;
     if (hit?.kind !== 'component') return;
     const c = this.editor.schematic.components.find((x) => x.id === hit.id);
     if (c === undefined) return;
+    const kind = this.kinds(c.type);
+    if (kind === undefined) return;
     this.dragState = {
       id: c.id,
+      kind,
+      rotation: c.rotation,
+      mirrored: c.mirrored,
       grabX: p.x - c.x,
       grabY: p.y - c.y,
       startX: c.x,
@@ -253,9 +282,14 @@ export class EditorController {
     };
   }
 
-  /** Top-left corner for a new component so that its center is under the pointer, on the grid. */
+  /** Top-left corner for a new component: its center is near the pointer and its pins are on the grid. */
   private placePosition(kind: KindInfo, p: Point): Point {
-    return snapPoint({ x: p.x - kind.width / 2, y: p.y - kind.height / 2 });
+    return alignToGrid(kind, {
+      x: p.x - kind.width / 2,
+      y: p.y - kind.height / 2,
+      rotation: 0,
+      mirrored: false,
+    });
   }
 
   private placeAt(type: string, p: Point): void {

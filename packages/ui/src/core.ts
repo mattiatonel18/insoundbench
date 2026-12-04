@@ -8,6 +8,7 @@ import { corePlugins } from '../../core/src/index';
 import { lookupFromPlugins } from './editor';
 
 export { corePlugins };
+export type { ComponentPlugin, ParamDefinition } from '../../core/src/index';
 
 /** What the editor knows about each core component (pins, symbol size, id prefix). */
 export const coreKinds = lookupFromPlugins(corePlugins);

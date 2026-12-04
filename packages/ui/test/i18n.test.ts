@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { componentName, detectLocale, issueText, translate } from '../src/i18n';
+import {
+  choiceLabel,
+  componentName,
+  detectLocale,
+  issueText,
+  paramLabel,
+  translate,
+} from '../src/i18n';
 
 describe('detectLocale', () => {
   it('prefers a valid stored locale', () => {
@@ -34,5 +41,12 @@ describe('editor texts', () => {
     expect(componentName('it', 'core/resistor', 'Resistor')).toBe('Resistenza');
     expect(componentName('en', 'core/opamp', 'x')).toBe('Op-amp');
     expect(componentName('it', 'plugin/other', 'Other part')).toBe('Other part');
+  });
+
+  it('names parameters and their choices', () => {
+    expect(paramLabel('it', 'resistance', 'Resistance')).toBe('Resistenza');
+    expect(paramLabel('en', 'zzz', 'Fallback')).toBe('Fallback');
+    expect(choiceLabel('it', 'silicon')).toBe('Silicio');
+    expect(choiceLabel('en', 'mystery')).toBe('mystery');
   });
 });

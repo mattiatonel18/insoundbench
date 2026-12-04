@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Editor, EditorController, analyze } from '../../src/editor';
+import { Editor, EditorController, analyze, pinPosition } from '../../src/editor';
 import type { Point } from '../../src/editor';
 import { kinds } from './helpers';
 
@@ -223,5 +223,46 @@ describe('a whole drawing session', () => {
     expect(a.pinNet.get('R1.b')).toBe(a.pinNet.get('R2.a'));
     expect(a.pinNet.get('R2.b')).toBe('gnd');
     expect(a.pinNet.get('V1.minus')).toBe('gnd');
+  });
+});
+
+describe('pins on the grid and parameters', () => {
+  it('lines up a capacitor with the pin of a resistor', () => {
+    const { editor, c } = setup();
+    c.setTool({ kind: 'place', type: 'core/resistor' });
+    click(c, p(100, 100)); // pin b at (130, 100)
+    c.setTool({ kind: 'place', type: 'core/capacitor' });
+    click(c, p(150, 103)); // the capacitor is near: its pin a is at the same height
+    const pinOf = (id: string, pin: string) => {
+      const comp = editor.schematic.components.find((x) => x.id === id)!;
+      return pinPosition(kinds(comp.type)!, comp, pin);
+    };
+    expect(pinOf('C1', 'a').y).toBe(pinOf('R1', 'b').y);
+    expect(pinOf('C1', 'a').y % 10).toBe(0);
+  });
+
+  it('keeps the pins on the grid after a turn', () => {
+    const { editor, c } = setup();
+    c.setTool({ kind: 'place', type: 'core/capacitor' });
+    click(c, p(100, 100));
+    c.setTool({ kind: 'select' });
+    click(c, p(100, 100));
+    c.key({ key: 'r' });
+    const comp = editor.schematic.components[0]!;
+    const q = pinPosition(kinds(comp.type)!, comp, 'a');
+    expect(q.x % 10).toBe(0);
+    expect(q.y % 10).toBe(0);
+    editor.undo(); // the turn and the realignment are one step
+    expect(editor.schematic.components[0]!.rotation).toBe(0);
+  });
+
+  it('changes a parameter in one undo step', () => {
+    const { editor, c } = setup();
+    c.setTool({ kind: 'place', type: 'core/resistor' });
+    click(c, p(100, 100));
+    c.setParam('R1', 'resistance', 4700);
+    expect(editor.schematic.components[0]!.params).toEqual({ resistance: 4700 });
+    editor.undo();
+    expect(editor.schematic.components[0]!.params).toEqual({});
   });
 });
