@@ -92,8 +92,8 @@ export const opamp: ComponentPlugin = {
     },
     svg:
       '<g fill="none" stroke="currentColor" stroke-width="2">' +
-      '<path d="M0 20H10M0 40H10M50 30H60M30 0V15M30 60V45"/><path d="M10 6V54L50 30Z"/>' +
-      '<path d="M14 20H20M14 40H20M17 37V43"/></g>',
+      '<path d="M0 20H10M0 40H10M50 30H60M30 0V18M30 60V42"/><path d="M10 6V54L50 30Z"/>' +
+      '<path d="M14 20H20M17 17V23M14 40H20"/></g>',
   },
   model: {
     nonlinear: true,

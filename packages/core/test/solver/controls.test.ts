@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { corePlugins, registerCorePlugins, wiperFraction } from '../../src/components';
+import {
+  corePlugins,
+  potentiometer,
+  registerCorePlugins,
+  wiperFraction,
+} from '../../src/components';
 import type { CircuitDefinition, ComponentInstance, Net } from '../../src/format';
 import { CircuitError, CircuitSolver, createPluginRegistry } from '../../src/solver';
 
@@ -160,5 +165,28 @@ describe('core plugins', () => {
     for (const p of corePlugins) {
       expect(Object.keys(p.symbol.pins).sort()).toEqual(p.pins.map((x) => x.id).sort());
     }
+  });
+});
+
+describe('potentiometer symbol', () => {
+  const markup = (position: number, taper = 'linear'): string =>
+    potentiometer.symbol.dynamic!((id) => ({ position, taper })[id as 'position' | 'taper']);
+  const wiperX = (svg: string): number => Number(/M30 0V8H([\d.]+)V24/.exec(svg)![1]);
+
+  it('moves the wiper arrow along the track, from pin a to pin b', () => {
+    expect(wiperX(markup(0))).toBe(15);
+    expect(wiperX(markup(0.5))).toBe(30);
+    expect(wiperX(markup(1))).toBe(45);
+    expect(wiperX(markup(0.25)) < wiperX(markup(0.75))).toBe(true);
+  });
+
+  it('follows the taper: a log taper is nearer to pin a at mid-travel', () => {
+    expect(wiperX(markup(0.5, 'log')) < 30).toBe(true);
+    expect(wiperX(markup(0.5, 'revlog')) > 30).toBe(true);
+  });
+
+  it('keeps the pin of the wiper where it is declared', () => {
+    expect(markup(0.9).includes('M30 0V8')).toBe(true);
+    expect(potentiometer.symbol.pins['w']).toEqual({ x: 30, y: 0 });
   });
 });

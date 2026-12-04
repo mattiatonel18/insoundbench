@@ -62,7 +62,17 @@ export const potentiometer: ComponentPlugin = {
     svg:
       '<g fill="none" stroke="currentColor" stroke-width="2">' +
       '<path d="M0 30H15M45 30H60"/><rect x="15" y="24" width="30" height="12"/>' +
-      '<path d="M30 0V12M24 18L30 24L36 18"/></g>',
+      '<path d="M30 0V24M24 18L30 24L36 18"/></g>',
+    // The wiper arrow moves along the track with the knob: pin `a` side at 0, pin `b` side at 1.
+    dynamic(param) {
+      const f = wiperFraction(String(param('taper')), Number(param('position')));
+      const x = Math.round((15 + 30 * Math.min(1, Math.max(0, f))) * 100) / 100;
+      return (
+        '<g fill="none" stroke="currentColor" stroke-width="2">' +
+        '<path d="M0 30H15M45 30H60"/><rect x="15" y="24" width="30" height="12"/>' +
+        `<path d="M30 0V8H${x}V24M${x - 6} 18L${x} 24L${x + 6} 18"/></g>`
+      );
+    },
   },
   model: {
     nonlinear: false,

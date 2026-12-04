@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { coreKinds, corePlugins } from './core';
+  import { coreKinds, corePlugins, symbolMarkup } from './core';
   import {
     Editor,
     EditorController,
@@ -281,7 +281,7 @@
             {@const bounds = componentBounds(kind, pos)}
             <g class="component" class:selected={state.selection?.kind === 'component' && state.selection.id === c.id}>
               <g transform={symbolTransform(pos, kind.width, kind.height)}>
-                {@html plugin.symbol.svg}
+                {@html symbolMarkup(plugin, c.params)}
               </g>
               <text x={bounds.x + bounds.width / 2} y={bounds.y - 4} text-anchor="middle" class="name"
                 >{c.id}</text
@@ -346,7 +346,7 @@
                 ghostKind.height,
               )}
             >
-              {@html ghostPlugin.symbol.svg}
+              {@html symbolMarkup(ghostPlugin, {})}
             </g>
           {/if}
         {/if}

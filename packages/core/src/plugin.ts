@@ -55,6 +55,12 @@ export interface SymbolDefinition {
   pins: Readonly<Record<string, Point>>;
   /** SVG markup of the schematic symbol. */
   svg: string;
+  /**
+   * Optional. SVG markup that depends on the parameters (for example the wiper of a
+   * potentiometer), in the same coordinates as `svg`. The pins must not move. `param` returns the
+   * value of a parameter of the component, or its default.
+   */
+  dynamic?(param: (id: string) => ParamValue): string;
 }
 
 /** What both phases of a model can see. Pins are referred to by pin id; voltages are relative to ground. */

@@ -5,6 +5,7 @@
  * `pnpm-lock.yaml`, which has to be generated with `pnpm install`).
  */
 import { corePlugins } from '../../core/src/index';
+import type { ComponentPlugin } from '../../core/src/index';
 import { lookupFromPlugins } from './editor';
 
 export { corePlugins };
@@ -12,3 +13,13 @@ export type { ComponentPlugin, ParamDefinition } from '../../core/src/index';
 
 /** What the editor knows about each core component (pins, symbol size, id prefix). */
 export const coreKinds = lookupFromPlugins(corePlugins);
+
+/** The SVG of a component: the one that depends on its parameters if the plugin has one. */
+export function symbolMarkup(
+  plugin: ComponentPlugin,
+  params: Readonly<Record<string, number | string | boolean>>,
+): string {
+  const dynamic = plugin.symbol.dynamic;
+  if (dynamic === undefined) return plugin.symbol.svg;
+  return dynamic((id) => params[id] ?? plugin.params.find((p) => p.id === id)?.default ?? 0);
+}
