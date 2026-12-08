@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+import type { CircuitDefinition } from '../src/core';
+import { createPluginRegistry, registerCorePlugins } from '../src/core';
+import { AudioEngine, decimationFilter } from '../src/engine';
+import type { EngineOptions } from '../src/engine';
+
+const registry = createPluginRegistry();
+registerCorePlugins(registry);
+
+const SAMPLE_RATE = 48000;
+
+function circuit(
+  components: { id: string; type: string; params?: Record<string, number | string> }[],
+  nets: Record<string, string[]>,
+): CircuitDefinition {
+  return {
+    components,
+    nets: Object.entries(nets).map(([id, pins]) => ({
+      id,
+      pins: pins.map((p) => ({ component: p.split('.')[0]!, pin: p.split('.')[1]! })),
+    })),
+  };
+}
+
+/** V (input) - R - out - C - gnd: a low-pass with the corner at 1 kHz. */
+const lowPass = circuit(
+  [
+    { id: 'VIN', type: 'core/voltage-source', params: { voltage: 0 } },
+    { id: 'R1', type: 'core/resistor', params: { resistance: 1000 } },
+    { id: 'C1', type: 'core/capacitor', params: { capacitance: 159.1549e-9 } },
+  ],
+  { in: ['VIN.plus', 'R1.a'], out: ['R1.b', 'C1.a'], gnd: ['VIN.minus', 'C1.b'] },
+);
+
+const base: EngineOptions = {
+  sampleRate: SAMPLE_RATE,
+  input: { component: 'VIN', param: 'voltage' },
+  output: 'out',
+};
+
+function sine(frequency: number, amplitude: number, count: number): Float32Array {
+  const x = new Float32Array(count);
+  for (let i = 0; i < count; i++)
+    x[i] = amplitude * Math.sin((2 * Math.PI * frequency * i) / SAMPLE_RATE);
+  return x;
+}
+
+function run(engine: AudioEngine, input: Float32Array, block = input.length): Float32Array {
+  const out = new Float32Array(input.length);
+  for (let i = 0; i < input.length; i += block) {
+    engine.process(input.subarray(i, i + block), out.subarray(i, i + block));
+  }
+  return out;
+}
+
+/** Amplitude of the component at `frequency` (Goertzel-like projection), over whole periods. */
+function amplitudeAt(x: Float32Array, frequency: number, from: number): number {
+  let re = 0;
+  let im = 0;
+  let n = 0;
+  for (let i = from; i < x.length; i++, n++) {
+    const phase = (2 * Math.PI * frequency * i) / SAMPLE_RATE;
+    re += x[i]! * Math.cos(phase);
+    im += x[i]! * Math.sin(phase);
+  }
+  return (2 * Math.hypot(re, im)) / n;
+}
+
+describe('AudioEngine', () => {
+  it('passes the signal through the circuit: low-pass gain at the corner', () => {
+    const engine = new AudioEngine(lowPass, registry, base);
+    const out = run(engine, sine(1000, 1, 48000));
+    expect(amplitudeAt(out, 1000, 24000)).toBeCloseTo(Math.SQRT1_2, 2);
+    expect(engine.failedSteps).toBe(0);
+  });
+
+  it('gives the same result whatever the block size', () => {
+    const input = sine(700, 0.5, 4800);
+    const whole = run(new AudioEngine(lowPass, registry, { ...base, oversampling: 2 }), input);
+    const small = run(new AudioEngine(lowPass, registry, { ...base, oversampling: 2 }), input, 37);
+    const single = run(new AudioEngine(lowPass, registry, { ...base, oversampling: 2 }), input, 1);
+    for (let i = 0; i < input.length; i++) {
+      expect(small[i]).toBe(whole[i]);
+      expect(single[i]).toBe(whole[i]);
+    }
+  });
+
+  it('removes the DC voltage of the output', () => {
+    const biased = circuit(
+      [
+        { id: 'VCC', type: 'core/voltage-source', params: { voltage: 9 } },
+        { id: 'R1', type: 'core/resistor', params: { resistance: 10000 } },
+        { id: 'R2', type: 'core/resistor', params: { resistance: 10000 } },
+      ],
+      { vcc: ['VCC.plus', 'R1.a'], out: ['R1.b', 'R2.a'], gnd: ['VCC.minus', 'R2.b'] },
+    );
+    const out = run(
+      new AudioEngine(biased, registry, { sampleRate: SAMPLE_RATE, output: 'out' }),
+      new Float32Array(100),
+    );
+    expect(Math.abs(out[99]!)).toBeLessThan(1e-9);
+    const raw = run(
+      new AudioEngine(biased, registry, {
+        sampleRate: SAMPLE_RATE,
+        output: 'out',
+        removeDc: false,
+      }),
+      new Float32Array(100),
+    );
+    expect(raw[99]).toBeCloseTo(4.5, 6);
+  });
+
+  it('applies the input and output scales', () => {
+    const engine = new AudioEngine(lowPass, registry, { ...base, inputScale: 2, outputScale: 0.5 });
+    const out = run(engine, sine(100, 1, 48000));
+    // At 100 Hz the gain is ~1: 1 * 2 V in, 0.5 units out per volt.
+    expect(amplitudeAt(out, 100, 24000)).toBeCloseTo(0.995, 2);
+  });
+
+  it('changes a parameter while running', () => {
+    const engine = new AudioEngine(lowPass, registry, base);
+    const before = run(engine, sine(1000, 1, 24000));
+    engine.setParam('R1', 'resistance', 10000);
+    const after = run(engine, sine(1000, 1, 24000));
+    expect(amplitudeAt(after, 1000, 12000)).toBeLessThan(amplitudeAt(before, 1000, 12000) / 5);
+  });
+
+  it('writes silence without input and is not fooled by non-finite samples', () => {
+    const engine = new AudioEngine(lowPass, registry, base);
+    const out = new Float32Array(64);
+    engine.process(null, out);
+    expect(out.every((v) => v === 0)).toBe(true);
+    const bad = new Float32Array(64).fill(Number.NaN);
+    engine.process(bad, out);
+    expect(out.every((v) => Number.isFinite(v))).toBe(true);
+  });
+
+  it('keeps the last good value and counts the steps that do not converge', () => {
+    const clipper = circuit(
+      [
+        { id: 'VIN', type: 'core/voltage-source', params: { voltage: 0 } },
+        { id: 'R1', type: 'core/resistor', params: { resistance: 1000 } },
+        { id: 'D1', type: 'core/diode' },
+        { id: 'D2', type: 'core/diode' },
+      ],
+      {
+        in: ['VIN.plus', 'R1.a'],
+        out: ['R1.b', 'D1.anode', 'D2.cathode'],
+        gnd: ['VIN.minus', 'D1.cathode', 'D2.anode'],
+      },
+    );
+    const engine = new AudioEngine(clipper, registry, {
+      ...base,
+      solver: { newton: { maxIterations: 1 } },
+    });
+    const out = run(engine, sine(1000, 20, 4800));
+    expect(engine.failedSteps).toBeGreaterThan(0);
+    expect(out.every((v) => Number.isFinite(v))).toBe(true);
+  });
+
+  it('rejects bad options', () => {
+    expect(() => new AudioEngine(lowPass, registry, { ...base, sampleRate: 0 })).toThrow(
+      RangeError,
+    );
+    expect(() => new AudioEngine(lowPass, registry, { ...base, oversampling: 3 as 2 })).toThrow(
+      RangeError,
+    );
+    expect(() => new AudioEngine(lowPass, registry, { ...base, output: 'nope' })).toThrow();
+    expect(
+      () =>
+        new AudioEngine(lowPass, registry, {
+          ...base,
+          input: { component: 'X', param: 'voltage' },
+        }),
+    ).toThrow();
+  });
+});
+
+describe('oversampling', () => {
+  const clipper = circuit(
+    [
+      { id: 'VIN', type: 'core/voltage-source', params: { voltage: 0 } },
+      { id: 'R1', type: 'core/resistor', params: { resistance: 1000 } },
+      { id: 'D1', type: 'core/diode' },
+      { id: 'D2', type: 'core/diode' },
+    ],
+    {
+      in: ['VIN.plus', 'R1.a'],
+      out: ['R1.b', 'D1.anode', 'D2.cathode'],
+      gnd: ['VIN.minus', 'D1.cathode', 'D2.anode'],
+    },
+  );
+
+  it('has a filter with DC gain 1 and a known delay', () => {
+    const taps = decimationFilter(4);
+    expect(taps.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
+    const engine = new AudioEngine(lowPass, registry, { ...base, oversampling: 4 });
+    expect(engine.latencySamples).toBe(28);
+    expect(new AudioEngine(lowPass, registry, base).latencySamples).toBe(0);
+  });
+
+  it('keeps the response of a linear circuit', () => {
+    for (const factor of [2, 4] as const) {
+      const engine = new AudioEngine(lowPass, registry, { ...base, oversampling: factor });
+      const out = run(engine, sine(1000, 1, 48000));
+      expect(amplitudeAt(out, 1000, 24000)).toBeCloseTo(Math.SQRT1_2, 2);
+    }
+  });
+
+  it('reduces the aliasing of a clipper', () => {
+    // 9 kHz: the 3rd harmonic (27 kHz) folds to 21 kHz at 48 kHz.
+    const input = sine(9000, 5, 48000);
+    const alias = (factor: 1 | 2 | 4): number =>
+      amplitudeAt(
+        run(new AudioEngine(clipper, registry, { ...base, oversampling: factor }), input),
+        21000,
+        24000,
+      );
+    const a1 = alias(1);
+    const a4 = alias(4);
+    expect(a1).toBeGreaterThan(1e-3);
+    expect(a4).toBeLessThan(a1 / 4);
+  });
+});

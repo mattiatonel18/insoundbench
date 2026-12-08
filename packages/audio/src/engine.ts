@@ -1,0 +1,163 @@
+/**
+ * Real-time engine: runs a circuit sample by sample on blocks of audio. It knows nothing about the
+ * browser, so it is tested with synthetic signals and used by the AudioWorklet processor.
+ */
+import type { CircuitDefinition, ParamValue, PluginRegistry, SolverOptions } from './core';
+import { CircuitSolver } from './core';
+
+export type Oversampling = 1 | 2 | 4;
+
+export interface EngineOptions {
+  /** Sample rate of the audio, in hertz. */
+  sampleRate: number;
+  /** Simulation steps per audio sample. Default 1. The output is filtered and decimated. */
+  oversampling?: Oversampling;
+  /** Source driven by the audio input: a component and its numeric parameter (such as `voltage`). */
+  input?: { component: string; param: string };
+  /** Net whose voltage is the output. */
+  output: string;
+  /** Volts per unit of input sample. Default 1. */
+  inputScale?: number;
+  /** Units of output sample per volt. Default 1. */
+  outputScale?: number;
+  /** Subtract the DC voltage of the output at the operating point. Default true. */
+  removeDc?: boolean;
+  /** Extra options for the solver (`dt` is set by the engine). */
+  solver?: Omit<SolverOptions, 'dt'>;
+}
+
+/** Taps of the decimation filter per unit of oversampling (Blackman window). */
+const TAPS_PER_FACTOR = 56;
+
+/** Low-pass FIR for decimation by `factor`: flat up to 0.45 of the output rate, DC gain 1. */
+export function decimationFilter(factor: number): Float64Array {
+  const count = TAPS_PER_FACTOR * factor + 1;
+  const taps = new Float64Array(count);
+  const cutoff = 0.45 / factor; // in cycles per oversampled sample
+  const mid = (count - 1) / 2;
+  let sum = 0;
+  for (let i = 0; i < count; i++) {
+    const x = i - mid;
+    const sinc = x === 0 ? 2 * cutoff : Math.sin(2 * Math.PI * cutoff * x) / (Math.PI * x);
+    const w =
+      0.42 -
+      0.5 * Math.cos((2 * Math.PI * i) / (count - 1)) +
+      0.08 * Math.cos((4 * Math.PI * i) / (count - 1));
+    taps[i] = sinc * w;
+    sum += taps[i]!;
+  }
+  for (let i = 0; i < count; i++) taps[i] = taps[i]! / sum;
+  return taps;
+}
+
+export class AudioEngine {
+  private readonly solver: CircuitSolver;
+  private readonly factor: Oversampling;
+  private readonly setInput: ((volts: number) => void) | null;
+  private readonly output: string;
+  private readonly inputScale: number;
+  private readonly outputScale: number;
+  private readonly dcOffset: number;
+  private readonly taps: Float64Array | null;
+  /** Ring buffer of the last oversampled output values (only when oversampling). */
+  private readonly history: Float64Array;
+  private position = 0;
+  private previousInput = 0;
+  private lastGood = 0;
+  private failed = 0;
+  private samples = 0;
+
+  constructor(circuit: CircuitDefinition, registry: PluginRegistry, options: EngineOptions) {
+    const { sampleRate } = options;
+    if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+      throw new RangeError(`sampleRate must be a finite number > 0, got ${sampleRate}`);
+    }
+    const factor = options.oversampling ?? 1;
+    if (factor !== 1 && factor !== 2 && factor !== 4) {
+      throw new RangeError(`oversampling must be 1, 2 or 4, got ${String(factor)}`);
+    }
+    this.factor = factor;
+    this.inputScale = options.inputScale ?? 1;
+    this.outputScale = options.outputScale ?? 1;
+    this.output = options.output;
+    this.solver = new CircuitSolver(circuit, registry, {
+      ...options.solver,
+      dt: 1 / (sampleRate * factor),
+    });
+    this.setInput =
+      options.input === undefined
+        ? null
+        : this.solver.signalSetter(options.input.component, options.input.param);
+    this.setInput?.(0);
+    this.solver.solveDc(); // throws CircuitError('no-convergence') or SingularMatrixError
+    this.dcOffset = options.removeDc === false ? 0 : this.solver.netVoltage(this.output);
+    this.taps = factor === 1 ? null : decimationFilter(factor);
+    this.history = new Float64Array(this.taps?.length ?? 1);
+  }
+
+  /** Delay added by the decimation filter, in output samples (0 without oversampling). */
+  get latencySamples(): number {
+    return this.taps === null ? 0 : (this.taps.length - 1) / 2 / this.factor;
+  }
+
+  /** Simulation steps that did not converge (or gave a non-finite value) since the start. */
+  get failedSteps(): number {
+    return this.failed;
+  }
+
+  /** Simulation steps done since the start. */
+  get totalSteps(): number {
+    return this.samples;
+  }
+
+  /** Changes a parameter of a component (a knob or a switch). The change is heard at the next block. */
+  setParam(component: string, param: string, value: ParamValue): void {
+    this.solver.setParam(component, param, value);
+  }
+
+  /**
+   * Processes a block: reads `input` (or silence if it is null) and writes `output`. They may be
+   * different lengths only if the caller wants that; the output length sets the number of samples.
+   * Never throws and does not allocate memory.
+   */
+  process(input: Float32Array | null, output: Float32Array): void {
+    const factor = this.factor;
+    const taps = this.taps;
+    const solver = this.solver;
+    const history = this.history;
+    for (let n = 0; n < output.length; n++) {
+      const x = input === null ? 0 : (input[n] ?? 0) * this.inputScale;
+      const safeX = Number.isFinite(x) ? x : 0;
+      for (let k = 1; k <= factor; k++) {
+        this.setInput?.(this.previousInput + ((safeX - this.previousInput) * k) / factor);
+        solver.step();
+        this.samples++;
+        const v = solver.netVoltage(this.output) - this.dcOffset;
+        let y = this.lastGood;
+        if (solver.converged && Number.isFinite(v)) {
+          y = v;
+          this.lastGood = v;
+        } else {
+          this.failed++;
+        }
+        if (taps !== null) {
+          history[this.position] = y;
+          this.position = (this.position + 1) % history.length;
+        } else {
+          output[n] = y * this.outputScale;
+        }
+      }
+      this.previousInput = safeX;
+      if (taps !== null) {
+        // Newest value is at position - 1; tap 0 multiplies the oldest.
+        let sum = 0;
+        let index = this.position;
+        for (let i = 0; i < taps.length; i++) {
+          sum += taps[i]! * history[index]!;
+          index = index + 1 === history.length ? 0 : index + 1;
+        }
+        output[n] = sum * this.outputScale;
+      }
+    }
+  }
+}
