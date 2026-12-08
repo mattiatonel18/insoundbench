@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Audio engine (`@insoundbench/audio`): runs a circuit on blocks of audio with 1x/2x/4x oversampling, DC removal and fallback on non-converging steps.
 - `CircuitSolver.signalSetter` to feed a signal into a source at every sample without rebuilding the matrix.
+- Sound in the editor: a Play button runs the circuit in an AudioWorklet (net `out` is the output) with 1x/2x/4x oversampling; knobs and switches change live.
 
 ## [0.3.0] - 2026-12-04
 

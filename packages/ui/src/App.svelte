@@ -2,6 +2,9 @@
   import { coreKinds, corePlugins, symbolMarkup } from './core';
   import { FileError, fromFile, parseFile, toFile, type FileExtras } from './file';
   import { solveOperatingPoint, type OperatingPoint } from './simulate';
+  import { AudioSession, AudioStartError } from './audioSession';
+  import { diffCircuits } from './live';
+  import type { Oversampling } from './audio';
   import { formatSi } from './units';
   import {
     Editor,
@@ -31,7 +34,7 @@
 
   import { controlFor, formatParam, paramValue, parseParam, summary } from './params';
   import { stepInSeries } from './units';
-  import type { ParamDefinition } from './core';
+  import type { CircuitDefinition, ParamDefinition } from './core';
 
   const version = __APP_VERSION__;
   const languageNames: Record<Locale, string> = { it: 'Italiano', en: 'English' };
@@ -104,6 +107,7 @@
 
   function newCircuit() {
     if (!confirmDiscard('file.confirmNew')) return;
+    void stopSound();
     editor.load(emptySchematic);
     extras = {};
     circuitName = 'Untitled';
@@ -134,6 +138,7 @@
       const file = parseFile(await chosen.text());
       const opened = fromFile(file, coreKinds);
       if (!confirmDiscard('file.confirmOpen')) return;
+      void stopSound();
       editor.load(opened.schematic);
       extras = opened.extras;
       circuitName = file.meta.name;
@@ -147,6 +152,92 @@
       fileMessage = { kind: 'error', text };
     }
   }
+
+  // Sound. The circuit that plays is kept to see what changes while it plays.
+  let session: AudioSession | null = null;
+  let playedCircuit: CircuitDefinition | null = null;
+  let playing = $state(false);
+  let starting = $state(false);
+  let oversampling = $state<Oversampling>(2);
+  let audioMessage = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
+  let failedSteps = $state(0);
+  let totalSteps = $state(0);
+
+  const paramInfo = (type: string, param: string) => {
+    const def = pluginByType.get(type)?.params.find((p) => p.id === param);
+    return def === undefined ? undefined : { live: def.live === true, default: def.default };
+  };
+
+  function audioErrorText(code: string, message: string): string {
+    if (code === 'unknown-net') return t('audio.noOutput');
+    if (code === 'singular' || code === 'no-convergence' || code === 'no-worklet') {
+      return t(`audio.error.${code}` as MessageKey);
+    }
+    return t('audio.error.other', { message });
+  }
+
+  async function play() {
+    if (starting || playing) return;
+    const circuit = analyze(editor.schematic, coreKinds).circuit;
+    if (!circuit.nets.some((net) => net.id === 'out')) {
+      audioMessage = { kind: 'error', text: t('audio.noOutput') };
+      return;
+    }
+    starting = true;
+    audioMessage = null;
+    failedSteps = 0;
+    totalSteps = 0;
+    try {
+      session = await AudioSession.start(
+        { circuit, output: 'out', oversampling, outputScale: 0.5 },
+        {
+          onStats(failed, total) {
+            failedSteps = failed;
+            totalSteps = total;
+          },
+          onError(code, message) {
+            audioMessage = { kind: 'error', text: audioErrorText(code, message) };
+          },
+        },
+      );
+      playedCircuit = circuit;
+      playing = true;
+    } catch (error) {
+      const failure = error instanceof AudioStartError ? error : null;
+      audioMessage = {
+        kind: 'error',
+        text: audioErrorText(failure?.code ?? 'audio', failure?.message ?? String(error)),
+      };
+    } finally {
+      starting = false;
+    }
+  }
+
+  async function stopSound(message: string | null = null) {
+    const current = session;
+    session = null;
+    playedCircuit = null;
+    playing = false;
+    audioMessage = message === null ? null : { kind: 'info', text: message };
+    await current?.stop();
+  }
+
+  // While playing: knobs and switches go to the engine, any other change stops the sound.
+  $effect(() => {
+    void revision;
+    const current = session;
+    const before = playedCircuit;
+    if (!playing || current === null || before === null) return;
+    const next = analyze(editor.schematic, coreKinds).circuit;
+    const change = diffCircuits(before, next, paramInfo);
+    if (change.kind === 'same') return;
+    if (change.kind === 'params') {
+      for (const c of change.changes) current.setParam(c.component, c.param, c.value);
+      playedCircuit = next;
+    } else {
+      void stopSound(t('audio.restart'));
+    }
+  });
 
   function calculateDc() {
     result = solveOperatingPoint(analyze(editor.schematic, coreKinds).circuit);
@@ -245,6 +336,17 @@
   </header>
 
   <p class="status">{t('app.status')}</p>
+  {#if audioMessage}
+    <p class="file-message {audioMessage.kind}" role="status">{audioMessage.text}</p>
+  {:else if playing}
+    <p class="file-message" role="status">
+      {t('audio.playing')}
+      {#if failedSteps > 0}{t('audio.failed', {
+          failed: String(failedSteps),
+          total: String(totalSteps),
+        })}{/if}
+    </p>
+  {/if}
   {#if fileMessage}
     <p class="file-message {fileMessage.kind}" role="status">{fileMessage.text}</p>
   {/if}
@@ -316,6 +418,29 @@
     <button type="button" disabled={!state.canRedo} onclick={() => editor.redo()}
       >{t('action.redo')}</button
     >
+    <span class="separator"></span>
+    {#if playing}
+      <button type="button" onclick={() => stopSound()}>{t('audio.stop')}</button>
+    {:else}
+      <button
+        type="button"
+        title={t('audio.hint')}
+        disabled={hasErrors || starting}
+        onclick={play}
+        >{starting ? t('audio.starting') : t('audio.play')}</button
+      >
+    {/if}
+    <label class="inline">
+      <span>{t('audio.oversampling')}</span>
+      <select
+        disabled={playing || starting}
+        onchange={(event) => (oversampling = Number(event.currentTarget.value) as Oversampling)}
+      >
+        {#each [1, 2, 4] as factor (factor)}
+          <option value={factor} selected={factor === oversampling}>{factor}x</option>
+        {/each}
+      </select>
+    </label>
   </div>
 
   <div class="workspace">
@@ -837,6 +962,11 @@
     color: var(--error);
   }
 
+  .toolbar label.inline {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+  }
   .file-message.error,
   .dc .error {
     color: #b3261e;

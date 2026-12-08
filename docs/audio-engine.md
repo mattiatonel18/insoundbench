@@ -18,3 +18,9 @@ engine.setParam('RV1', 'position', 0.7); // a knob; heard from the next block
 - **Convergence.** If a step does not converge (or gives a value that is not finite), the engine repeats the last good output for that step and counts it in `failedSteps`. `process` never throws and does not allocate memory.
 - **Cost** (diode clipper, 128-sample blocks, measured in Node on the development machine): 1x about 9% of real time, 2x 16%, 4x 25%. Circuits with several op-amp stages cost more (see `docs/solver.md`).
 - **Parameters.** `setParam` rebuilds and refactors the matrix, so it is meant for knobs and switches (once per block at most), not for audio-rate signals. The audio input uses `CircuitSolver.signalSetter`, which writes a source value without touching the matrix.
+
+## In the browser
+
+- `processor.ts` is the AudioWorklet entry point (registered as `insoundbench-engine`). It is bundled apart from the app (`import url from '.../processor.ts?worker&url'` in Vite) and loaded with `audioWorklet.addModule`. All the logic is in `EngineHost` (`host.ts`), which is tested without a browser.
+- The main thread talks to it with the messages of `protocol.ts`: `load` (circuit, output net, oversampling), `param` (a knob or a switch), `stop`. The worklet answers `ready` (with the latency), `error` (code and message) and, four times per second, `stats` (failed steps out of the total). A failed `load` leaves silence, not the old circuit.
+- In the editor, **Play** sends the circuit and plays the net named `out` (the circuit's own sources are the signal; the audio input comes in the next step). While it plays, a change of a `live` parameter (a knob, a switch) is sent as `param`; any other change (a part added, a wire, a value that is not live) stops the sound, because the engine would have to be rebuilt, and a new engine would click.

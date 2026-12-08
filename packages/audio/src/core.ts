@@ -7,6 +7,7 @@
 export {
   CircuitError,
   CircuitSolver,
+  SingularMatrixError,
   createPluginRegistry,
   registerCorePlugins,
 } from '../../core/src/index';
