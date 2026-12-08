@@ -5,12 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+
+## [0.4.0] - 2026-12-09
+
+Closes Phase 4 (real-time audio).
+
 ### Added
 
-- Audio engine (`@insoundbench/audio`): runs a circuit on blocks of audio with 1x/2x/4x oversampling, DC removal and fallback on non-converging steps.
-- `CircuitSolver.signalSetter` to feed a signal into a source at every sample without rebuilding the matrix.
-- Sound in the editor: a Play button runs the circuit in an AudioWorklet (net `out` is the output) with 1x/2x/4x oversampling; knobs and switches change live.
-- Audio input and output parts (`core/audio-input`, `core/audio-output`); the editor takes the audio from a microphone or sound card, with device choice and input/output levels. Parameters can now be `hidden` from the editor.
+- Audio engine (`@insoundbench/audio`) in an AudioWorklet: 1x/2x/4x oversampling, DC removal, fallback on non-converging steps.
+- Play button in the editor; audio input and output parts (`core/audio-input`, `core/audio-output`); microphone or sound card input with device choice, a 440 Hz test tone, input level and volume.
+- Controls section: knobs, switches and buttons generated from the circuit, live while playing.
+- `CircuitSolver.signalSetter`; parameters can be `hidden` from the editor.
+- Examples: `rc-lowpass.json`, `volume-tone.json`.
 
 ## [0.3.0] - 2026-12-04
 

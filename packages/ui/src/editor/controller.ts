@@ -224,6 +224,11 @@ export class EditorController {
     this.editor.apply((s) => setParam(s, id, param, value));
   }
 
+  /** Changes a parameter while playing (a knob or a switch). It is not a step of the history. */
+  setLiveParam(id: string, param: string, value: ParamValue): void {
+    this.editor.applyLive((s) => setParam(s, id, param, value));
+  }
+
   deleteSelection(): boolean {
     const sel = this.selection;
     if (sel === null) return false;

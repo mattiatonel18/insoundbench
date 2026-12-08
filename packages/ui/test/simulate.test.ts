@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import clipper from '../../../circuits/diode-clipper.json';
 import lowpass from '../../../circuits/rc-lowpass.json';
+import volumeTone from '../../../circuits/volume-tone.json';
+import { panelControls } from '../src/panel';
 import { findPorts } from '../src/ports';
 import { coreKinds } from '../src/core';
 import { fromFile, parseFile, toFile } from '../src/file';
@@ -79,6 +81,14 @@ describe('example circuits', () => {
       input: { component: 'IN1', param: 'signal' },
       output: 'out',
     });
+    expect(solveOperatingPoint(file.circuit).ok).toBe(true);
+  });
+
+  it('opens volume-tone.json as drawn, with a knob for each potentiometer', () => {
+    const file = parseFile(JSON.stringify(volumeTone));
+    const opened = fromFile(file, coreKinds);
+    expect(opened.redrawn).toBe(false);
+    expect(panelControls(opened.schematic).map((c) => c.component)).toEqual(['RV1', 'RV2']);
     expect(solveOperatingPoint(file.circuit).ok).toBe(true);
   });
 });

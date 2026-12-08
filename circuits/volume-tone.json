@@ -1,0 +1,235 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "Volume and tone",
+    "description": "A passive volume and tone control, like the one inside a guitar: RV1 is the volume, RV2 the tone (it shunts the highs to ground through a capacitor).",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "IN1",
+        "type": "core/audio-input"
+      },
+      {
+        "id": "RV1",
+        "type": "core/potentiometer",
+        "params": {
+          "resistance": 100000,
+          "position": 0.8,
+          "taper": "log"
+        }
+      },
+      {
+        "id": "R1",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 1000
+        }
+      },
+      {
+        "id": "C1",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 4.7e-8
+        }
+      },
+      {
+        "id": "RV2",
+        "type": "core/potentiometer",
+        "params": {
+          "resistance": 100000,
+          "position": 0.5
+        }
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      }
+    ],
+    "nets": [
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "plus"
+          },
+          {
+            "component": "RV1",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "minus"
+          },
+          {
+            "component": "RV1",
+            "pin": "a"
+          },
+          {
+            "component": "RV2",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "vol",
+        "pins": [
+          {
+            "component": "RV1",
+            "pin": "w"
+          },
+          {
+            "component": "R1",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "R1",
+            "pin": "b"
+          },
+          {
+            "component": "C1",
+            "pin": "a"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      },
+      {
+        "id": "tone",
+        "pins": [
+          {
+            "component": "C1",
+            "pin": "b"
+          },
+          {
+            "component": "RV2",
+            "pin": "a"
+          },
+          {
+            "component": "RV2",
+            "pin": "w"
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "IN1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "RV1": {
+          "x": 240,
+          "y": 60,
+          "rotation": 0
+        },
+        "R1": {
+          "x": 440,
+          "y": 60,
+          "rotation": 0
+        },
+        "C1": {
+          "x": 640,
+          "y": 65,
+          "rotation": 0
+        },
+        "RV2": {
+          "x": 840,
+          "y": 60,
+          "rotation": 0
+        },
+        "OUT1": {
+          "x": 40,
+          "y": 200,
+          "rotation": 0
+        }
+      },
+      "wires": [],
+      "labels": [
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "in",
+          "x": 300,
+          "y": 90
+        },
+        {
+          "name": "vol",
+          "x": 270,
+          "y": 60
+        },
+        {
+          "name": "vol",
+          "x": 440,
+          "y": 70
+        },
+        {
+          "name": "out",
+          "x": 500,
+          "y": 70
+        },
+        {
+          "name": "out",
+          "x": 640,
+          "y": 80
+        },
+        {
+          "name": "out",
+          "x": 40,
+          "y": 210
+        },
+        {
+          "name": "tone",
+          "x": 680,
+          "y": 80
+        },
+        {
+          "name": "tone",
+          "x": 840,
+          "y": 90
+        },
+        {
+          "name": "tone",
+          "x": 870,
+          "y": 60
+        },
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "gnd",
+          "x": 240,
+          "y": 90
+        },
+        {
+          "name": "gnd",
+          "x": 900,
+          "y": 90
+        }
+      ]
+    }
+  }
+}

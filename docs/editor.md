@@ -20,10 +20,14 @@ The editor recomputes the connections after every change and lists problems: no 
 - What the editor does not edit (`subcircuits`, `panel`, the layouts of subcircuits, the description and author of `meta`) is kept and written back unchanged.
 - A wire that touches no pin connects nothing and is not saved.
 
+## Controls
+
+Each potentiometer, switch and pushbutton gets a control in the **Controls** section: a slider for the knob, a toggle, a button you hold. They change the live parameter of the part, also while the sound plays, and they are not steps of the undo history (a drag would fill it); the values are saved with the circuit. Undo skips them.
+
 ## DC operating point
 
 "Calculate DC operating point" solves the circuit with capacitors open and sources at their value at time 0, using the same solver as the audio engine. It shows the voltage of every net and the current of every voltage source. A circuit without a unique solution (a floating part, two sources in conflict) or that does not converge gives a message instead.
 
 ## Not yet
 
-Wires do not follow a moved component, and there is no zoom or pan. The real-time simulation with sound arrives in Phase 4.
+Wires do not follow a moved component, and there is no zoom or pan. The sound plays the net named `out` (see `docs/audio-engine.md`).

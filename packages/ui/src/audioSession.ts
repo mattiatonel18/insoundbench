@@ -19,6 +19,10 @@ export interface SessionEvents {
   onError(code: string, message: string): void;
 }
 
+/** Value of the input device that is not a device: a 440 Hz sine, for trying a circuit without an instrument. */
+export const TEST_TONE = '__tone__';
+const TEST_TONE_HERTZ = 440;
+
 export interface StartOptions {
   /** What the engine loads. */
   load: Omit<LoadMessage, 'type'>;
@@ -117,7 +121,11 @@ export class AudioSession {
         channelCountMode: 'explicit',
         outputChannelCount: [2],
       });
-      if (options.microphone !== undefined) {
+      if (options.microphone?.deviceId === TEST_TONE) {
+        const tone = new OscillatorNode(context, { frequency: TEST_TONE_HERTZ });
+        tone.connect(node);
+        tone.start();
+      } else if (options.microphone !== undefined) {
         stream = await openMicrophone(options.microphone.deviceId);
         context.createMediaStreamSource(stream).connect(node);
       }
