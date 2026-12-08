@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { Editor, EditorController, addComponent, emptySchematic } from '../src/editor';
+import { panelControls } from '../src/panel';
+import { coreKinds } from '../src/core';
+
+describe('panelControls', () => {
+  it('makes a control for each potentiometer, switch and pushbutton', () => {
+    let s = emptySchematic;
+    s = addComponent(s, coreKinds, 'core/resistor', { x: 0, y: 0 });
+    s = addComponent(
+      s,
+      coreKinds,
+      'core/potentiometer',
+      { x: 100, y: 0 },
+      { params: { position: 0.8 } },
+    );
+    s = addComponent(s, coreKinds, 'core/switch', { x: 200, y: 0 }, { params: { closed: true } });
+    s = addComponent(s, coreKinds, 'core/pushbutton', { x: 300, y: 0 });
+    expect(panelControls(s)).toEqual([
+      { component: 'RV1', kind: 'knob', param: 'position', value: 0.8 },
+      { component: 'SW1', kind: 'switch', param: 'closed', value: true },
+      { component: 'SW2', kind: 'button', param: 'pressed', value: false },
+    ]);
+  });
+
+  it('uses the default of the parameter when the value is not set', () => {
+    const s = addComponent(emptySchematic, coreKinds, 'core/potentiometer', { x: 0, y: 0 });
+    expect(panelControls(s)[0]!.value).toBe(0.5);
+    expect(panelControls(s, () => 0.25)[0]!.value).toBe(0.25);
+  });
+
+  it('has no controls in a circuit without them', () => {
+    expect(panelControls(emptySchematic)).toEqual([]);
+  });
+});
+
+describe('live parameters', () => {
+  it('do not fill the history', () => {
+    const editor = new Editor();
+    const c = new EditorController(editor, coreKinds);
+    editor.apply((s) => addComponent(s, coreKinds, 'core/potentiometer', { x: 0, y: 0 }));
+    for (let i = 1; i <= 50; i++) c.setLiveParam('RV1', 'position', i / 50);
+    expect(editor.schematic.components[0]!.params['position']).toBe(1);
+    editor.undo(); // undoes the placement, not 50 knob moves
+    expect(editor.schematic.components.length).toBe(0);
+    expect(editor.canUndo).toBe(false);
+  });
+});

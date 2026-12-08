@@ -42,6 +42,18 @@ export class Editor {
     return true;
   }
 
+  /**
+   * Applies an edit without recording it in the history: for values that change while playing
+   * (knobs), where one drag would otherwise fill the history. Undo skips these changes.
+   */
+  applyLive(edit: (s: Schematic) => Schematic): boolean {
+    const next = edit(this.current);
+    if (next === this.current) return false;
+    this.current = next;
+    this.notify();
+    return true;
+  }
+
   undo(): boolean {
     const previous = this.past.pop();
     if (previous === undefined) return false;

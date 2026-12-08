@@ -50,6 +50,11 @@ const en = {
   'audio.noOutput':
     'Add an Audio output to the circuit (or name a net out) to choose what you hear.',
   'audio.restart': 'The circuit changed, so the sound stopped. Press Play to hear it again.',
+  'audio.testTone': 'Test tone (440 Hz)',
+  'panel.title': 'Controls',
+  'panel.on': 'On',
+  'panel.off': 'Off',
+  'panel.press': 'Press',
   'audio.title': 'Sound',
   'audio.volume': 'Volume',
   'audio.inputDevice': 'Audio input',
@@ -60,7 +65,8 @@ const en = {
   'audio.feedback': 'Use headphones: with speakers, the input can pick up the sound and howl.',
   'audio.error.mic-denied':
     'The browser did not allow the audio input. Allow it in the site settings and try again.',
-  'audio.error.mic-missing': 'The chosen audio input was not found.',
+  'audio.error.mic-missing':
+    'No audio input device was found. Connect a microphone or sound card, or choose Test tone.',
   'audio.error.mic-unavailable': 'This browser cannot use an audio input.',
   'component.audio-input': 'Audio input',
   'component.audio-output': 'Audio output',
@@ -183,6 +189,11 @@ const it: Record<MessageKey, string> = {
     "Aggiungi al circuito un'Uscita audio (o chiama out un nodo) per scegliere cosa ascoltare.",
   'audio.restart':
     'Il circuito è cambiato, quindi il suono si è fermato. Premi Riproduci per riascoltarlo.',
+  'audio.testTone': 'Tono di prova (440 Hz)',
+  'panel.title': 'Controlli',
+  'panel.on': 'Acceso',
+  'panel.off': 'Spento',
+  'panel.press': 'Premi',
   'audio.title': 'Suono',
   'audio.volume': 'Volume',
   'audio.inputDevice': 'Ingresso audio',
@@ -194,7 +205,8 @@ const it: Record<MessageKey, string> = {
     "Usa le cuffie: con gli altoparlanti l'ingresso può captare il suono e fischiare.",
   'audio.error.mic-denied':
     "Il browser non ha consentito l'ingresso audio. Consentilo nelle impostazioni del sito e riprova.",
-  'audio.error.mic-missing': "L'ingresso audio scelto non è stato trovato.",
+  'audio.error.mic-missing':
+    'Nessun ingresso audio trovato. Collega un microfono o una scheda audio, oppure scegli Tono di prova.',
   'audio.error.mic-unavailable': 'Questo browser non può usare un ingresso audio.',
   'component.audio-input': 'Ingresso audio',
   'component.audio-output': 'Uscita audio',
