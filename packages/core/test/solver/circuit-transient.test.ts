@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { registerCorePlugins } from '../../src/components';
 import type { CircuitDefinition, ComponentInstance, Net } from '../../src/format';
-import { CircuitSolver, createPluginRegistry } from '../../src/solver';
+import { CircuitError, CircuitSolver, createPluginRegistry } from '../../src/solver';
 
 const FS = 48_000;
 const R = 1000;
@@ -260,5 +260,44 @@ describe('sine source and time step', () => {
     expect(() => new CircuitSolver(circuit, registry, { dt: 0 })).toThrow(RangeError);
     expect(() => new CircuitSolver(circuit, registry, { dt: -1 })).toThrow(RangeError);
     expect(() => new CircuitSolver(circuit, registry, { dt: Infinity })).toThrow(RangeError);
+  });
+});
+
+describe('signalSetter', () => {
+  it('sets a source value without rebuilding the matrix', () => {
+    const registry = createPluginRegistry();
+    registerCorePlugins(registry);
+    const solver = new CircuitSolver(
+      {
+        components: [
+          { id: 'V1', type: 'core/voltage-source', params: { voltage: 0 } },
+          { id: 'R1', type: 'core/resistor', params: { resistance: 1000 } },
+        ],
+        nets: [
+          {
+            id: 'in',
+            pins: [
+              { component: 'V1', pin: 'plus' },
+              { component: 'R1', pin: 'a' },
+            ],
+          },
+          {
+            id: 'gnd',
+            pins: [
+              { component: 'V1', pin: 'minus' },
+              { component: 'R1', pin: 'b' },
+            ],
+          },
+        ],
+      },
+      registry,
+    );
+    const set = solver.signalSetter('V1', 'voltage');
+    solver.solveDc();
+    set(2.5);
+    solver.step();
+    expect(solver.netVoltage('in')).toBeCloseTo(2.5, 9);
+    expect(() => solver.signalSetter('V1', 'nope')).toThrow(CircuitError);
+    expect(() => solver.signalSetter('X', 'voltage')).toThrow(CircuitError);
   });
 });

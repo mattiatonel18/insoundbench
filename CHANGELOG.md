@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Audio engine (`@insoundbench/audio`): runs a circuit on blocks of audio with 1x/2x/4x oversampling, DC removal and fallback on non-converging steps.
+- `CircuitSolver.signalSetter` to feed a signal into a source at every sample without rebuilding the matrix.
+
 ## [0.3.0] - 2026-12-04
 
 Closes Phase 3 (schematic editor).

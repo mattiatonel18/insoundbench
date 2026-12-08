@@ -618,6 +618,33 @@ export class CircuitSolver {
     this.dirty = true;
   }
 
+  /**
+   * Returns a function that sets a numeric parameter without rebuilding the matrix, to feed a
+   * signal (such as the audio input) at every sample. Only use it for a parameter that the model
+   * reads in `stampRhs` (the value of a source): a parameter that `stampMatrix` reads would not
+   * take effect until the next `setParam`. The returned function does not allocate memory.
+   */
+  signalSetter(componentId: string, paramId: string): (value: number) => void {
+    const inst = this.getInstance(componentId);
+    const def = inst.plugin.params.find((p) => p.id === paramId);
+    if (def === undefined) {
+      throw new CircuitError(
+        'invalid-param',
+        `Component ${componentId}: unknown parameter "${paramId}"`,
+      );
+    }
+    if (typeof def.default !== 'number') {
+      throw new CircuitError(
+        'invalid-param',
+        `Component ${componentId}: parameter "${paramId}" is not a number`,
+      );
+    }
+    const params = inst.params;
+    return (value) => {
+      params.set(paramId, value);
+    };
+  }
+
   private getInstance(componentId: string): Instance {
     const inst = this.instances.get(componentId);
     if (inst === undefined) {
