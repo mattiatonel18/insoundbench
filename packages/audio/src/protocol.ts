@@ -26,12 +26,19 @@ export interface ParamMessage {
   value: ParamValue;
 }
 
+/** Changes the input and output levels of the circuit that is playing. */
+export interface LevelsMessage {
+  type: 'levels';
+  inputScale?: number;
+  outputScale?: number;
+}
+
 /** Drops the circuit: the worklet outputs silence until the next `load`. */
 export interface StopMessage {
   type: 'stop';
 }
 
-export type ToWorklet = LoadMessage | ParamMessage | StopMessage;
+export type ToWorklet = LoadMessage | ParamMessage | LevelsMessage | StopMessage;
 
 /** The circuit is compiled and playing. */
 export interface ReadyReply {

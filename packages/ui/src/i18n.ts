@@ -46,9 +46,25 @@ const en = {
   'audio.stop': 'Stop',
   'audio.starting': 'Starting…',
   'audio.oversampling': 'Oversampling',
-  'audio.hint': 'You hear the net named out: give that name to a net with the Label tool.',
-  'audio.noOutput': 'There is no net named out: name the net you want to hear.',
+  'audio.hint': 'You hear the Audio output part, or the net named out if there is none.',
+  'audio.noOutput':
+    'Add an Audio output to the circuit (or name a net out) to choose what you hear.',
   'audio.restart': 'The circuit changed, so the sound stopped. Press Play to hear it again.',
+  'audio.title': 'Sound',
+  'audio.volume': 'Volume',
+  'audio.inputDevice': 'Audio input',
+  'audio.outputDevice': 'Audio output',
+  'audio.defaultDevice': 'Default',
+  'audio.device': 'Device',
+  'audio.inputGain': 'Input level (volts at full scale)',
+  'audio.feedback': 'Use headphones: with speakers, the input can pick up the sound and howl.',
+  'audio.error.mic-denied':
+    'The browser did not allow the audio input. Allow it in the site settings and try again.',
+  'audio.error.mic-missing': 'The chosen audio input was not found.',
+  'audio.error.mic-unavailable': 'This browser cannot use an audio input.',
+  'component.audio-input': 'Audio input',
+  'component.audio-output': 'Audio output',
+  'param.signal': 'Signal',
   'audio.playing': 'Playing.',
   'audio.failed': '{failed} of {total} steps did not converge.',
   'audio.error.singular':
@@ -162,11 +178,27 @@ const it: Record<MessageKey, string> = {
   'audio.stop': 'Ferma',
   'audio.starting': 'Avvio…',
   'audio.oversampling': 'Sovracampionamento',
-  'audio.hint':
-    'Si sente il nodo chiamato out: dai questo nome a un nodo con lo strumento Etichetta.',
-  'audio.noOutput': "Non c'è nessun nodo chiamato out: dai questo nome al nodo che vuoi ascoltare.",
+  'audio.hint': 'Si sente il componente Uscita audio, oppure il nodo chiamato out se manca.',
+  'audio.noOutput':
+    "Aggiungi al circuito un'Uscita audio (o chiama out un nodo) per scegliere cosa ascoltare.",
   'audio.restart':
     'Il circuito è cambiato, quindi il suono si è fermato. Premi Riproduci per riascoltarlo.',
+  'audio.title': 'Suono',
+  'audio.volume': 'Volume',
+  'audio.inputDevice': 'Ingresso audio',
+  'audio.outputDevice': 'Uscita audio',
+  'audio.defaultDevice': 'Predefinito',
+  'audio.device': 'Dispositivo',
+  'audio.inputGain': 'Livello di ingresso (volt a fondo scala)',
+  'audio.feedback':
+    "Usa le cuffie: con gli altoparlanti l'ingresso può captare il suono e fischiare.",
+  'audio.error.mic-denied':
+    "Il browser non ha consentito l'ingresso audio. Consentilo nelle impostazioni del sito e riprova.",
+  'audio.error.mic-missing': "L'ingresso audio scelto non è stato trovato.",
+  'audio.error.mic-unavailable': 'Questo browser non può usare un ingresso audio.',
+  'component.audio-input': 'Ingresso audio',
+  'component.audio-output': 'Uscita audio',
+  'param.signal': 'Segnale',
   'audio.playing': 'In riproduzione.',
   'audio.failed': '{failed} passi su {total} non sono arrivati a convergenza.',
   'audio.error.singular':

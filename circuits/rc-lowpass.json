@@ -1,0 +1,144 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "RC low-pass",
+    "description": "A passive low-pass filter (corner about 1.6 kHz) between the audio input and the audio output. Plug in a guitar, or any sound, and hear the highs fade.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "IN1",
+        "type": "core/audio-input"
+      },
+      {
+        "id": "R1",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 1000
+        }
+      },
+      {
+        "id": "C1",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 1e-7
+        }
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      }
+    ],
+    "nets": [
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "plus"
+          },
+          {
+            "component": "R1",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "minus"
+          },
+          {
+            "component": "C1",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "R1",
+            "pin": "b"
+          },
+          {
+            "component": "C1",
+            "pin": "a"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "IN1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "R1": {
+          "x": 240,
+          "y": 60,
+          "rotation": 0
+        },
+        "C1": {
+          "x": 440,
+          "y": 65,
+          "rotation": 0
+        },
+        "OUT1": {
+          "x": 640,
+          "y": 60,
+          "rotation": 0
+        }
+      },
+      "wires": [],
+      "labels": [
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "in",
+          "x": 240,
+          "y": 70
+        },
+        {
+          "name": "out",
+          "x": 300,
+          "y": 70
+        },
+        {
+          "name": "out",
+          "x": 440,
+          "y": 80
+        },
+        {
+          "name": "out",
+          "x": 640,
+          "y": 70
+        },
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "gnd",
+          "x": 480,
+          "y": 80
+        }
+      ]
+    }
+  }
+}

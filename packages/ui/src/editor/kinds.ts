@@ -36,6 +36,8 @@ const PREFIXES: Readonly<Record<string, string>> = {
   'voltage-source': 'V',
   'sine-source': 'V',
   'current-source': 'I',
+  'audio-input': 'IN',
+  'audio-output': 'OUT',
 };
 
 /** Builds the `KindInfo` of a plugin. Throws if its symbol misses the position of a pin. */

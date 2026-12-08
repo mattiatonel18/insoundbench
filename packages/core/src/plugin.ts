@@ -46,6 +46,8 @@ export interface ParamDefinition {
   choices?: readonly string[];
   /** True if the value can change while audio is running, without recompiling the circuit. */
   live?: boolean;
+  /** True if the editor does not show it: the engine sets it (such as the audio input signal). */
+  hidden?: boolean;
 }
 
 export interface SymbolDefinition {

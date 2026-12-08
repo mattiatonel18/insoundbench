@@ -19,32 +19,108 @@ export interface SessionEvents {
   onError(code: string, message: string): void;
 }
 
-export type StartOptions = Omit<LoadMessage, 'type'>;
+export interface StartOptions {
+  /** What the engine loads. */
+  load: Omit<LoadMessage, 'type'>;
+  /** Take the audio input from a device. Omit it for a circuit without an audio input. */
+  microphone?: { deviceId: string };
+  /** Play on a device (where the browser can choose it). Empty or omitted: the default one. */
+  outputDeviceId?: string;
+}
+
+export interface AudioDevice {
+  id: string;
+  /** Empty until the person has allowed the use of the microphone. */
+  label: string;
+}
+
+/** True if the browser can send the sound to a chosen device. */
+export function canChooseOutput(): boolean {
+  return typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
+}
+
+/** The audio devices the browser shows. Labels are empty before the microphone is allowed. */
+export async function listAudioDevices(): Promise<{
+  inputs: AudioDevice[];
+  outputs: AudioDevice[];
+}> {
+  const devices = (await navigator.mediaDevices?.enumerateDevices?.()) ?? [];
+  const pick = (kind: MediaDeviceKind): AudioDevice[] =>
+    devices
+      .filter((d) => d.kind === kind && d.deviceId !== '' && d.deviceId !== 'default')
+      .map((d) => ({ id: d.deviceId, label: d.label }));
+  return { inputs: pick('audioinput'), outputs: pick('audiooutput') };
+}
+
+async function openMicrophone(deviceId: string): Promise<MediaStream> {
+  if (navigator.mediaDevices?.getUserMedia === undefined) {
+    throw new AudioStartError('mic-unavailable', 'This browser cannot use the microphone');
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: {
+        // An instrument is not a voice: no processing that would change the signal.
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: 1,
+        ...(deviceId === '' ? {} : { deviceId: { exact: deviceId } }),
+      },
+    });
+  } catch (error) {
+    const name = error instanceof DOMException ? error.name : '';
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      throw new AudioStartError('mic-denied', 'Access to the audio input was denied');
+    }
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+      throw new AudioStartError('mic-missing', 'The audio input device was not found');
+    }
+    throw new AudioStartError('mic-error', error instanceof Error ? error.message : String(error));
+  }
+}
 
 export class AudioSession {
   private constructor(
     private readonly context: AudioContext,
     private readonly node: AudioWorkletNode,
+    private readonly stream: MediaStream | null,
     readonly latencySamples: number,
   ) {}
 
   /**
    * Starts the sound. Call it from a click: browsers only allow audio after a user action. Rejects
-   * with `AudioStartError` if the circuit cannot be played or the browser has no AudioWorklet.
+   * with `AudioStartError` if the circuit cannot be played, the input cannot be opened or the
+   * browser has no AudioWorklet.
    */
   static async start(options: StartOptions, events: SessionEvents): Promise<AudioSession> {
     const context = new AudioContext({ latencyHint: 'interactive' });
+    let stream: MediaStream | null = null;
     try {
       void context.resume();
       if (context.audioWorklet === undefined) {
         throw new AudioStartError('no-worklet', 'This browser has no AudioWorklet');
       }
+      if (
+        options.outputDeviceId !== undefined &&
+        options.outputDeviceId !== '' &&
+        canChooseOutput()
+      ) {
+        await (context as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(
+          options.outputDeviceId,
+        );
+      }
       await context.audioWorklet.addModule(workletUrl);
       const node = new AudioWorkletNode(context, WORKLET_NAME, {
-        numberOfInputs: 0,
+        numberOfInputs: 1,
         numberOfOutputs: 1,
+        channelCount: 1,
+        channelCountMode: 'explicit',
         outputChannelCount: [2],
       });
+      if (options.microphone !== undefined) {
+        stream = await openMicrophone(options.microphone.deviceId);
+        context.createMediaStreamSource(stream).connect(node);
+      }
       const latencySamples = await new Promise<number>((resolve, reject) => {
         node.port.onmessage = (event: MessageEvent<FromWorklet>) => {
           const message = event.data;
@@ -55,12 +131,13 @@ export class AudioSession {
           else if (message.type === 'stats')
             events.onStats(message.failedSteps, message.totalSteps);
         };
-        const load: ToWorklet = { type: 'load', ...options };
+        const load: ToWorklet = { type: 'load', ...options.load };
         node.port.postMessage(load);
       });
       node.connect(context.destination);
-      return new AudioSession(context, node, latencySamples);
+      return new AudioSession(context, node, stream, latencySamples);
     } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
       void context.close();
       if (error instanceof AudioStartError) throw error;
       throw new AudioStartError('audio', error instanceof Error ? error.message : String(error));
@@ -69,14 +146,22 @@ export class AudioSession {
 
   /** Sends the new value of a knob or a switch. */
   setParam(component: string, param: string, value: number | string | boolean): void {
-    const message: ToWorklet = { type: 'param', component, param, value };
-    this.node.port.postMessage(message);
+    this.send({ type: 'param', component, param, value });
+  }
+
+  /** Changes the input gain (volts per full-scale sample) and the output volume. */
+  setLevels(levels: { inputScale?: number; outputScale?: number }): void {
+    this.send({ type: 'levels', ...levels });
   }
 
   async stop(): Promise<void> {
-    const message: ToWorklet = { type: 'stop' };
-    this.node.port.postMessage(message);
+    this.send({ type: 'stop' });
     this.node.disconnect();
+    this.stream?.getTracks().forEach((track) => track.stop());
     await this.context.close();
+  }
+
+  private send(message: ToWorklet): void {
+    this.node.port.postMessage(message);
   }
 }

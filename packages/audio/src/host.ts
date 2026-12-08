@@ -70,6 +70,12 @@ export class EngineHost {
         case 'param':
           this.engine?.setParam(message.component, message.param, message.value);
           break;
+        case 'levels':
+          this.engine?.setLevels({
+            ...(message.inputScale === undefined ? {} : { inputScale: message.inputScale }),
+            ...(message.outputScale === undefined ? {} : { outputScale: message.outputScale }),
+          });
+          break;
         case 'stop':
           this.engine = null;
           break;

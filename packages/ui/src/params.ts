@@ -46,7 +46,7 @@ export function summary(
   defs: readonly ParamDefinition[],
   params: Readonly<Record<string, ParamValue>>,
 ): string {
-  const first = defs[0];
+  const first = defs.find((def) => def.hidden !== true);
   if (first === undefined) return '';
   const value = paramValue(first, params);
   if (typeof value === 'number') return first.unit === undefined ? '' : formatParam(first, value);

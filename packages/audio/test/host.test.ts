@@ -108,6 +108,64 @@ describe('EngineHost', () => {
     expect(peak(out.subarray(6400))).toBeLessThan(0.1);
   });
 
+  it('changes the output level while playing', () => {
+    const { host } = setup();
+    host.handle(load());
+    const loud = peak(run(host, 100).subarray(6400));
+    host.handle({ type: 'levels', outputScale: 0.5 });
+    const quiet = peak(run(host, 100).subarray(6400));
+    expect(quiet).toBeCloseTo(loud / 2, 2);
+  });
+
+  it('takes the audio input through an audio-input component', () => {
+    const { host } = setup();
+    const through: CircuitDefinition = {
+      components: [
+        { id: 'IN1', type: 'core/audio-input' },
+        { id: 'R1', type: 'core/resistor', params: { resistance: 1000 } },
+        { id: 'R2', type: 'core/resistor', params: { resistance: 1000 } },
+      ],
+      nets: [
+        {
+          id: 'in',
+          pins: [
+            { component: 'IN1', pin: 'plus' },
+            { component: 'R1', pin: 'a' },
+          ],
+        },
+        {
+          id: 'out',
+          pins: [
+            { component: 'R1', pin: 'b' },
+            { component: 'R2', pin: 'a' },
+          ],
+        },
+        {
+          id: 'gnd',
+          pins: [
+            { component: 'IN1', pin: 'minus' },
+            { component: 'R2', pin: 'b' },
+          ],
+        },
+      ],
+    };
+    host.handle(
+      load({ circuit: through, input: { component: 'IN1', param: 'signal' }, outputScale: 1 }),
+    );
+    const input = new Float32Array(128).fill(0.8);
+    let last = 0;
+    for (let b = 0; b < 3; b++) {
+      const out = new Float32Array(128);
+      host.process([[input]], [[out]]);
+      last = out[127]!;
+    }
+    expect(last).toBeCloseTo(0.4, 3); // a divider by 2
+    host.handle({ type: 'levels', inputScale: 2 });
+    const out = new Float32Array(128);
+    host.process([[input]], [[out]]);
+    expect(out[127]).toBeCloseTo(0.8, 3);
+  });
+
   it('stops: silence again', () => {
     const { host } = setup();
     host.handle(load());

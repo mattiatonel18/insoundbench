@@ -1,4 +1,5 @@
 import type { ComponentPlugin, PluginRegistry } from '../plugin';
+import { audioInput, audioOutput } from './audio-ports';
 import { capacitor } from './capacitor';
 import { currentSource } from './current-source';
 import { diode } from './diode';
@@ -10,6 +11,8 @@ import { pushbutton, toggleSwitch } from './switch';
 import { voltageSource } from './voltage-source';
 
 export {
+  audioInput,
+  audioOutput,
   capacitor,
   currentSource,
   diode,
@@ -37,6 +40,8 @@ export const corePlugins: readonly ComponentPlugin[] = [
   voltageSource,
   sineSource,
   currentSource,
+  audioInput,
+  audioOutput,
 ];
 
 export function registerCorePlugins(registry: PluginRegistry): void {
