@@ -35,6 +35,7 @@ export type {
   CircuitMeta,
   ComponentPlugin,
   ParamDefinition,
+  ParamValue,
   DefinitionLayout,
 } from '../../core/src/index';
 

@@ -26,4 +26,4 @@ The editor recomputes the connections after every change and lists problems: no 
 
 ## Not yet
 
-Wires do not follow a moved component, and there is no zoom or pan. The real-time simulation with sound arrives in Phase 4.
+Wires do not follow a moved component, and there is no zoom or pan. The sound plays the net named `out` (see `docs/audio-engine.md`).
