@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Audio engine (`@insoundbench/audio`): runs a circuit on blocks of audio with 1x/2x/4x oversampling, DC removal and fallback on non-converging steps.
 - `CircuitSolver.signalSetter` to feed a signal into a source at every sample without rebuilding the matrix.
+- Audio input and output parts (`core/audio-input`, `core/audio-output`); the editor takes the audio from a microphone or sound card, with device choice and input/output levels. Parameters can now be `hidden` from the editor.
 
 ## [0.3.0] - 2026-12-04
 

@@ -117,6 +117,16 @@ describe('AudioEngine', () => {
     expect(amplitudeAt(out, 100, 24000)).toBeCloseTo(0.995, 2);
   });
 
+  it('changes the levels while running', () => {
+    const engine = new AudioEngine(lowPass, registry, base);
+    const loud = run(engine, sine(100, 1, 24000));
+    engine.setLevels({ outputScale: 0.5 });
+    const quiet = run(engine, sine(100, 1, 24000));
+    expect(amplitudeAt(quiet, 100, 12000)).toBeCloseTo(amplitudeAt(loud, 100, 12000) / 2, 2);
+    expect(() => engine.setLevels({ inputScale: -1 })).toThrow(RangeError);
+    expect(() => engine.setLevels({ outputScale: Number.NaN })).toThrow(RangeError);
+  });
+
   it('changes a parameter while running', () => {
     const engine = new AudioEngine(lowPass, registry, base);
     const before = run(engine, sine(1000, 1, 24000));

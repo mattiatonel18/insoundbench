@@ -55,8 +55,8 @@ export class AudioEngine {
   private readonly factor: Oversampling;
   private readonly setInput: ((volts: number) => void) | null;
   private readonly output: string;
-  private readonly inputScale: number;
-  private readonly outputScale: number;
+  private inputScale: number;
+  private outputScale: number;
   private readonly dcOffset: number;
   private readonly taps: Float64Array | null;
   /** Ring buffer of the last oversampled output values (only when oversampling). */
@@ -108,6 +108,23 @@ export class AudioEngine {
   /** Simulation steps done since the start. */
   get totalSteps(): number {
     return this.samples;
+  }
+
+  /** Changes the levels while running: volts per unit of input sample, units of output per volt. */
+  setLevels(levels: { inputScale?: number; outputScale?: number }): void {
+    const { inputScale, outputScale } = levels;
+    if (inputScale !== undefined) {
+      if (!Number.isFinite(inputScale) || inputScale < 0) {
+        throw new RangeError(`inputScale must be a finite number >= 0, got ${inputScale}`);
+      }
+      this.inputScale = inputScale;
+    }
+    if (outputScale !== undefined) {
+      if (!Number.isFinite(outputScale) || outputScale < 0) {
+        throw new RangeError(`outputScale must be a finite number >= 0, got ${outputScale}`);
+      }
+      this.outputScale = outputScale;
+    }
   }
 
   /** Changes a parameter of a component (a knob or a switch). The change is heard at the next block. */

@@ -2,6 +2,16 @@
   import { coreKinds, corePlugins, symbolMarkup } from './core';
   import { FileError, fromFile, parseFile, toFile, type FileExtras } from './file';
   import { solveOperatingPoint, type OperatingPoint } from './simulate';
+  import {
+    AudioSession,
+    AudioStartError,
+    canChooseOutput,
+    listAudioDevices,
+    type AudioDevice,
+  } from './audioSession';
+  import { findPorts } from './ports';
+  import { diffCircuits } from './live';
+  import type { Oversampling } from './audio';
   import { formatSi } from './units';
   import {
     Editor,
@@ -31,7 +41,7 @@
 
   import { controlFor, formatParam, paramValue, parseParam, summary } from './params';
   import { stepInSeries } from './units';
-  import type { ParamDefinition } from './core';
+  import type { CircuitDefinition, ParamDefinition } from './core';
 
   const version = __APP_VERSION__;
   const languageNames: Record<Locale, string> = { it: 'Italiano', en: 'English' };
@@ -66,6 +76,7 @@
     );
     return {
       schematic,
+      ports: findPorts(analysis.circuit),
       issues: analysis.issues,
       unconnected,
       junctions: junctionPoints(schematic, coreKinds),
@@ -104,6 +115,7 @@
 
   function newCircuit() {
     if (!confirmDiscard('file.confirmNew')) return;
+    void stopSound();
     editor.load(emptySchematic);
     extras = {};
     circuitName = 'Untitled';
@@ -134,6 +146,7 @@
       const file = parseFile(await chosen.text());
       const opened = fromFile(file, coreKinds);
       if (!confirmDiscard('file.confirmOpen')) return;
+      void stopSound();
       editor.load(opened.schematic);
       extras = opened.extras;
       circuitName = file.meta.name;
@@ -147,6 +160,147 @@
       fileMessage = { kind: 'error', text };
     }
   }
+
+  // Sound. The circuit that plays is kept to see what changes while it plays.
+  let session: AudioSession | null = null;
+  let playedCircuit: CircuitDefinition | null = null;
+  let playing = $state(false);
+  let starting = $state(false);
+  let oversampling = $state<Oversampling>(2);
+  let audioMessage = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
+  let failedSteps = $state(0);
+  let totalSteps = $state(0);
+  let inputGain = $state(1);
+  let volume = $state(0.5);
+  let inputs = $state<AudioDevice[]>([]);
+  let outputs = $state<AudioDevice[]>([]);
+  let inputDevice = $state('');
+  let outputDevice = $state('');
+  const chooseOutput = canChooseOutput();
+
+  async function refreshDevices() {
+    try {
+      const devices = await listAudioDevices();
+      inputs = devices.inputs;
+      outputs = devices.outputs;
+    } catch {
+      // The list is only a convenience: the default devices still work.
+    }
+  }
+
+  $effect(() => {
+    void refreshDevices();
+    const media = navigator.mediaDevices;
+    media?.addEventListener('devicechange', refreshDevices);
+    return () => media?.removeEventListener('devicechange', refreshDevices);
+  });
+
+  // The levels change the sound without stopping it.
+  $effect(() => {
+    const levels = { inputScale: inputGain, outputScale: volume };
+    if (playing) session?.setLevels(levels);
+  });
+
+  function deviceName(device: AudioDevice, index: number): string {
+    return device.label === '' ? `${t('audio.device')} ${index + 1}` : device.label;
+  }
+
+  const paramInfo = (type: string, param: string) => {
+    const def = pluginByType.get(type)?.params.find((p) => p.id === param);
+    return def === undefined ? undefined : { live: def.live === true, default: def.default };
+  };
+
+  function audioErrorText(code: string, message: string): string {
+    if (code === 'unknown-net') return t('audio.noOutput');
+    const known = [
+      'singular',
+      'no-convergence',
+      'no-worklet',
+      'mic-denied',
+      'mic-missing',
+      'mic-unavailable',
+    ];
+    if (known.includes(code)) {
+      return t(`audio.error.${code}` as MessageKey);
+    }
+    return t('audio.error.other', { message });
+  }
+
+  async function play() {
+    if (starting || playing) return;
+    const circuit = analyze(editor.schematic, coreKinds).circuit;
+    const ports = findPorts(circuit);
+    if (ports.output === null) {
+      audioMessage = { kind: 'error', text: t('audio.noOutput') };
+      return;
+    }
+    starting = true;
+    audioMessage = null;
+    failedSteps = 0;
+    totalSteps = 0;
+    try {
+      session = await AudioSession.start(
+        {
+          load: {
+            circuit,
+            output: ports.output,
+            oversampling,
+            inputScale: inputGain,
+            outputScale: volume,
+            ...(ports.input === null ? {} : { input: ports.input }),
+          },
+          ...(ports.input === null ? {} : { microphone: { deviceId: inputDevice } }),
+          outputDeviceId: outputDevice,
+        },
+        {
+          onStats(failed, total) {
+            failedSteps = failed;
+            totalSteps = total;
+          },
+          onError(code, message) {
+            audioMessage = { kind: 'error', text: audioErrorText(code, message) };
+          },
+        },
+      );
+      playedCircuit = circuit;
+      playing = true;
+      void refreshDevices(); // the names of the devices are known once the microphone is allowed
+    } catch (error) {
+      const failure = error instanceof AudioStartError ? error : null;
+      audioMessage = {
+        kind: 'error',
+        text: audioErrorText(failure?.code ?? 'audio', failure?.message ?? String(error)),
+      };
+    } finally {
+      starting = false;
+    }
+  }
+
+  async function stopSound(message: string | null = null) {
+    const current = session;
+    session = null;
+    playedCircuit = null;
+    playing = false;
+    audioMessage = message === null ? null : { kind: 'info', text: message };
+    await current?.stop();
+  }
+
+  // While playing: knobs and switches go to the engine, any other change stops the sound.
+  $effect(() => {
+    void revision;
+    const current = session;
+    const before = playedCircuit;
+    if (!playing || current === null || before === null) return;
+    const next = analyze(editor.schematic, coreKinds).circuit;
+    const change = diffCircuits(before, next, paramInfo);
+    if (change.kind === 'same') return;
+    if (change.kind === 'params') {
+      for (const c of change.changes) current.setParam(c.component, c.param, c.value);
+      playedCircuit = next;
+    } else {
+      void stopSound(t('audio.restart'));
+    }
+  });
 
   function calculateDc() {
     result = solveOperatingPoint(analyze(editor.schematic, coreKinds).circuit);
@@ -245,6 +399,17 @@
   </header>
 
   <p class="status">{t('app.status')}</p>
+  {#if audioMessage}
+    <p class="file-message {audioMessage.kind}" role="status">{audioMessage.text}</p>
+  {:else if playing}
+    <p class="file-message" role="status">
+      {t('audio.playing')}
+      {#if failedSteps > 0}{t('audio.failed', {
+          failed: String(failedSteps),
+          total: String(totalSteps),
+        })}{/if}
+    </p>
+  {/if}
   {#if fileMessage}
     <p class="file-message {fileMessage.kind}" role="status">{fileMessage.text}</p>
   {/if}
@@ -316,6 +481,18 @@
     <button type="button" disabled={!state.canRedo} onclick={() => editor.redo()}
       >{t('action.redo')}</button
     >
+    <span class="separator"></span>
+    {#if playing}
+      <button type="button" onclick={() => stopSound()}>{t('audio.stop')}</button>
+    {:else}
+      <button
+        type="button"
+        title={t('audio.hint')}
+        disabled={hasErrors || starting}
+        onclick={play}
+        >{starting ? t('audio.starting') : t('audio.play')}</button
+      >
+    {/if}
   </div>
 
   <div class="workspace">
@@ -497,6 +674,53 @@
           {/if}
         {/if}
       </section>
+
+      <section class="audio">
+        <h2>{t('audio.title')}</h2>
+        <label class="inline">
+          <span>{t('audio.oversampling')}</span>
+          <select
+            disabled={playing || starting}
+            onchange={(event) => (oversampling = Number(event.currentTarget.value) as Oversampling)}
+          >
+            {#each [1, 2, 4] as factor (factor)}
+              <option value={factor} selected={factor === oversampling}>{factor}x</option>
+            {/each}
+          </select>
+        </label>
+        <label class="inline">
+          <span>{t('audio.volume')}</span>
+          <input type="range" min="0" max="1" step="0.01" bind:value={volume} />
+        </label>
+        {#if view.ports.input !== null}
+          <label class="inline">
+            <span>{t('audio.inputDevice')}</span>
+            <select disabled={playing || starting} bind:value={inputDevice}>
+              <option value="">{t('audio.defaultDevice')}</option>
+              {#each inputs as device, index (device.id)}
+                <option value={device.id}>{deviceName(device, index)}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="inline">
+            <span>{t('audio.inputGain')}</span>
+            <input type="range" min="0" max="4" step="0.05" bind:value={inputGain} />
+            <output>{inputGain.toFixed(2)} V</output>
+          </label>
+          <p class="note">{t('audio.feedback')}</p>
+        {/if}
+        {#if chooseOutput}
+          <label class="inline">
+            <span>{t('audio.outputDevice')}</span>
+            <select disabled={playing || starting} bind:value={outputDevice}>
+              <option value="">{t('audio.defaultDevice')}</option>
+              {#each outputs as device, index (device.id)}
+                <option value={device.id}>{deviceName(device, index)}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
+      </section>
     </div>
 
     <aside class="properties" aria-label={t('properties.title')}>
@@ -505,7 +729,7 @@
         <p class="component-title">
           {selected.id} · {componentName(locale, selectedPlugin.id, selectedPlugin.label)}
         </p>
-        {#each selectedPlugin.params as def (def.id)}
+        {#each selectedPlugin.params.filter((p) => p.hidden !== true) as def (def.id)}
           {@const value = paramValue(def, selected.params)}
           {@const control = controlFor(def)}
           {@const label = paramLabel(locale, def.id, def.label)}
@@ -837,6 +1061,26 @@
     color: var(--error);
   }
 
+  .audio {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    align-items: center;
+  }
+  .audio h2,
+  .audio .note {
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .audio .note {
+    opacity: 0.7;
+  }
+  .toolbar label.inline,
+  .audio label.inline {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+  }
   .file-message.error,
   .dc .error {
     color: #b3261e;

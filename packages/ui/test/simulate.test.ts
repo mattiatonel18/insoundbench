@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import clipper from '../../../circuits/diode-clipper.json';
+import lowpass from '../../../circuits/rc-lowpass.json';
+import { findPorts } from '../src/ports';
 import { coreKinds } from '../src/core';
 import { fromFile, parseFile, toFile } from '../src/file';
 import { solveOperatingPoint } from '../src/simulate';
@@ -67,5 +69,16 @@ describe('example circuits', () => {
     expect(toFile(opened.schematic, coreKinds, opened.extras).circuit).toEqual(file.circuit);
     const r = solveOperatingPoint(file.circuit);
     expect(r.ok).toBe(true);
+  });
+
+  it('opens rc-lowpass.json as drawn, with its audio ports', () => {
+    const file = parseFile(JSON.stringify(lowpass));
+    const opened = fromFile(file, coreKinds);
+    expect(opened.redrawn).toBe(false);
+    expect(findPorts(file.circuit)).toEqual({
+      input: { component: 'IN1', param: 'signal' },
+      output: 'out',
+    });
+    expect(solveOperatingPoint(file.circuit).ok).toBe(true);
   });
 });
