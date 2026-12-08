@@ -42,6 +42,20 @@ const en = {
   'dc.voltages': 'Net voltages',
   'dc.currents': 'Source currents',
   'dc.note': 'Capacitors are open and sources have their value at time 0.',
+  'audio.play': 'Play',
+  'audio.stop': 'Stop',
+  'audio.starting': 'Starting…',
+  'audio.oversampling': 'Oversampling',
+  'audio.hint': 'You hear the net named out: give that name to a net with the Label tool.',
+  'audio.noOutput': 'There is no net named out: name the net you want to hear.',
+  'audio.restart': 'The circuit changed, so the sound stopped. Press Play to hear it again.',
+  'audio.playing': 'Playing.',
+  'audio.failed': '{failed} of {total} steps did not converge.',
+  'audio.error.singular':
+    'The circuit has no unique solution (a part floats, or sources are in conflict).',
+  'audio.error.no-convergence': 'The calculation did not converge.',
+  'audio.error.no-worklet': 'This browser cannot play the simulation (no AudioWorklet).',
+  'audio.error.other': 'The sound could not start: {message}',
   'dc.error.singular':
     'The circuit has no unique solution (a part floats, or sources are in conflict).',
   'dc.error.no-convergence': 'The calculation did not converge.',
@@ -144,6 +158,23 @@ const it: Record<MessageKey, string> = {
   'dc.voltages': 'Tensioni dei nodi',
   'dc.currents': 'Correnti dei generatori',
   'dc.note': 'I condensatori sono aperti e i generatori hanno il valore al tempo 0.',
+  'audio.play': 'Riproduci',
+  'audio.stop': 'Ferma',
+  'audio.starting': 'Avvio…',
+  'audio.oversampling': 'Sovracampionamento',
+  'audio.hint':
+    'Si sente il nodo chiamato out: dai questo nome a un nodo con lo strumento Etichetta.',
+  'audio.noOutput': "Non c'è nessun nodo chiamato out: dai questo nome al nodo che vuoi ascoltare.",
+  'audio.restart':
+    'Il circuito è cambiato, quindi il suono si è fermato. Premi Riproduci per riascoltarlo.',
+  'audio.playing': 'In riproduzione.',
+  'audio.failed': '{failed} passi su {total} non sono arrivati a convergenza.',
+  'audio.error.singular':
+    'Il circuito non ha una soluzione unica (un componente è scollegato o i generatori sono in conflitto).',
+  'audio.error.no-convergence': 'Il calcolo non è arrivato a convergenza.',
+  'audio.error.no-worklet':
+    'Questo browser non può riprodurre la simulazione (manca AudioWorklet).',
+  'audio.error.other': 'Non è stato possibile avviare il suono: {message}',
   'dc.error.singular':
     'Il circuito non ha una soluzione unica (un componente è scollegato o i generatori sono in conflitto).',
   'dc.error.no-convergence': 'Il calcolo non è arrivato a convergenza.',
