@@ -9,6 +9,21 @@ The editor lives in `packages/ui`. It is split in two: a model without any brows
 - **Labels** put a name on a point. Points with the same name are the same net. The label `gnd` is the ground (the ground symbol is drawn for it).
 - Net ids come from the label names; unnamed nets are called `n1`, `n2`, ...
 
+## Keyboard shortcuts
+
+| Key                                         | Action                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `W`                                         | Wire tool                                                                      |
+| `G`                                         | Ground (net label `gnd`)                                                       |
+| `Shift` + `R` / `C` / `D` / `P` / `S` / `V` | Place a resistor / capacitor / diode / potentiometer / switch / voltage source |
+| `R` / `M`                                   | Rotate / mirror the selected component                                         |
+| `Ctrl` + `C`, `Ctrl` + `V`                  | Copy the selected component with its values, paste it under the pointer        |
+| `Ctrl` + `Z`, `Ctrl` + `Y`                  | Undo, redo                                                                     |
+| `Delete`                                    | Delete the selection                                                           |
+| `Esc`                                       | Stop the tool, then clear the selection                                        |
+
+On macOS, `Cmd` works like `Ctrl`. Shortcuts are ignored while you type in a field.
+
 ## Checks
 
 The editor recomputes the connections after every change and lists problems: no components, unknown type, no ground, unconnected pin, a net with one pin (warning), a net with two names, a short-circuited source, a component with all pins on one net (warning). Errors block the calculation of the operating point.

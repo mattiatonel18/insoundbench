@@ -38,6 +38,29 @@ export interface KeyInput {
   shiftKey?: boolean;
 }
 
+/** Shift + letter chooses a component to place. */
+const PLACE_KEYS: Readonly<Record<string, string>> = {
+  r: 'core/resistor',
+  c: 'core/capacitor',
+  d: 'core/diode',
+  p: 'core/potentiometer',
+  s: 'core/switch',
+  v: 'core/voltage-source',
+};
+
+/** A copied component, ready to paste. */
+interface Copied {
+  type: string;
+  x: number;
+  y: number;
+  rotation: PlacedRotation;
+  mirrored: boolean;
+  params: Record<string, ParamValue>;
+}
+
+/** How far a paste without a pointer position lands from the original, in schematic units. */
+const PASTE_OFFSET = 20;
+
 interface Drag {
   id: string;
   kind: KindInfo;
@@ -66,6 +89,8 @@ export class EditorController {
   drag: { id: string; x: number; y: number } | null = null;
 
   private pointer: Point | null = null;
+  private clipboard: Copied | null = null;
+  private pastes = 0;
   private dragState: Drag | null = null;
   private readonly kinds: KindLookup;
   private readonly listeners = new Set<() => void>();
@@ -186,6 +211,8 @@ export class EditorController {
       this.editor.redo();
       return true;
     }
+    if (command && key === 'c') return this.copySelection();
+    if (command && key === 'v') return this.paste();
     if (command) return false;
     switch (input.key) {
       case 'Escape':
@@ -200,9 +227,75 @@ export class EditorController {
       default:
         break;
     }
+    if (input.shiftKey === true) {
+      const type = PLACE_KEYS[key];
+      if (type === undefined || this.kinds(type) === undefined) return false;
+      this.setTool({ kind: 'place', type });
+      return true;
+    }
+    if (key === 'g') {
+      this.setTool({ kind: 'label', name: 'gnd' });
+      return true;
+    }
+    if (key === 'w') {
+      this.setTool({ kind: 'wire' });
+      return true;
+    }
     if (key === 'r') return this.rotateSelection();
     if (key === 'm') return this.mirrorSelection();
     return false;
+  }
+
+  /** Remembers the selected component. Returns false if no component is selected. */
+  copySelection(): boolean {
+    const sel = this.selection;
+    if (sel === null || sel.kind !== 'component') return false;
+    const c = this.editor.schematic.components.find((x) => x.id === sel.id);
+    if (c === undefined) return false;
+    this.clipboard = {
+      type: c.type,
+      x: c.x,
+      y: c.y,
+      rotation: c.rotation,
+      mirrored: c.mirrored,
+      params: { ...c.params },
+    };
+    this.pastes = 0;
+    return true;
+  }
+
+  /**
+   * Places a copy of the copied component under the pointer (or, with no pointer, a little
+   * away from the original) and selects it. Returns false if nothing was copied.
+   */
+  paste(): boolean {
+    const copied = this.clipboard;
+    if (copied === null) return false;
+    const kind = this.kinds(copied.type);
+    if (kind === undefined) return false;
+    this.pastes++;
+    const at =
+      this.pointer === null
+        ? { x: copied.x + PASTE_OFFSET * this.pastes, y: copied.y + PASTE_OFFSET * this.pastes }
+        : alignToGrid(kind, {
+            x: this.pointer.x - kind.width / 2,
+            y: this.pointer.y - kind.height / 2,
+            rotation: copied.rotation,
+            mirrored: copied.mirrored,
+          });
+    const id = nextComponentId(this.editor.schematic, kind);
+    if (this.tool.kind !== 'select') this.setTool({ kind: 'select' });
+    this.editor.apply((s) =>
+      addComponent(s, this.kinds, copied.type, at, {
+        id,
+        rotation: copied.rotation,
+        mirrored: copied.mirrored,
+        params: copied.params,
+      }),
+    );
+    this.selection = { kind: 'component', id };
+    this.notify();
+    return true;
   }
 
   rotateSelection(): boolean {

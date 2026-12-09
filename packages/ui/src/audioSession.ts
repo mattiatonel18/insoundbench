@@ -1,6 +1,6 @@
 /** Plays a circuit through the browser's audio, using the engine in an AudioWorklet. */
-import { WORKLET_NAME } from './audio';
-import type { FromWorklet, LoadMessage, ToWorklet } from './audio';
+import { GUITAR_WORKLET_NAME, WORKLET_NAME } from './audio';
+import type { FromWorklet, LoadMessage, PluckMessage, ToWorklet } from './audio';
 import workletUrl from '../../audio/src/processor.ts?worker&url';
 
 export class AudioStartError extends Error {
@@ -19,15 +19,27 @@ export interface SessionEvents {
   onError(code: string, message: string): void;
 }
 
-/** Value of the input device that is not a device: a 440 Hz sine, for trying a circuit without an instrument. */
+/** Values of the input choice that are not devices. */
 export const TEST_TONE = '__tone__';
+export const VIRTUAL_GUITAR = '__guitar__';
+export const AUDIO_FILE = '__file__';
 const TEST_TONE_HERTZ = 440;
+
+/** What feeds the circuit's audio input. */
+export type InputSource =
+  | { kind: 'mic'; deviceId: string }
+  /** A 440 Hz sine, to try a circuit without an instrument. */
+  | { kind: 'tone' }
+  /** Six plucked strings, played from the screen. */
+  | { kind: 'guitar' }
+  /** An audio file (the bytes of it), played in a loop. */
+  | { kind: 'file'; data: ArrayBuffer };
 
 export interface StartOptions {
   /** What the engine loads. */
   load: Omit<LoadMessage, 'type'>;
-  /** Take the audio input from a device. Omit it for a circuit without an audio input. */
-  microphone?: { deviceId: string };
+  /** The audio input. Omit it for a circuit without an audio input. */
+  source?: InputSource;
   /** Play on a device (where the browser can choose it). Empty or omitted: the default one. */
   outputDeviceId?: string;
 }
@@ -88,6 +100,7 @@ export class AudioSession {
     private readonly context: AudioContext,
     private readonly node: AudioWorkletNode,
     private readonly stream: MediaStream | null,
+    private readonly guitar: AudioWorkletNode | null,
     readonly latencySamples: number,
   ) {}
 
@@ -121,12 +134,31 @@ export class AudioSession {
         channelCountMode: 'explicit',
         outputChannelCount: [2],
       });
-      if (options.microphone?.deviceId === TEST_TONE) {
+      let guitar: AudioWorkletNode | null = null;
+      const source = options.source;
+      if (source?.kind === 'tone') {
         const tone = new OscillatorNode(context, { frequency: TEST_TONE_HERTZ });
         tone.connect(node);
         tone.start();
-      } else if (options.microphone !== undefined) {
-        stream = await openMicrophone(options.microphone.deviceId);
+      } else if (source?.kind === 'guitar') {
+        guitar = new AudioWorkletNode(context, GUITAR_WORKLET_NAME, {
+          numberOfInputs: 0,
+          numberOfOutputs: 1,
+          outputChannelCount: [1],
+        });
+        guitar.connect(node);
+      } else if (source?.kind === 'file') {
+        let buffer: AudioBuffer;
+        try {
+          buffer = await context.decodeAudioData(source.data);
+        } catch {
+          throw new AudioStartError('file-error', 'The audio file could not be decoded');
+        }
+        const player = new AudioBufferSourceNode(context, { buffer, loop: true });
+        player.connect(node);
+        player.start();
+      } else if (source?.kind === 'mic') {
+        stream = await openMicrophone(source.deviceId);
         context.createMediaStreamSource(stream).connect(node);
       }
       const latencySamples = await new Promise<number>((resolve, reject) => {
@@ -143,7 +175,7 @@ export class AudioSession {
         node.port.postMessage(load);
       });
       node.connect(context.destination);
-      return new AudioSession(context, node, stream, latencySamples);
+      return new AudioSession(context, node, stream, guitar, latencySamples);
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop());
       void context.close();
@@ -155,6 +187,12 @@ export class AudioSession {
   /** Sends the new value of a knob or a switch. */
   setParam(component: string, param: string, value: number | string | boolean): void {
     this.send({ type: 'param', component, param, value });
+  }
+
+  /** Plucks a string of the virtual guitar (0 is the lowest). Does nothing without the guitar. */
+  pluck(string: number, velocity = 0.8): void {
+    const message: PluckMessage = { type: 'pluck', string, velocity };
+    this.guitar?.port.postMessage(message);
   }
 
   /** Changes the input gain (volts per full-scale sample) and the output volume. */

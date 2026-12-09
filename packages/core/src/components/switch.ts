@@ -20,6 +20,27 @@ export function contactModel(param: string): DeviceModel {
   };
 }
 
+/** Symbol of the switch: the blade lies flat on the second contact when closed, else it is raised. */
+function switchSymbol(closed: boolean): string {
+  const blade = closed ? 'M10 20L30 20' : 'M10 20L28 8';
+  return (
+    '<g fill="none" stroke="currentColor" stroke-width="2">' +
+    `<path d="M0 20H10M30 20H40${blade}"/><circle cx="10" cy="20" r="2"/>` +
+    '<circle cx="30" cy="20" r="2"/></g>'
+  );
+}
+
+/** Symbol of the push button: the bar is raised, or pressed down onto the contacts. */
+function pushbuttonSymbol(pressed: boolean): string {
+  const bar = pressed ? 18 : 14;
+  const top = pressed ? 10 : 6;
+  return (
+    '<g fill="none" stroke="currentColor" stroke-width="2">' +
+    `<path d="M0 20H10M30 20H40M8 ${bar}H32M20 ${bar}V${top}M14 ${top}H26"/>` +
+    '<circle cx="10" cy="20" r="2"/><circle cx="30" cy="20" r="2"/></g>'
+  );
+}
+
 /** Single-pole on/off switch. `closed` can change while the circuit runs. */
 export const toggleSwitch: ComponentPlugin = {
   id: 'core/switch',
@@ -34,10 +55,9 @@ export const toggleSwitch: ComponentPlugin = {
     width: 40,
     height: 30,
     pins: { a: { x: 0, y: 20 }, b: { x: 40, y: 20 } },
-    svg:
-      '<g fill="none" stroke="currentColor" stroke-width="2">' +
-      '<path d="M0 20H10M30 20H40M10 20L28 8"/><circle cx="10" cy="20" r="2"/>' +
-      '<circle cx="30" cy="20" r="2"/></g>',
+    svg: switchSymbol(false),
+    // The blade lies on the contact when the switch is closed and rises when it is open.
+    dynamic: (param) => switchSymbol(param('closed') === true),
   },
   model: contactModel('closed'),
 };
@@ -56,10 +76,9 @@ export const pushbutton: ComponentPlugin = {
     width: 40,
     height: 30,
     pins: { a: { x: 0, y: 20 }, b: { x: 40, y: 20 } },
-    svg:
-      '<g fill="none" stroke="currentColor" stroke-width="2">' +
-      '<path d="M0 20H10M30 20H40M8 14H32M20 14V6M14 6H26"/><circle cx="10" cy="20" r="2"/>' +
-      '<circle cx="30" cy="20" r="2"/></g>',
+    svg: pushbuttonSymbol(false),
+    // The bar drops onto the contacts while the button is pressed.
+    dynamic: (param) => pushbuttonSymbol(param('pressed') === true),
   },
   model: contactModel('pressed'),
 };

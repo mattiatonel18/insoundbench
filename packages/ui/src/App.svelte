@@ -5,7 +5,10 @@
   import {
     AudioSession,
     AudioStartError,
+    AUDIO_FILE,
     TEST_TONE,
+    VIRTUAL_GUITAR,
+    type InputSource,
     canChooseOutput,
     listAudioDevices,
     type AudioDevice,
@@ -183,6 +186,39 @@
   let inputs = $state<AudioDevice[]>([]);
   let outputs = $state<AudioDevice[]>([]);
   let inputDevice = $state('');
+  let audioFile = $state<File | null>(null);
+  const STRINGS = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
+
+  function pluck(string: number, velocity = 0.8) {
+    session?.pluck(string, velocity);
+  }
+
+  function strum() {
+    STRINGS.forEach((_, string) => setTimeout(() => pluck(string, 0.7), string * 35));
+  }
+
+  // The digits 1 to 6 pluck the strings of the virtual guitar.
+  $effect(() => {
+    if (!playing || inputDevice !== VIRTUAL_GUITAR) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.matches('input, select, textarea') || event.repeat) return;
+      const string = '123456'.indexOf(event.key);
+      if (string >= 0) pluck(string);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  async function inputSource(): Promise<InputSource | null> {
+    if (inputDevice === TEST_TONE) return { kind: 'tone' };
+    if (inputDevice === VIRTUAL_GUITAR) return { kind: 'guitar' };
+    if (inputDevice === AUDIO_FILE) {
+      if (audioFile === null) return null;
+      return { kind: 'file', data: await audioFile.arrayBuffer() };
+    }
+    return { kind: 'mic', deviceId: inputDevice };
+  }
   let outputDevice = $state('');
   const chooseOutput = canChooseOutput();
 
@@ -222,6 +258,7 @@
       'mic-denied',
       'mic-missing',
       'mic-unavailable',
+      'file-error',
     ];
     if (known.includes(code)) {
       return t(`audio.error.${code}` as MessageKey);
@@ -235,6 +272,11 @@
     const ports = findPorts(circuit);
     if (ports.output === null) {
       audioMessage = { kind: 'error', text: t('audio.noOutput') };
+      return;
+    }
+    const source = ports.input === null ? undefined : await inputSource();
+    if (source === null) {
+      audioMessage = { kind: 'error', text: t('audio.error.no-file') };
       return;
     }
     starting = true;
@@ -252,7 +294,7 @@
             outputScale: volume,
             ...(ports.input === null ? {} : { input: ports.input }),
           },
-          ...(ports.input === null ? {} : { microphone: { deviceId: inputDevice } }),
+          ...(source === undefined ? {} : { source }),
           outputDeviceId: outputDevice,
         },
         {
@@ -513,6 +555,7 @@
 
     <div class="canvas-column">
       <p class="hint">{t(`hint.${state.tool.kind}` as MessageKey)}</p>
+      <p class="hint shortcuts">{t('hint.shortcuts')}</p>
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <svg
         bind:this={svgElement}
@@ -746,6 +789,8 @@
             <span>{t('audio.inputDevice')}</span>
             <select disabled={playing || starting} bind:value={inputDevice}>
               <option value="">{t('audio.defaultDevice')}</option>
+              <option value={VIRTUAL_GUITAR}>{t('audio.guitar')}</option>
+              <option value={AUDIO_FILE}>{t('audio.file')}</option>
               <option value={TEST_TONE}>{t('audio.testTone')}</option>
               {#each inputs as device, index (device.id)}
                 <option value={device.id}>{deviceName(device, index)}</option>
@@ -757,7 +802,28 @@
             <input type="range" min="0" max="4" step="0.05" bind:value={inputGain} />
             <output>{inputGain.toFixed(2)} V</output>
           </label>
-          <p class="note">{t('audio.feedback')}</p>
+          {#if inputDevice === AUDIO_FILE}
+            <label class="inline">
+              <span>{t('audio.chooseFile')}</span>
+              <input
+                type="file"
+                accept="audio/*"
+                disabled={playing || starting}
+                onchange={(event) => (audioFile = event.currentTarget.files?.[0] ?? null)}
+              />
+            </label>
+          {:else if inputDevice === VIRTUAL_GUITAR}
+            <div class="guitar" role="group" aria-label={t('audio.guitar')}>
+              {#each STRINGS as name, string (name)}
+                <button type="button" disabled={!playing} onclick={() => pluck(string)}
+                  >{name} <kbd>{string + 1}</kbd></button
+                >
+              {/each}
+              <button type="button" disabled={!playing} onclick={strum}>{t('audio.strum')}</button>
+            </div>
+          {:else if inputDevice !== TEST_TONE}
+            <p class="note">{t('audio.feedback')}</p>
+          {/if}
         {/if}
         {#if chooseOutput}
           <label class="inline">
@@ -1120,6 +1186,11 @@
   .panel .control .name {
     min-width: 3rem;
     font-weight: 600;
+  }
+  .guitar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
   }
   .audio {
     display: flex;

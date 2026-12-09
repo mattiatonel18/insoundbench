@@ -74,7 +74,7 @@ Consequences:
 
 - Tone controls with corner frequencies above about 3 kHz will show visible errors at the
   sample rate of the sound card. The usual remedy is to simulate at 2x or 4x oversampling; the
-  `dt` option of the solver already allows it, and it will be evaluated in Phase 4.
+  `dt` option of the solver already allows it, and the audio engine offers 1x, 2x and 4x (Phase 4, see `docs/audio-engine.md`).
 - **Step response:** the error is second order: halving the time step divides it by about 4
   (3.7 and 3.9 measured). A jump between two samples is read as a ramp, which acts like a step
   placed half a sample later.
@@ -105,7 +105,7 @@ With nonlinear parts (same method; time per sample in one core of Node, budget 2
 
 The cost grows faster than the number of nonlinear parts (the Newton system has one row per control
 voltage). A typical pedal has one or two op-amps, so it fits; larger circuits may need
-optimizations (Phase 4).
+optimizations (not planned yet).
 
 The target for the MVP (provisional, to be confirmed): the solver uses at most 25 % of the
 real-time budget for a circuit of 30 components, including nonlinear parts.

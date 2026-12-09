@@ -5,7 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-09
 
+Completes Phase 4 (real-time audio).
+
+### Added
+
+- Input sources: virtual guitar (six plucked strings), audio file loop. The input choice now also lists the test tone.
+- Soft output limiter (on by default).
+- Switch and push button symbols change when opened/closed or pressed.
+- Keyboard shortcuts: W wire, G ground, Shift+R/C/D/P/S/V to place parts, Ctrl+C / Ctrl+V to copy and paste a component.
 ## [0.4.0] - 2026-12-09
 
 Closes Phase 4 (real-time audio).
@@ -17,6 +26,8 @@ Closes Phase 4 (real-time audio).
 - Controls section: knobs, switches and buttons generated from the circuit, live while playing.
 - `CircuitSolver.signalSetter`; parameters can be `hidden` from the editor.
 - Examples: `rc-lowpass.json`, `volume-tone.json`.
+- Input sources: virtual guitar (six plucked strings), audio file loop, microphone/sound card and test tone.
+- Soft output limiter (on by default).
 
 ## [0.3.0] - 2026-12-04
 

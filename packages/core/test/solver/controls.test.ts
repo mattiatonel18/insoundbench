@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   corePlugins,
   potentiometer,
+  pushbutton,
+  toggleSwitch,
   registerCorePlugins,
   wiperFraction,
 } from '../../src/components';
@@ -188,5 +190,29 @@ describe('potentiometer symbol', () => {
   it('keeps the pin of the wiper where it is declared', () => {
     expect(markup(0.9).includes('M30 0V8')).toBe(true);
     expect(potentiometer.symbol.pins['w']).toEqual({ x: 30, y: 0 });
+  });
+});
+
+describe('switch and push button symbols', () => {
+  const closedMarkup = (plugin: typeof toggleSwitch, id: string, value: boolean): string =>
+    plugin.symbol.dynamic!((p) => (p === id ? value : false));
+
+  it('the switch blade lies flat when closed and rises when open', () => {
+    expect(closedMarkup(toggleSwitch, 'closed', true)).toContain('M10 20L30 20');
+    expect(closedMarkup(toggleSwitch, 'closed', false)).toContain('M10 20L28 8');
+    expect(toggleSwitch.symbol.svg).toContain('M10 20L28 8'); // the static symbol is the open one
+  });
+
+  it('the push button bar drops when pressed', () => {
+    expect(closedMarkup(pushbutton, 'pressed', false)).toContain('M8 14H32');
+    expect(closedMarkup(pushbutton, 'pressed', true)).toContain('M8 18H32');
+    expect(pushbutton.symbol.svg).toContain('M8 14H32');
+  });
+
+  it('keeps the pins where they are', () => {
+    for (const plugin of [toggleSwitch, pushbutton]) {
+      expect(plugin.symbol.pins['a']).toEqual({ x: 0, y: 20 });
+      expect(plugin.symbol.pins['b']).toEqual({ x: 40, y: 20 });
+    }
   });
 });
