@@ -1,0 +1,268 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "Diode clipper settable",
+    "description": "A 1 kHz sine through a resistor into two antiparallel silicon diodes: the output is clipped at about +-0.5 V.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "V1",
+        "type": "core/sine-source",
+        "params": {
+          "amplitude": 1,
+          "frequency": 440
+        }
+      },
+      {
+        "id": "R1",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 1000
+        }
+      },
+      {
+        "id": "D1",
+        "type": "core/diode"
+      },
+      {
+        "id": "D2",
+        "type": "core/diode"
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      },
+      {
+        "id": "V2",
+        "type": "core/voltage-source",
+        "params": {
+          "voltage": 0
+        }
+      },
+      {
+        "id": "V3",
+        "type": "core/voltage-source",
+        "params": {
+          "voltage": 0
+        }
+      }
+    ],
+    "nets": [
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "V1",
+            "pin": "plus"
+          },
+          {
+            "component": "R1",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "V1",
+            "pin": "minus"
+          },
+          {
+            "component": "V2",
+            "pin": "minus"
+          },
+          {
+            "component": "V3",
+            "pin": "minus"
+          }
+        ]
+      },
+      {
+        "id": "n1",
+        "pins": [
+          {
+            "component": "R1",
+            "pin": "b"
+          },
+          {
+            "component": "D1",
+            "pin": "anode"
+          },
+          {
+            "component": "D2",
+            "pin": "cathode"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      },
+      {
+        "id": "n2",
+        "pins": [
+          {
+            "component": "D1",
+            "pin": "cathode"
+          },
+          {
+            "component": "V2",
+            "pin": "plus"
+          }
+        ]
+      },
+      {
+        "id": "n3",
+        "pins": [
+          {
+            "component": "D2",
+            "pin": "anode"
+          },
+          {
+            "component": "V3",
+            "pin": "plus"
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "V1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "R1": {
+          "x": 240,
+          "y": 60,
+          "rotation": 0
+        },
+        "D1": {
+          "x": 300,
+          "y": 95,
+          "rotation": 90
+        },
+        "D2": {
+          "x": 340,
+          "y": 95,
+          "rotation": 270
+        },
+        "OUT1": {
+          "x": 410,
+          "y": 60,
+          "rotation": 0
+        },
+        "V2": {
+          "x": 300,
+          "y": 130,
+          "rotation": 0
+        },
+        "V3": {
+          "x": 340,
+          "y": 130,
+          "rotation": 0
+        }
+      },
+      "wires": [
+        {
+          "net": "n1",
+          "points": [
+            {
+              "x": 300,
+              "y": 70
+            },
+            {
+              "x": 320,
+              "y": 70
+            }
+          ]
+        },
+        {
+          "net": "n1",
+          "points": [
+            {
+              "x": 320,
+              "y": 70
+            },
+            {
+              "x": 320,
+              "y": 90
+            }
+          ]
+        },
+        {
+          "net": "n1",
+          "points": [
+            {
+              "x": 320,
+              "y": 70
+            },
+            {
+              "x": 360,
+              "y": 70
+            }
+          ]
+        },
+        {
+          "net": "n1",
+          "points": [
+            {
+              "x": 360,
+              "y": 70
+            },
+            {
+              "x": 360,
+              "y": 90
+            }
+          ]
+        },
+        {
+          "net": "n1",
+          "points": [
+            {
+              "x": 410,
+              "y": 70
+            },
+            {
+              "x": 360,
+              "y": 70
+            }
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "in",
+          "x": 240,
+          "y": 70
+        },
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "gnd",
+          "x": 320,
+          "y": 190
+        },
+        {
+          "name": "gnd",
+          "x": 360,
+          "y": 190
+        }
+      ]
+    }
+  }
+}
