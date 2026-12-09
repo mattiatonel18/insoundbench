@@ -2,7 +2,7 @@
 
 Italiano · [English](README.md)
 
-**Insoundbench** è un simulatore open source, nel browser, di pedali per chitarra e basso. Disegni lo schema di un pedale, suoni il tuo strumento attraverso di esso in tempo reale e senti il suono cambiare mentre giri le manopole.
+**[Insoundbench](https://mattiatonel18.github.io/insoundbench/)** è un simulatore open source, nel browser, di pedali per chitarra e basso. Disegni lo schema di un pedale, suoni il tuo strumento attraverso di esso in tempo reale e senti il suono cambiare mentre giri le manopole.
 
 > **Stato:** pre-alpha, versione `0.4.1`. Puoi disegnare un circuito, salvarlo e aprirlo, e suonarci attraverso una chitarra, un file o un microfono in tempo reale. La prossima è la Fase 5 (pannello frontale). Non è ancora pronto per l'uso generale.
 
@@ -24,16 +24,17 @@ In seguito: una sezione modulare in stile Eurorack, dove i circuiti creati diven
 
 ## Roadmap
 
-| Fase | Obiettivo                                                                              |
-| ---- | -------------------------------------------------------------------------------------- |
-| 0    | Struttura del repository, CI, pagina vuota pubblicata, documento del formato JSON      |
-| 1    | Solver MNA per resistenze, condensatori, sorgenti                                      |
-| 2    | Diodi, OpAmp rail-to-rail, potenziometri, interruttori                                 |
-| 3    | Editor di schemi                                                                       |
-| 4    | Audio in tempo reale: ingresso scheda audio, chitarra virtuale, file audio, limitatore |
-| 5    | Pannello esterno generato automaticamente                                              |
-| 6    | Sottocircuiti e importazione SPICE                                                     |
-| 7    | Sezione modulare, transistor, importazione KiCad (dopo il MVP)                         |
+| Fase | Obiettivo                                                                               |
+| ---- | --------------------------------------------------------------------------------------- |
+| 0    | Struttura del repository, CI, pagina vuota pubblicata, documento del formato JSON       |
+| 1    | Solver MNA per resistenze, condensatori, sorgenti                                       |
+| 2    | Diodi, OpAmp rail-to-rail, potenziometri, interruttori                                  |
+| 3    | Editor di schemi                                                                        |
+| 4    | Audio in tempo reale: ingresso scheda audio, chitarra virtuale, file audio, limitatore  |
+| 5    | Pannello esterno generato automaticamente                                               |
+| 5.1  | Banco di misura: sonde su qualsiasi nodo, oscilloscopio, spettro, risposta in frequenza |
+| 6    | Sottocircuiti e importazione SPICE                                                      |
+| 7    | Sezione modulare, transistor, importazione KiCad (dopo il MVP)                          |
 
 ## Struttura del repository
 
