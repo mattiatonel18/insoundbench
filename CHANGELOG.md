@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-09
+
+Completes Phase 4 (real-time audio).
+
+### Added
+
+- Input sources: virtual guitar (six plucked strings), audio file loop. The input choice now also lists the test tone.
+- Soft output limiter (on by default).
 
 ## [0.4.0] - 2026-12-09
 
