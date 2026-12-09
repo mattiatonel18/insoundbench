@@ -94,6 +94,8 @@ const en = {
     'Click a part to select it, drag to move it. R rotates, M mirrors, Delete removes.',
   'hint.place': 'Click on the schematic to place the component. Esc stops.',
   'hint.wire': 'Click to start a wire, click again to continue. Double click or Esc to finish.',
+  'hint.shortcuts':
+    'Shortcuts: W wire, G ground, Shift+R/C/D/P/S/V resistor, capacitor, diode, potentiometer, switch, voltage source. R rotate, M mirror, Ctrl+C / Ctrl+V copy and paste, Ctrl+Z undo.',
   'hint.label': 'Click on a pin or a wire to name its net. Esc stops.',
   'issues.title': 'Checks',
   'issues.none': 'No problems found.',
@@ -242,6 +244,8 @@ const it: Record<MessageKey, string> = {
   'hint.place': 'Clicca sullo schema per posizionare il componente. Esc per fermarti.',
   'hint.wire':
     'Clicca per iniziare un filo, clicca ancora per continuare. Doppio clic o Esc per finire.',
+  'hint.shortcuts':
+    'Scorciatoie: W filo, G massa, Maiusc+R/C/D/P/S/V resistore, condensatore, diodo, potenziometro, interruttore, generatore di tensione. R ruota, M specchia, Ctrl+C / Ctrl+V copia e incolla, Ctrl+Z annulla.',
   'hint.label': 'Clicca su un pin o su un filo per dare un nome al suo nodo. Esc per fermarti.',
   'issues.title': 'Controlli',
   'issues.none': 'Nessun problema trovato.',

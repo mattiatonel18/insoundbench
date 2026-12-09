@@ -555,6 +555,7 @@
 
     <div class="canvas-column">
       <p class="hint">{t(`hint.${state.tool.kind}` as MessageKey)}</p>
+      <p class="hint shortcuts">{t('hint.shortcuts')}</p>
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <svg
         bind:this={svgElement}
