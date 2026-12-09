@@ -63,3 +63,15 @@ export interface StatsReply {
 }
 
 export type FromWorklet = ReadyReply | ErrorReply | StatsReply;
+
+/** Name the virtual guitar processor is registered with. */
+export const GUITAR_WORKLET_NAME = 'insoundbench-guitar';
+
+/** Plucks a string of the virtual guitar. */
+export interface PluckMessage {
+  type: 'pluck';
+  /** 0 is the lowest string, 5 the highest. */
+  string: number;
+  /** 0 to 1. */
+  velocity?: number;
+}

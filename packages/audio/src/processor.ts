@@ -2,9 +2,10 @@
  * AudioWorklet entry point. It is bundled as a separate script and loaded with
  * `audioWorklet.addModule`; the work is done by `EngineHost`.
  */
+import { GuitarSynth } from './guitar';
 import { EngineHost } from './host';
-import { WORKLET_NAME } from './protocol';
-import type { ToWorklet } from './protocol';
+import { GUITAR_WORKLET_NAME, WORKLET_NAME } from './protocol';
+import type { PluckMessage, ToWorklet } from './protocol';
 
 // The worklet global scope is not in TypeScript's DOM library.
 declare const sampleRate: number;
@@ -34,3 +35,24 @@ class EngineProcessor extends AudioWorkletProcessor {
 }
 
 registerProcessor(WORKLET_NAME, EngineProcessor);
+
+/** The virtual guitar: no input, one mono output, plucked with messages. */
+class GuitarProcessor extends AudioWorkletProcessor {
+  private readonly synth = new GuitarSynth(sampleRate);
+
+  constructor() {
+    super();
+    this.port.onmessage = (event: MessageEvent<PluckMessage>) => {
+      const message = event.data;
+      if (message.type === 'pluck') this.synth.pluck(message.string, message.velocity);
+    };
+  }
+
+  override process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+    const first = outputs[0]?.[0];
+    if (first !== undefined) this.synth.process(first);
+    return true;
+  }
+}
+
+registerProcessor(GUITAR_WORKLET_NAME, GuitarProcessor);
