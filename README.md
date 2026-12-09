@@ -2,9 +2,9 @@
 
 [Italiano](README.it.md) · English
 
-**[Insoundbench](https://mattiatonel18.github.io/insoundbench/)** is an open source, browser-based simulator for guitar and bass effect pedals. Draw a pedal schematic, play your instrument through it in real time, and hear the sound change as you turn the knobs.
+**Insoundbench** is an open source, browser-based simulator for guitar and bass effect pedals. Draw a pedal schematic, play your instrument through it in real time, and hear the sound change as you turn the knobs.
 
-> **Status:** pre-alpha, version `0.0.1`. Nothing is usable yet; the repository is being set up (Phase 0).
+> **Status:** pre-alpha, version `0.4.1`. You can draw a circuit, save and open it, and play a guitar, a file or a microphone through it in real time. Phase 5 (front panel) is next. Not ready for general use yet.
 
 ## Vision
 
@@ -24,16 +24,16 @@ Later: a modular (Eurorack-style) section where the circuits you create become p
 
 ## Roadmap
 
-| Phase | Goal |
-|-------|------|
-| 0 | Repository structure, CI, empty page deployed, JSON format documentation |
-| 1 | MNA solver for resistors, capacitors, sources |
-| 2 | Diodes, rail-to-rail op-amps, potentiometers, switches |
-| 3 | Schematic editor |
-| 4 | Real-time audio: sound card input, virtual guitar, audio file, limiter |
-| 5 | Automatically generated front panel |
-| 6 | Subcircuits and SPICE import |
-| 7 | Modular section, transistors, KiCad import (after MVP) |
+| Phase | Goal                                                                     |
+| ----- | ------------------------------------------------------------------------ |
+| 0     | Repository structure, CI, empty page deployed, JSON format documentation |
+| 1     | MNA solver for resistors, capacitors, sources                            |
+| 2     | Diodes, rail-to-rail op-amps, potentiometers, switches                   |
+| 3     | Schematic editor                                                         |
+| 4     | Real-time audio: sound card input, virtual guitar, audio file, limiter   |
+| 5     | Automatically generated front panel                                      |
+| 6     | Subcircuits and SPICE import                                             |
+| 7     | Modular section, transistors, KiCad import (after MVP)                   |
 
 ## Repository layout
 
