@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CircuitDefinition } from '../src/core';
 import { createPluginRegistry, registerCorePlugins } from '../src/core';
-import { AudioEngine, decimationFilter } from '../src/engine';
+import { AudioEngine, decimationFilter, limit } from '../src/engine';
 import type { EngineOptions } from '../src/engine';
 
 const registry = createPluginRegistry();
@@ -104,6 +104,7 @@ describe('AudioEngine', () => {
         sampleRate: SAMPLE_RATE,
         output: 'out',
         removeDc: false,
+        limiter: false,
       }),
       new Float32Array(100),
     );
@@ -111,14 +112,19 @@ describe('AudioEngine', () => {
   });
 
   it('applies the input and output scales', () => {
-    const engine = new AudioEngine(lowPass, registry, { ...base, inputScale: 2, outputScale: 0.5 });
+    const engine = new AudioEngine(lowPass, registry, {
+      ...base,
+      inputScale: 2,
+      outputScale: 0.5,
+      limiter: false,
+    });
     const out = run(engine, sine(100, 1, 48000));
     // At 100 Hz the gain is ~1: 1 * 2 V in, 0.5 units out per volt.
     expect(amplitudeAt(out, 100, 24000)).toBeCloseTo(0.995, 2);
   });
 
   it('changes the levels while running', () => {
-    const engine = new AudioEngine(lowPass, registry, base);
+    const engine = new AudioEngine(lowPass, registry, { ...base, limiter: false });
     const loud = run(engine, sine(100, 1, 24000));
     engine.setLevels({ outputScale: 0.5 });
     const quiet = run(engine, sine(100, 1, 24000));
@@ -230,5 +236,29 @@ describe('oversampling', () => {
     const a4 = alias(4);
     expect(a1).toBeGreaterThan(1e-3);
     expect(a4).toBeLessThan(a1 / 4);
+  });
+});
+
+describe('limiter', () => {
+  it('does not touch what is below the knee and bends what is above', () => {
+    expect(limit(0.5)).toBe(0.5);
+    expect(limit(-0.8)).toBe(-0.8);
+    expect(limit(0.9)).toBeLessThan(0.9);
+    expect(limit(100)).toBeLessThanOrEqual(1);
+    expect(limit(-100)).toBeGreaterThanOrEqual(-1);
+    // Continuous, and increasing, around the knee.
+    expect(Math.abs(limit(0.8 + 1e-9) - 0.8)).toBeLessThan(1e-8);
+    expect(limit(1.5)).toBeGreaterThan(limit(1.2));
+  });
+
+  it('keeps the output of the engine inside +-1, unless it is turned off', () => {
+    const loud = { ...base, inputScale: 20 };
+    const out = run(new AudioEngine(lowPass, registry, loud), sine(100, 1, 4800));
+    expect(out.every((v) => Math.abs(v) <= 1)).toBe(true);
+    const raw = run(
+      new AudioEngine(lowPass, registry, { ...loud, limiter: false }),
+      sine(100, 1, 4800),
+    );
+    expect(raw.some((v) => Math.abs(v) > 1)).toBe(true);
   });
 });

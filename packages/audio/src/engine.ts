@@ -22,8 +22,25 @@ export interface EngineOptions {
   outputScale?: number;
   /** Subtract the DC voltage of the output at the operating point. Default true. */
   removeDc?: boolean;
+  /** Soft limiter on the output, so it never goes past +-1 (and never hurts). Default true. */
+  limiter?: boolean;
   /** Extra options for the solver (`dt` is set by the engine). */
   solver?: Omit<SolverOptions, 'dt'>;
+}
+
+/** Below this level the limiter does nothing; above it the output bends smoothly toward 1. */
+export const LIMITER_KNEE = 0.8;
+
+/**
+ * Soft limiter: the identity up to `LIMITER_KNEE`, then a smooth curve (tanh) that tends to 1 and
+ * never reaches it. The value and the slope are continuous at the knee.
+ */
+export function limit(x: number): number {
+  const a = Math.abs(x);
+  if (a <= LIMITER_KNEE) return x;
+  const room = 1 - LIMITER_KNEE;
+  const y = LIMITER_KNEE + room * Math.tanh((a - LIMITER_KNEE) / room);
+  return x < 0 ? -y : y;
 }
 
 /** Taps of the decimation filter per unit of oversampling (Blackman window). */
@@ -58,6 +75,7 @@ export class AudioEngine {
   private inputScale: number;
   private outputScale: number;
   private readonly dcOffset: number;
+  private readonly limiter: boolean;
   private readonly taps: Float64Array | null;
   /** Ring buffer of the last oversampled output values (only when oversampling). */
   private readonly history: Float64Array;
@@ -80,6 +98,7 @@ export class AudioEngine {
     this.inputScale = options.inputScale ?? 1;
     this.outputScale = options.outputScale ?? 1;
     this.output = options.output;
+    this.limiter = options.limiter ?? true;
     this.solver = new CircuitSolver(circuit, registry, {
       ...options.solver,
       dt: 1 / (sampleRate * factor),
@@ -108,6 +127,11 @@ export class AudioEngine {
   /** Simulation steps done since the start. */
   get totalSteps(): number {
     return this.samples;
+  }
+
+  private finish(y: number): number {
+    const scaled = y * this.outputScale;
+    return this.limiter ? limit(scaled) : scaled;
   }
 
   /** Changes the levels while running: volts per unit of input sample, units of output per volt. */
@@ -161,7 +185,7 @@ export class AudioEngine {
           history[this.position] = y;
           this.position = (this.position + 1) % history.length;
         } else {
-          output[n] = y * this.outputScale;
+          output[n] = this.finish(y);
         }
       }
       this.previousInput = safeX;
@@ -173,7 +197,7 @@ export class AudioEngine {
           sum += taps[i]! * history[index]!;
           index = index + 1 === history.length ? 0 : index + 1;
         }
-        output[n] = sum * this.outputScale;
+        output[n] = this.finish(sum);
       }
     }
   }
