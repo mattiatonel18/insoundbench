@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Measurement probes: the audio engine can measure the voltage of up to 8 nets, and the worklet sends them in frames (`scope`).
 - `renderOffline`: runs a circuit on a signal without the sound card, faster than real time (base of the measurement tools).
+- Oscilloscope: watch the voltage of up to 8 nets while the sound plays, with time and voltage scales, AC/DC coupling, a trigger and a table of peak to peak, DC and RMS.
 
 ## [0.4.1] - 2026-12-09
 

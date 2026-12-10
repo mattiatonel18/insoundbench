@@ -16,6 +16,14 @@
   import { findPorts } from './ports';
   import { panelControls } from './panel';
   import { diffCircuits } from './live';
+  import {
+    ScopeBuffer,
+    TIME_PER_DIV,
+    VOLTS_PER_DIV,
+    computeScopeView,
+    type ScopeSettings,
+  } from './scope';
+  import { TRACE_COLORS, drawScope } from './scopeDraw';
   import type { Oversampling } from './audio';
   import { formatSi } from './units';
   import {
@@ -89,6 +97,8 @@
       ports: findPorts(analysis.circuit),
       controls: panelControls(schematic, (type, param) => paramInfo(type, param)?.default),
       issues: analysis.issues,
+      nets: analysis.circuit.nets.map((net) => net.id).filter((id) => id !== 'gnd'),
+      wireNet: analysis.wireNet,
       unconnected,
       junctions: junctionPoints(schematic, coreKinds),
     };
@@ -305,8 +315,15 @@
           onError(code, message) {
             audioMessage = { kind: 'error', text: audioErrorText(code, message) };
           },
+          onScope(nets, startSample, data) {
+            scopeBuffer?.push(nets, startSample, data);
+            scopeDirty = true;
+          },
         },
       );
+      scopeRate = session.sampleRate;
+      scopeBuffer = new ScopeBuffer(Math.ceil(scopeRate * SCOPE_SECONDS));
+      scopeDirty = true;
       playedCircuit = circuit;
       playing = true;
       void refreshDevices(); // the names of the devices are known once the microphone is allowed
@@ -326,6 +343,8 @@
     session = null;
     playedCircuit = null;
     playing = false;
+    scopeBuffer = null;
+    scopeDirty = true;
     audioMessage = message === null ? null : { kind: 'info', text: message };
     await current?.stop();
   }
@@ -345,6 +364,109 @@
     } else {
       void stopSound(t('audio.restart'));
     }
+  });
+
+  // Oscilloscope. The nets watched go to the engine; its frames fill the buffer, and the screen is
+  // drawn again (at most once per display frame) when there is something new.
+  const MAX_PROBES = 8;
+  const SCOPE_SECONDS = 0.5;
+  let scopeNets = $state<string[]>([]);
+  let timePerDiv = $state<number>(0.002);
+  let voltsPerDiv = $state<number | 'auto'>('auto');
+  let coupling = $state<'dc' | 'ac'>('dc');
+  let triggerEdge = $state<'off' | 'rising' | 'falling'>('rising');
+  let triggerLevel = $state(0);
+  let scopeNote = $state<MessageKey | null>(null);
+  let scopeCanvas = $state<HTMLCanvasElement | null>(null);
+  let scopeReadout = $state<{ net: string; peakToPeak: number; mean: number; rms: number }[]>([]);
+  let scopeTriggered = $state(true);
+  let scopeVolts = $state(1);
+  let scopeBuffer: ScopeBuffer | null = null;
+  let scopeRate = 48000;
+  let scopeDirty = true;
+
+  // Only the nets the circuit has now; a joined text, so that a knob turned while playing (which
+  // makes a new list each time) does not send the same probes again.
+  const probeKey = $derived(scopeNets.filter((net) => view.nets.includes(net)).join('\n'));
+  const activeNets = $derived(probeKey === '' ? [] : probeKey.split('\n'));
+
+  const selectedWireNet = $derived.by(() => {
+    const selection = state.selection;
+    if (selection?.kind !== 'wire') return null;
+    const net = view.wireNet.get(selection.id);
+    return net === undefined || net === 'gnd' ? null : net;
+  });
+
+  function toggleNet(net: string) {
+    scopeNote = null;
+    if (scopeNets.includes(net)) scopeNets = scopeNets.filter((n) => n !== net);
+    else if (activeNets.length >= MAX_PROBES) scopeNote = 'scope.tooMany';
+    else scopeNets = [...scopeNets, net];
+  }
+
+  function addSelectedWire() {
+    if (selectedWireNet !== null && !activeNets.includes(selectedWireNet)) {
+      toggleNet(selectedWireNet);
+    }
+  }
+
+  $effect(() => {
+    const nets = probeKey === '' ? [] : probeKey.split('\n');
+    if (playing) session?.setProbes(nets);
+  });
+
+  // Changing a setting draws the screen again.
+  $effect(() => {
+    void [timePerDiv, voltsPerDiv, coupling, triggerEdge, triggerLevel];
+    scopeDirty = true;
+  });
+
+  function drawScopeScreen(canvas: HTMLCanvasElement, now: number, lastReadout: number): number {
+    const width = Math.round(canvas.clientWidth);
+    const height = Math.round(canvas.clientHeight);
+    const context = canvas.getContext('2d');
+    if (width < 2 || height < 2 || context === null) return lastReadout;
+    const ratio = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const settings: ScopeSettings = {
+      timePerDiv,
+      voltsPerDiv,
+      coupling,
+      trigger: { edge: triggerEdge, level: triggerLevel },
+    };
+    const screen =
+      scopeBuffer === null ? null : computeScopeView(scopeBuffer, settings, scopeRate, width);
+    drawScope(context, width, height, screen, settings.trigger);
+    if (now - lastReadout < 150) return lastReadout;
+    scopeTriggered = screen?.triggered ?? true;
+    scopeVolts = screen?.voltsPerDiv ?? 1;
+    scopeReadout =
+      screen?.traces.map((trace) => ({
+        net: trace.net,
+        peakToPeak: trace.measurement.peakToPeak,
+        mean: trace.measurement.mean,
+        rms: trace.measurement.rms,
+      })) ?? [];
+    return now;
+  }
+
+  $effect(() => {
+    const canvas = scopeCanvas;
+    if (canvas === null) return;
+    let frame = 0;
+    let lastReadout = -Infinity;
+    const loop = (now: number) => {
+      frame = requestAnimationFrame(loop);
+      if (!scopeDirty) return;
+      scopeDirty = false;
+      lastReadout = drawScopeScreen(canvas, now, lastReadout);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
   });
 
   function calculateDc() {
@@ -428,7 +550,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeyDown} />
+<svelte:window onkeydown={onKeyDown} onresize={() => (scopeDirty = true)} />
 
 <main>
   <header>
@@ -837,6 +959,122 @@
           </label>
         {/if}
       </section>
+
+      <section class="scope">
+        <h2>{t('scope.title')}</h2>
+        <p class="note">{t('scope.hint')}</p>
+        <div class="scope-nets" role="group" aria-label={t('scope.nets')}>
+          {#each view.nets as net (net)}
+            {@const index = activeNets.indexOf(net)}
+            <label class="inline">
+              <input
+                type="checkbox"
+                checked={index >= 0}
+                disabled={index < 0 && activeNets.length >= MAX_PROBES}
+                onchange={() => toggleNet(net)}
+              />
+              {#if index >= 0}
+                <span class="swatch" style:background={TRACE_COLORS[index % TRACE_COLORS.length]}
+                ></span>
+              {/if}
+              <span>{net}</span>
+            </label>
+          {:else}
+            <span class="note">{t('scope.noNets')}</span>
+          {/each}
+        </div>
+        <div class="scope-buttons">
+          <button type="button" disabled={selectedWireNet === null} onclick={addSelectedWire}
+            >{t('scope.addSelected')}</button
+          >
+          <button
+            type="button"
+            disabled={scopeNets.length === 0}
+            onclick={() => {
+              scopeNote = null;
+              scopeNets = [];
+            }}>{t('scope.clear')}</button
+          >
+        </div>
+        {#if scopeNote}
+          <p class="note" role="status">{t(scopeNote)}</p>
+        {/if}
+        <canvas bind:this={scopeCanvas} class="screen" role="img" aria-label={t('scope.screen')}
+        ></canvas>
+        {#if !playing}
+          <p class="note">{t('scope.waiting')}</p>
+        {:else if activeNets.length === 0}
+          <p class="note">{t('scope.pickNet')}</p>
+        {:else if !scopeTriggered && triggerEdge !== 'off'}
+          <p class="note">{t('scope.untriggered')}</p>
+        {/if}
+        <div class="scope-controls">
+          <label class="inline">
+            <span>{t('scope.timePerDiv')}</span>
+            <select bind:value={timePerDiv}>
+              {#each TIME_PER_DIV as step (step)}
+                <option value={step}>{formatSi(step, 's')}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="inline">
+            <span>{t('scope.voltsPerDiv')}</span>
+            <select bind:value={voltsPerDiv}>
+              <option value="auto">{t('scope.auto')} ({formatSi(scopeVolts, 'V')})</option>
+              {#each VOLTS_PER_DIV as step (step)}
+                <option value={step}>{formatSi(step, 'V')}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="inline">
+            <span>{t('scope.coupling')}</span>
+            <select bind:value={coupling}>
+              <option value="dc">{t('scope.dc')}</option>
+              <option value="ac">{t('scope.ac')}</option>
+            </select>
+          </label>
+          <label class="inline">
+            <span>{t('scope.trigger')}</span>
+            <select bind:value={triggerEdge}>
+              <option value="off">{t('scope.triggerOff')}</option>
+              <option value="rising">{t('scope.triggerRising')}</option>
+              <option value="falling">{t('scope.triggerFalling')}</option>
+            </select>
+          </label>
+          <label class="inline">
+            <span>{t('scope.level')}</span>
+            <input type="number" step="0.01" size="6" bind:value={triggerLevel} />
+          </label>
+        </div>
+        {#if scopeReadout.length > 0}
+          <table class="readout">
+            <thead>
+              <tr>
+                <th>{t('scope.net')}</th>
+                <th>{t('scope.peakToPeak')}</th>
+                <th>{t('scope.mean')}</th>
+                <th>{t('scope.rms')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each scopeReadout as row, index (row.net)}
+                <tr>
+                  <td
+                    ><span
+                      class="swatch"
+                      style:background={TRACE_COLORS[index % TRACE_COLORS.length]}
+                    ></span>
+                    {row.net}</td
+                  >
+                  <td>{formatSi(row.peakToPeak, 'V')}</td>
+                  <td>{formatSi(row.mean, 'V')}</td>
+                  <td>{formatSi(row.rms, 'V')}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+      </section>
     </div>
 
     <aside class="properties" aria-label={t('properties.title')}>
@@ -1229,6 +1467,55 @@
   }
   .issues .warning {
     color: var(--warning);
+  }
+
+  .scope {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .scope h2,
+  .scope .note {
+    margin: 0;
+  }
+  .scope .note {
+    opacity: 0.7;
+  }
+  .scope-nets,
+  .scope-buttons,
+  .scope-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    align-items: center;
+  }
+  .scope label.inline {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+  }
+  .scope .screen {
+    width: 100%;
+    max-width: 760px;
+    aspect-ratio: 5 / 4;
+    border-radius: 4px;
+    background: #101418;
+  }
+  .swatch {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 2px;
+  }
+  .readout {
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .readout th,
+  .readout td {
+    padding: 0.15rem 0.75rem 0.15rem 0;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
   }
 
   footer {

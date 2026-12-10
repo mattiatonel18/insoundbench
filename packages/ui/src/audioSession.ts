@@ -17,6 +17,8 @@ export interface SessionEvents {
   onStats(failedSteps: number, totalSteps: number): void;
   /** An error after the start (for example a parameter the engine refused). */
   onError(code: string, message: string): void;
+  /** A frame of the probed nets (see `setProbes`): the samples follow the previous frame. */
+  onScope?(nets: string[], startSample: number, data: Float32Array[]): void;
 }
 
 /** Values of the input choice that are not devices. */
@@ -102,6 +104,8 @@ export class AudioSession {
     private readonly stream: MediaStream | null,
     private readonly guitar: AudioWorkletNode | null,
     readonly latencySamples: number,
+    /** Samples per second: the time scale of the probes. */
+    readonly sampleRate: number,
   ) {}
 
   /**
@@ -170,12 +174,14 @@ export class AudioSession {
           } else if (message.type === 'error') events.onError(message.code, message.message);
           else if (message.type === 'stats')
             events.onStats(message.failedSteps, message.totalSteps);
+          else if (message.type === 'scope')
+            events.onScope?.(message.nets, message.startSample, message.data);
         };
         const load: ToWorklet = { type: 'load', ...options.load };
         node.port.postMessage(load);
       });
       node.connect(context.destination);
-      return new AudioSession(context, node, stream, guitar, latencySamples);
+      return new AudioSession(context, node, stream, guitar, latencySamples, context.sampleRate);
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop());
       void context.close();
@@ -187,6 +193,14 @@ export class AudioSession {
   /** Sends the new value of a knob or a switch. */
   setParam(component: string, param: string, value: number | string | boolean): void {
     this.send({ type: 'param', component, param, value });
+  }
+
+  /**
+   * Chooses the nets to measure (up to 8). The frames arrive in `onScope`. An empty list stops
+   * them.
+   */
+  setProbes(nets: string[]): void {
+    this.send({ type: 'probes', nets });
   }
 
   /** Plucks a string of the virtual guitar (0 is the lowest). Does nothing without the guitar. */

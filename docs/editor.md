@@ -43,6 +43,17 @@ Each potentiometer, switch and pushbutton gets a control in the **Controls** sec
 
 "Calculate DC operating point" solves the circuit with capacitors open and sources at their value at time 0, using the same solver as the audio engine. It shows the voltage of every net and the current of every voltage source. A circuit without a unique solution (a floating part, two sources in conflict) or that does not converge gives a message instead.
 
+## Oscilloscope
+
+The **Oscilloscope** section shows the voltage of up to 8 nets, over time, while the sound plays. Choose the nets from the list (ground is not in it), or select a wire in the schematic and press **Add the selected wire**. Each trace has the color of its swatch, and a table under the screen gives, for the part of the signal on screen, the peak to peak, the DC part and the RMS of the AC part.
+
+- **Time per division** goes from 0.1 ms to 20 ms (the screen has 10 divisions across, 8 up).
+- **Volts per division** goes from 1 mV to 10 V, or **Auto** to fit the largest trace. Zero volts is the middle line.
+- **Coupling** AC takes the DC part of each trace away, to see a small signal on a biased node (an op-amp output at 4.5 V, say).
+- **Trigger** starts the screen at the latest rising or falling crossing of a level, measured on the first net, so a steady tone stands still. With nothing to cross, the latest samples are shown and a note says so. Turn it off to see them always.
+
+The probes read the raw voltage of the net inside the engine: they do not go through the output limiter or the oversampling filter, and they have no latency. They can be changed while the sound plays; a net or a circuit change that stops the sound clears the screen.
+
 ## Not yet
 
 Wires do not follow a moved component, and there is no zoom or pan. The sound plays the net named `out` (see `docs/audio-engine.md`).
