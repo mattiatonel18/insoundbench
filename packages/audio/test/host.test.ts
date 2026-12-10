@@ -226,4 +226,38 @@ describe('EngineHost', () => {
     expect(error.type).toBe('error');
     if (error.type === 'error') expect(error.code).toBe('singular');
   });
+
+  it('sends frames of probe data, in order, with their start sample', () => {
+    const { host, replies } = setup();
+    host.handle(load({ probes: ['in', 'out'] }));
+    run(host, 16); // 2048 samples: two frames of 1024
+    const frames = replies.filter((r) => r.type === 'scope');
+    expect(frames.length).toBe(2);
+    const [first, second] = frames;
+    if (first?.type !== 'scope' || second?.type !== 'scope') throw new Error('not a scope frame');
+    expect(first.nets).toEqual(['in', 'out']);
+    expect(first.startSample).toBe(0);
+    expect(second.startSample).toBe(1024);
+    expect(first.data.length).toBe(2);
+    expect(first.data[0]!.length).toBe(1024);
+    expect(Math.max(...Array.from(first.data[0]!))).toBeGreaterThan(0.9); // the 1 V sine of the source
+  });
+
+  it('changes the probes while playing, and says so when a net does not exist', () => {
+    const { host, replies } = setup();
+    host.handle(load());
+    run(host, 8);
+    expect(replies.some((r) => r.type === 'scope')).toBe(false);
+    host.handle({ type: 'probes', nets: ['out'] });
+    run(host, 8);
+    expect(replies.filter((r) => r.type === 'scope').length).toBe(1);
+    host.handle({ type: 'probes', nets: ['nope'] });
+    const error = replies[replies.length - 1]!;
+    expect(error.type).toBe('error');
+    if (error.type === 'error') expect(error.code).toBe('unknown-net');
+    host.handle({ type: 'probes', nets: [] });
+    const before = replies.length;
+    run(host, 16);
+    expect(replies.slice(before).some((r) => r.type === 'scope')).toBe(false);
+  });
 });

@@ -25,7 +25,9 @@ class EngineProcessor extends AudioWorkletProcessor {
 
   constructor() {
     super();
-    this.host = new EngineHost(sampleRate, (message) => this.port.postMessage(message));
+    this.host = new EngineHost(sampleRate, (message, transfer) =>
+      this.port.postMessage(message, transfer ?? []),
+    );
     this.port.onmessage = (event: MessageEvent<ToWorklet>) => this.host.handle(event.data);
   }
 
