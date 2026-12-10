@@ -2,10 +2,15 @@ import type { ComponentPlugin, DeviceModel } from '../plugin';
 
 /** Resistance of a closed contact, in ohms. */
 export const CONTACT_ON = 0.01;
-/** Resistance of an open contact, in ohms. */
-export const CONTACT_OFF = 1e12;
+/**
+ * Resistance of an open contact, in ohms: infinite, so no current flows at all. A large finite
+ * value (such as 1e12) is not enough: it is as large as the resistance of the solver's `gmin`
+ * (the tiny conductance every node has to ground), so a node behind an open contact would still
+ * follow half of the signal.
+ */
+export const CONTACT_OFF = Infinity;
 
-/** Model of a contact that is closed or open: a resistor of `CONTACT_ON` or `CONTACT_OFF`. */
+/** Model of a contact that is closed or open: a resistor of `CONTACT_ON`, or nothing at all. */
 export function contactModel(param: string): DeviceModel {
   return {
     nonlinear: false,

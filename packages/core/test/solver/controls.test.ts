@@ -216,3 +216,42 @@ describe('switch and push button symbols', () => {
     }
   });
 });
+
+describe('open contacts', () => {
+  const registry = createPluginRegistry();
+  registerCorePlugins(registry);
+
+  /** V1 (1 V) - contact - out, with nothing else on `out`. */
+  const behind = (type: string, params: Record<string, boolean>): number => {
+    const circuit: CircuitDefinition = {
+      components: [
+        { id: 'V1', type: 'core/voltage-source', params: { voltage: 1 } },
+        { id: 'S1', type, params },
+      ],
+      nets: [
+        {
+          id: 'in',
+          pins: [
+            { component: 'V1', pin: 'plus' },
+            { component: 'S1', pin: 'a' },
+          ],
+        },
+        { id: 'out', pins: [{ component: 'S1', pin: 'b' }] },
+        { id: 'gnd', pins: [{ component: 'V1', pin: 'minus' }] },
+      ],
+    };
+    const solver = new CircuitSolver(circuit, registry);
+    solver.solveDc();
+    return solver.netVoltage('out');
+  };
+
+  it('an open switch or push button lets nothing through, not even half', () => {
+    expect(Math.abs(behind('core/switch', { closed: false }))).toBeLessThan(1e-9);
+    expect(Math.abs(behind('core/pushbutton', { pressed: false }))).toBeLessThan(1e-9);
+  });
+
+  it('a closed one lets everything through', () => {
+    expect(behind('core/switch', { closed: true })).toBeCloseTo(1, 6);
+    expect(behind('core/pushbutton', { pressed: true })).toBeCloseTo(1, 6);
+  });
+});
