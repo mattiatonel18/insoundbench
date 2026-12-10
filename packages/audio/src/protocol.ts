@@ -14,6 +14,8 @@ export interface LoadMessage {
   /** Source driven by the audio input, if the circuit has one. */
   input?: { component: string; param: string };
   oversampling: Oversampling;
+  /** Nets to measure from the start (see `ProbesMessage`). */
+  probes?: string[];
   inputScale?: number;
   outputScale?: number;
 }
@@ -24,6 +26,12 @@ export interface ParamMessage {
   component: string;
   param: string;
   value: ParamValue;
+}
+
+/** Chooses the nets to measure; the worklet answers with `scope` frames. An empty list stops them. */
+export interface ProbesMessage {
+  type: 'probes';
+  nets: string[];
 }
 
 /** Changes the input and output levels of the circuit that is playing. */
@@ -38,7 +46,7 @@ export interface StopMessage {
   type: 'stop';
 }
 
-export type ToWorklet = LoadMessage | ParamMessage | LevelsMessage | StopMessage;
+export type ToWorklet = LoadMessage | ParamMessage | ProbesMessage | LevelsMessage | StopMessage;
 
 /** The circuit is compiled and playing. */
 export interface ReadyReply {
@@ -62,7 +70,19 @@ export interface StatsReply {
   totalSteps: number;
 }
 
-export type FromWorklet = ReadyReply | ErrorReply | StatsReply;
+/**
+ * A piece of the voltage of each probed net, in volts, one sample per audio sample. Frames follow
+ * each other: `startSample` is the number of samples since the probes were chosen, so a missing
+ * frame can be seen. The arrays are transferred, not copied.
+ */
+export interface ScopeReply {
+  type: 'scope';
+  nets: string[];
+  startSample: number;
+  data: Float32Array[];
+}
+
+export type FromWorklet = ReadyReply | ErrorReply | StatsReply | ScopeReply;
 
 /** Name the virtual guitar processor is registered with. */
 export const GUITAR_WORKLET_NAME = 'insoundbench-guitar';

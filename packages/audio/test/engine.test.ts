@@ -262,3 +262,100 @@ describe('limiter', () => {
     expect(raw.some((v) => Math.abs(v) > 1)).toBe(true);
   });
 });
+
+describe('switches', () => {
+  const p = (component: string, pin: string) => ({ component, pin });
+  const throughSwitch = (closed: boolean): CircuitDefinition => ({
+    components: [
+      { id: 'IN1', type: 'core/audio-input' },
+      { id: 'S1', type: 'core/switch', params: { closed } },
+      { id: 'OUT1', type: 'core/audio-output' },
+    ],
+    nets: [
+      { id: 'in', pins: [p('IN1', 'plus'), p('S1', 'a')] },
+      { id: 'out', pins: [p('S1', 'b'), p('OUT1', 'signal')] },
+      { id: 'gnd', pins: [p('IN1', 'minus')] },
+    ],
+  });
+  const options: EngineOptions = {
+    ...base,
+    input: { component: 'IN1', param: 'signal' },
+    limiter: false,
+  };
+
+  it('an open switch between the input and the output is silent', () => {
+    const out = run(new AudioEngine(throughSwitch(false), registry, options), sine(440, 1, 4800));
+    expect(out.reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeLessThan(1e-6);
+  });
+
+  it('closing it while playing lets the sound through, and opening it cuts it off', () => {
+    const engine = new AudioEngine(throughSwitch(false), registry, options);
+    const peak = (x: Float32Array): number =>
+      x.subarray(2400).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    expect(peak(run(engine, sine(440, 1, 4800)))).toBeLessThan(1e-6);
+    engine.setParam('S1', 'closed', true);
+    expect(peak(run(engine, sine(440, 1, 4800)))).toBeCloseTo(1, 2);
+    engine.setParam('S1', 'closed', false);
+    expect(peak(run(engine, sine(440, 1, 4800)))).toBeLessThan(1e-6);
+  });
+});
+
+describe('probes', () => {
+  it('measure the raw voltage of nets, once per audio sample', () => {
+    const engine = new AudioEngine(lowPass, registry, { ...base, probes: ['in', 'out'] });
+    expect(engine.probes).toEqual(['in', 'out']);
+    const input = sine(1000, 1, 4800);
+    const output = new Float32Array(4800);
+    const probes = [new Float32Array(4800), new Float32Array(4800)];
+    engine.process(input, output, probes);
+    expect(probes[0]![100]).toBeCloseTo(input[100]!, 5); // the source is the input
+    // The low-pass gain at the corner is 0.707, so the probe of `out` agrees with the output.
+    expect(amplitudeAt(probes[1]!, 1000, 2400)).toBeCloseTo(Math.SQRT1_2, 2);
+    expect(probes[1]![200]).toBeCloseTo(output[200]!, 5);
+  });
+
+  it('see the voltage as it is: no DC removal', () => {
+    const biased = circuit(
+      [
+        { id: 'VCC', type: 'core/voltage-source', params: { voltage: 9 } },
+        { id: 'R1', type: 'core/resistor', params: { resistance: 10000 } },
+        { id: 'R2', type: 'core/resistor', params: { resistance: 10000 } },
+      ],
+      { vcc: ['VCC.plus', 'R1.a'], out: ['R1.b', 'R2.a'], gnd: ['VCC.minus', 'R2.b'] },
+    );
+    const engine = new AudioEngine(biased, registry, {
+      sampleRate: SAMPLE_RATE,
+      output: 'out',
+      probes: ['vcc', 'out'],
+    });
+    const probes = [new Float32Array(10), new Float32Array(10)];
+    engine.process(null, new Float32Array(10), probes);
+    expect(probes[0]![9]).toBeCloseTo(9, 5);
+    expect(probes[1]![9]).toBeCloseTo(4.5, 5);
+  });
+
+  it('can be changed while running, and refuse a net that does not exist', () => {
+    const engine = new AudioEngine(lowPass, registry, base);
+    expect(engine.probes).toEqual([]);
+    engine.setProbes(['in']);
+    expect(() => engine.setProbes(['in', 'nope'])).toThrow();
+    expect(engine.probes).toEqual(['in']); // unchanged
+    expect(() => engine.setProbes(Array.from({ length: 9 }, () => 'in'))).toThrow(RangeError);
+  });
+
+  it('follow the oversampling: the same values at 1x, 2x and 4x for a linear circuit', () => {
+    const input = sine(300, 1, 2400);
+    const peak = (factor: 1 | 2 | 4): number => {
+      const e = new AudioEngine(lowPass, registry, {
+        ...base,
+        oversampling: factor,
+        probes: ['out'],
+      });
+      const probes = [new Float32Array(2400)];
+      e.process(input, new Float32Array(2400), probes);
+      return amplitudeAt(probes[0]!, 300, 1200);
+    };
+    expect(peak(2)).toBeCloseTo(peak(1), 2);
+    expect(peak(4)).toBeCloseTo(peak(1), 2);
+  });
+});

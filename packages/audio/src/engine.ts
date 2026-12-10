@@ -20,6 +20,8 @@ export interface EngineOptions {
   inputScale?: number;
   /** Units of output sample per volt. Default 1. */
   outputScale?: number;
+  /** Nets to measure while playing (see `AudioEngine.setProbes`). Default none. */
+  probes?: readonly string[];
   /** Subtract the DC voltage of the output at the operating point. Default true. */
   removeDc?: boolean;
   /** Soft limiter on the output, so it never goes past +-1 (and never hurts). Default true. */
@@ -67,6 +69,9 @@ export function decimationFilter(factor: number): Float64Array {
   return taps;
 }
 
+/** Most nets that can be probed at once. */
+export const MAX_PROBES = 8;
+
 export class AudioEngine {
   private readonly solver: CircuitSolver;
   private readonly factor: Oversampling;
@@ -84,6 +89,7 @@ export class AudioEngine {
   private lastGood = 0;
   private failed = 0;
   private samples = 0;
+  private probeNets: string[] = [];
 
   constructor(circuit: CircuitDefinition, registry: PluginRegistry, options: EngineOptions) {
     const { sampleRate } = options;
@@ -112,6 +118,7 @@ export class AudioEngine {
     this.dcOffset = options.removeDc === false ? 0 : this.solver.netVoltage(this.output);
     this.taps = factor === 1 ? null : decimationFilter(factor);
     this.history = new Float64Array(this.taps?.length ?? 1);
+    if (options.probes !== undefined) this.setProbes(options.probes);
   }
 
   /** Delay added by the decimation filter, in output samples (0 without oversampling). */
@@ -127,6 +134,25 @@ export class AudioEngine {
   /** Simulation steps done since the start. */
   get totalSteps(): number {
     return this.samples;
+  }
+
+  /** The nets measured now, in the order of the buffers that `process` fills. */
+  get probes(): readonly string[] {
+    return this.probeNets;
+  }
+
+  /**
+   * Chooses the nets to measure (at most `MAX_PROBES`). Throws, and changes nothing, if a net does
+   * not exist. Each probe is the raw voltage of the net in volts, taken once per audio sample after
+   * its last simulation step: it has no DC removal, level, limiter or filter, so it is not delayed
+   * like the output is.
+   */
+  setProbes(nets: readonly string[]): void {
+    if (nets.length > MAX_PROBES) {
+      throw new RangeError(`At most ${MAX_PROBES} probes, got ${nets.length}`);
+    }
+    for (const net of nets) this.solver.netVoltage(net); // throws CircuitError for an unknown net
+    this.probeNets = [...nets];
   }
 
   private finish(y: number): number {
@@ -159,9 +185,14 @@ export class AudioEngine {
   /**
    * Processes a block: reads `input` (or silence if it is null) and writes `output`. They may be
    * different lengths only if the caller wants that; the output length sets the number of samples.
-   * Never throws and does not allocate memory.
+   * `probes`, if given, receives the voltage of each probed net (one buffer per net, the length of
+   * `output` or more). Never throws and does not allocate memory.
    */
-  process(input: Float32Array | null, output: Float32Array): void {
+  process(
+    input: Float32Array | null,
+    output: Float32Array,
+    probes?: readonly Float32Array[],
+  ): void {
     const factor = this.factor;
     const taps = this.taps;
     const solver = this.solver;
@@ -189,6 +220,13 @@ export class AudioEngine {
         }
       }
       this.previousInput = safeX;
+      if (probes !== undefined) {
+        const count = Math.min(probes.length, this.probeNets.length);
+        for (let p = 0; p < count; p++) {
+          const v = solver.netVoltage(this.probeNets[p]!);
+          probes[p]![n] = Number.isFinite(v) ? v : 0;
+        }
+      }
       if (taps !== null) {
         // Newest value is at position - 1; tap 0 multiplies the oldest.
         let sum = 0;

@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- Open switches and pushbuttons no longer let half of the signal through (an open contact is now a true open circuit).
+
+### Added
+
+- Measurement probes: the audio engine can measure the voltage of up to 8 nets, and the worklet sends them in frames (`scope`).
+- `renderOffline`: runs a circuit on a signal without the sound card, faster than real time (base of the measurement tools).
+
 ## [0.4.1] - 2026-12-09
 
 Completes Phase 4 (real-time audio).
