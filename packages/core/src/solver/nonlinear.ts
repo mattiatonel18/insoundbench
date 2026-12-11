@@ -187,6 +187,27 @@ export class NonlinearNetwork {
     }
   }
 
+  /** Copies the control voltages (the starting point of the next solve) into `target`. */
+  saveControls(target: Float64Array): void {
+    target.set(this.v);
+  }
+
+  /** Puts back control voltages saved by `saveControls`. */
+  restoreControls(source: Float64Array): void {
+    this.v.set(source);
+  }
+
+  /** A copy of what `prepare` computed, to use again with `loadPrepared`. */
+  preparedCopy(): { z: Float64Array; k: Float64Array } {
+    return { z: this.zMat.slice(), k: this.kMat.slice() };
+  }
+
+  /** Puts back what `preparedCopy` saved (for the factorization it was made with). */
+  loadPrepared(prepared: { z: Float64Array; k: Float64Array }): void {
+    this.zMat.set(prepared.z);
+    this.kMat.set(prepared.k);
+  }
+
   /** Forgets the previous solution: the next solve starts from 0 V on every control voltage. */
   reset(): void {
     this.v.fill(0);
@@ -197,16 +218,18 @@ export class NonlinearNetwork {
   /**
    * Turns `x`, the solution of the linear network alone, into the full solution. Starts from the
    * control voltages of the previous solve. Returns false if the iterations did not converge (the
-   * best estimate is used anyway). Does not allocate memory.
+   * best estimate is used anyway). `iterationLimit` lowers the maximum number of iterations for
+   * this call (a step that can be divided gives up sooner). Does not allocate memory.
    */
-  solve(x: Float64Array): boolean {
+  solve(x: Float64Array, iterationLimit = Infinity): boolean {
     const P = this.controlCount;
     const Q = this.outputCount;
     if (P === 0) {
       this.converged = true;
       return true;
     }
-    const { maxIterations, vAbsTol, vRelTol } = this.options;
+    const { vAbsTol, vRelTol } = this.options;
+    const maxIterations = Math.min(this.options.maxIterations, iterationLimit);
 
     for (let p = 0; p < P; p++) {
       this.vLin[p] = nodeVoltage(x, this.plus[p]!) - nodeVoltage(x, this.minus[p]!);

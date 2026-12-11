@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+The op-amp model has an input stage that saturates and an integrator: the closed-loop gain and bandwidth do not change, but large signals are now slew-limited.
+
 ### Fixed
 - Open switches and pushbuttons no longer let half of the signal through (an open contact is now a true open circuit).
 
@@ -13,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Measurement probes: the audio engine can measure the voltage of up to 8 nets, and the worklet sends them in frames (`scope`).
 - `renderOffline`: runs a circuit on a signal without the sound card, faster than real time (base of the measurement tools).
 - Oscilloscope: watch the voltage of up to 8 nets while the sound plays, with time and voltage scales, AC/DC coupling, a trigger and a table of peak to peak, DC and RMS.
+- Op-amp slew rate (`slew`, default 0.5 V/µs): a comparator or an oscillator now switches at the speed of the real part.
+- The solver divides a time step that does not converge into smaller steps (`maxSubdivisions`, default 6), as SPICE does.
+- Example circuit `relaxation-oscillator.json` and `docs/validation.md` with the checks against formulas.
 
 ## [0.4.1] - 2026-12-09
 

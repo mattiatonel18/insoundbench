@@ -34,6 +34,27 @@ export interface SolverOptions {
   dt?: number;
   /** Newton-Raphson settings for circuits with nonlinear components. */
   newton?: Partial<NewtonOptions>;
+  /**
+   * How many times a time step whose Newton iteration does not converge may be halved (so up to
+   * `2^maxSubdivisions` smaller steps), as SPICE does. A circuit that switches (a comparator, an
+   * oscillator) has several solutions for a whole step; smaller steps find the right one and the
+   * moment of the switch. Default 6. Use 0 to never subdivide.
+   */
+  maxSubdivisions?: number;
+}
+
+/** Newton iterations tried on a step that can still be divided, before dividing it. */
+const SPLIT_ITERATIONS = 12;
+
+/** Default for `SolverOptions.maxSubdivisions`. */
+export const DEFAULT_MAX_SUBDIVISIONS = 6;
+
+/** What is saved before a time step that may be repeated with smaller steps. */
+interface Snapshot {
+  states: Float64Array;
+  x: Float64Array;
+  xPrev: Float64Array;
+  controls: Float64Array;
 }
 
 /** Default time step of the transient analysis: one sample at 48 kHz. */
@@ -293,6 +314,20 @@ export class CircuitSolver {
   private readonly gmin: number;
   private readonly dt: number;
   private readonly newton: NewtonOptions;
+  private readonly maxSubdivisions: number;
+  /** One snapshot per level of subdivision, made when the solver is compiled. */
+  private snapshots: Snapshot[] = [];
+  /**
+   * Factorizations for the time steps used so far (the step and its halves), so that a divided
+   * step does not factorize again every time. Cleared when a parameter changes.
+   */
+  private readonly factorCache = new Map<
+    number,
+    { factor: LuFactorization; prepared: { z: Float64Array; k: Float64Array } }
+  >();
+  private ok = true;
+  private stepSolves = 0;
+  private stepIterations = 0;
   /** All components as an array, to loop without creating iterators in the audio path. */
   private list: Instance[] = [];
   /** The nonlinear parts of the circuit, or null if every component is linear. */
@@ -327,6 +362,15 @@ export class CircuitSolver {
     this.newton = { ...DEFAULT_NEWTON, ...options.newton };
     if (!Number.isInteger(this.newton.maxIterations) || this.newton.maxIterations < 1) {
       throw new RangeError('newton.maxIterations must be an integer >= 1');
+    }
+
+    this.maxSubdivisions = options.maxSubdivisions ?? DEFAULT_MAX_SUBDIVISIONS;
+    if (
+      !Number.isInteger(this.maxSubdivisions) ||
+      this.maxSubdivisions < 0 ||
+      this.maxSubdivisions > 10
+    ) {
+      throw new RangeError('maxSubdivisions must be an integer from 0 to 10');
     }
 
     this.addComponents(circuit, registry);
@@ -479,6 +523,43 @@ export class CircuitSolver {
       });
     }
     this.network = devices.length > 0 ? new NonlinearNetwork(devices, ws.size, this.newton) : null;
+
+    this.snapshots = [];
+    if (this.network !== null) {
+      const stateTotal = this.list.reduce((sum, inst) => sum + inst.state.length, 0);
+      for (let level = 0; level < this.maxSubdivisions; level++) {
+        this.snapshots.push({
+          states: new Float64Array(stateTotal),
+          x: new Float64Array(ws.size),
+          xPrev: new Float64Array(ws.size),
+          controls: new Float64Array(this.network.controlCount),
+        });
+      }
+    }
+  }
+
+  private save(level: number): void {
+    const snapshot = this.snapshots[level]!;
+    let at = 0;
+    for (const inst of this.list) {
+      snapshot.states.set(inst.state, at);
+      at += inst.state.length;
+    }
+    snapshot.x.set(this.ws.x);
+    snapshot.xPrev.set(this.ws.xPrev);
+    this.network!.saveControls(snapshot.controls);
+  }
+
+  private restore(level: number): void {
+    const snapshot = this.snapshots[level]!;
+    let at = 0;
+    for (const inst of this.list) {
+      inst.state.set(snapshot.states.subarray(at, at + inst.state.length));
+      at += inst.state.length;
+    }
+    this.ws.x.set(snapshot.x);
+    this.ws.xPrev.set(snapshot.xPrev);
+    this.network!.restoreControls(snapshot.controls);
   }
 
   /** Builds the matrix for time step `dt` and factorizes it. */
@@ -501,14 +582,25 @@ export class CircuitSolver {
     this.network?.prepare(this.factor);
     this.factoredDt = dt;
     this.dirty = false;
+    if (this.network !== null && this.maxSubdivisions > 0) {
+      this.factorCache.set(dt, { factor: this.factor, prepared: this.network.preparedCopy() });
+    }
     return this.factor;
   }
 
-  private solve(time: number, dt: number): void {
-    const factor =
-      this.dirty || this.factor === null || this.factoredDt !== dt
-        ? this.refactor(dt)
-        : this.factor;
+  private solve(time: number, dt: number, iterationLimit = Infinity): void {
+    let factor = this.factor;
+    if (this.dirty || factor === null || this.factoredDt !== dt) {
+      const cached = this.dirty ? undefined : this.factorCache.get(dt);
+      if (cached !== undefined && this.network !== null) {
+        factor = cached.factor;
+        this.factor = factor;
+        this.network.loadPrepared(cached.prepared);
+        this.factoredDt = dt;
+      } else {
+        factor = this.refactor(dt);
+      }
+    }
     const ws = this.ws;
     const ctx = this.rhsCtx;
     ws.z.fill(0);
@@ -521,7 +613,7 @@ export class CircuitSolver {
       inst.plugin.model.stampRhs(ctx);
     }
     luSolve(factor, ws.z, ws.x);
-    this.network?.solve(ws.x);
+    this.network?.solve(ws.x, iterationLimit);
   }
 
   /**
@@ -532,7 +624,10 @@ export class CircuitSolver {
     this.stepCount = 0;
     for (const inst of this.list) inst.state.fill(0);
     this.network?.reset();
+    this.stepSolves = 1;
+    this.stepIterations = 0;
     this.solve(0, Infinity);
+    this.ok = this.network === null || this.network.converged;
     // Let components start their state from the operating point (dt is infinite here).
     this.commitAll();
     this.ws.xPrev.set(this.ws.x);
@@ -549,22 +644,55 @@ export class CircuitSolver {
    * throws in that case (it runs in the audio thread): it uses the best estimate and sets this.
    */
   get converged(): boolean {
-    return this.network === null || this.network.converged;
+    return this.ok;
   }
 
-  /** Newton iterations used by the last solve (0 for a linear circuit). */
+  /** Newton iterations used by the last step, all its smaller steps included (0 for a linear circuit). */
   get newtonIterations(): number {
-    return this.network === null ? 0 : this.network.iterations;
+    return this.stepIterations;
+  }
+
+  /** How many solves the last step took: 1, or more if it was divided into smaller steps. */
+  get substeps(): number {
+    return this.stepSolves;
   }
 
   /**
    * Advances the transient analysis by one time step (`dt`). Without a previous `solveDc` it starts
-   * from zero volts everywhere (uncharged capacitors). Does not allocate memory.
+   * from zero volts everywhere (uncharged capacitors). Does not allocate memory, except the first
+   * time a divided step needs a factorization it does not have yet.
    */
   step(): void {
     this.stepCount++;
-    const dt = this.dt;
-    this.solve(this.stepCount * dt, dt);
+    this.ok = true;
+    this.stepSolves = 0;
+    this.stepIterations = 0;
+    this.advance((this.stepCount - 1) * this.dt, this.dt, 0);
+  }
+
+  /**
+   * Advances from `t0` by `h`. If the nonlinear solve does not converge, the state from before is
+   * put back and the interval is done again in two halves (at most `maxSubdivisions` times, and
+   * with a limit on the solves of one step, so a hopeless circuit cannot take the audio thread).
+   */
+  private advance(t0: number, h: number, level: number): void {
+    const network = this.network;
+    const canSplit =
+      network !== null &&
+      level < this.maxSubdivisions &&
+      this.stepSolves < 2 << this.maxSubdivisions;
+    if (canSplit) this.save(level);
+    // A step that can be divided gives up sooner: smaller steps converge in a few iterations.
+    this.solve(t0 + h, h, canSplit ? SPLIT_ITERATIONS : Infinity);
+    this.stepSolves++;
+    if (network !== null) this.stepIterations += network.iterations;
+    if (canSplit && !network!.converged) {
+      this.restore(level);
+      this.advance(t0, h / 2, level + 1);
+      this.advance(t0 + h / 2, h / 2, level + 1);
+      return;
+    }
+    if (network !== null && !network.converged) this.ok = false;
     this.commitAll();
     this.ws.xPrev.set(this.ws.x);
   }
@@ -616,6 +744,7 @@ export class CircuitSolver {
     checkParam(`component ${componentId}`, def, value);
     inst.params.set(paramId, value);
     this.dirty = true;
+    this.factorCache.clear();
   }
 
   /**

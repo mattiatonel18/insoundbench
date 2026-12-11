@@ -106,7 +106,7 @@ Available now (Phase 2):
 | `core/resistor`       | `a`, `b`                          | `resistance` (1 mΩ to 1 TΩ, E24)                                    |
 | `core/capacitor`      | `a`, `b`                          | `capacitance` (1 fF to 1 F, E12)                                    |
 | `core/diode`          | `anode`, `cathode`                | `model` (silicon, germanium, led, custom), `is`, `n`                |
-| `core/opamp`          | `inp`, `inn`, `out`, `vcc`, `vee` | `gain` (1e5), `gbw` (1 MHz), `rout` (75 Ω)                          |
+| `core/opamp`          | `inp`, `inn`, `out`, `vcc`, `vee` | `gain` (1e5), `gbw` (1 MHz), `slew` (0.5 V/µs), `rout` (75 Ω)       |
 | `core/potentiometer`  | `a`, `w`, `b`                     | `resistance`, `position` (0-1, live), `taper` (linear, log, revlog) |
 | `core/switch`         | `a`, `b`                          | `closed` (live)                                                     |
 | `core/pushbutton`     | `a`, `b`                          | `pressed` (live)                                                    |
@@ -115,9 +115,12 @@ Available now (Phase 2):
 | `core/sine-source`    | `plus`, `minus`                   | `amplitude`, `frequency`, `offset` (for tests)                      |
 
 The op-amp is rail-to-rail: the output moves between the `vee` and `vcc` pins, with a soft knee, a
-dominant pole at `gbw / gain` and the output resistance `rout`. It has no offset, slew rate or
-quiescent current. At position 0 the wiper of a potentiometer is at `a`; the `log` taper gives
-about 18 % of the track at mid-travel. A closed contact is 10 mΩ, an open one 1 TΩ.
+dominant pole at `gbw / gain`, a slew rate (`slew`, in V/s: the parameter is shown as `500 kV/s` for
+0.5 V/µs) and the output resistance `rout`. The defaults are those of a 741. For a small signal it
+is the single pole; for a large one the input stage saturates and the output moves at the slew
+rate, as in a real op-amp (see `docs/solver.md`). It has no offset, noise or quiescent current. At
+position 0 the wiper of a potentiometer is at `a`; the `log` taper gives about 18 % of the track at
+mid-travel. A closed contact is 10 mΩ, an open one is an open circuit.
 
 Planned:
 

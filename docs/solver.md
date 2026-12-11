@@ -32,6 +32,17 @@ a diode, two for an op-amp), however big the circuit is.
 - Diodes limit the steps with `pnjlim` (SPICE). The op-amp limits the input step in the knee and
   stops at its center when a step would cross it.
 - A step that makes the residual bigger is halved (up to 8 times in a row).
+- **Smaller steps.** With positive feedback (a comparator, an oscillator) the equations of one time
+  step have several solutions, and Newton-Raphson may go round them or take the wrong one. If the
+  iterations do not converge (after 12), the step is put back and done again in two halves, as
+  SPICE does with its adaptive step; a half can be divided again, up to `maxSubdivisions` times
+  (default 6, so up to 64 steps of `dt / 64`), with a limit of `2 << maxSubdivisions` solves per
+  step. This finds a solution of the switch and its moment with the precision of the small step.
+  Only the steps that fail pay for it, and the factorizations of the smaller steps are kept.
+  `substeps` tells how many solves the last step took, and `newtonIterations` all its iterations.
+  With `maxSubdivisions: 0` a step is never divided. A switch that converges at once (a slow
+  op-amp) is not divided: its time is rounded to the step, so the period of such an oscillator
+  changes with `dt` (`docs/validation.md`).
 - Defaults: 50 iterations at most, tolerance 1 nV + 1e-9 of the value.
 - `solveDc()` throws `CircuitError('no-convergence')`. `step()` never throws (it runs in the audio
   thread): it uses the best estimate and sets `converged` to false.
@@ -115,7 +126,10 @@ real-time budget for a circuit of 30 components, including nonlinear parts.
 - Cascades of three or more high-gain op-amp stages in hard clipping (for example a total gain of
   600 on a 9 V supply) may not converge on 1-2 % of the samples. `step()` then sets `converged` to
   false. One or two clipping stages always converged in the measurements.
-- The op-amp has no offset, slew rate or quiescent current.
+- The op-amp has no offset, noise or quiescent current. A circuit that switches (a comparator or an
+  oscillator with an op-amp) at an audio frequency costs several times more than a linear one: each
+  switch takes a dozen solves. A relaxation oscillator at 3 kHz runs about 2.7 times faster than
+  real time in Node at 1x oversampling (`docs/validation.md`).
 - Subcircuit instances must be flattened before compiling (Phase 6).
 - There are no initial conditions for capacitors: the analysis starts from the DC solution
   (`solveDc`) or from zero volts everywhere.
