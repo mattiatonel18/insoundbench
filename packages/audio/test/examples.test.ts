@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import relaxation from '../../../circuits/relaxation-oscillator.json';
 import volumeTone from '../../../circuits/volume-tone.json';
 import { createPluginRegistry, registerCorePlugins } from '../src/core';
 import type { CircuitDefinition } from '../src/core';
@@ -54,5 +55,34 @@ describe('volume-tone.json', () => {
     const closedLow = gain(e, 200);
     expect(closed).toBeLessThan(open * 0.6);
     expect(closedLow).toBeGreaterThan(openLow * 0.9);
+  });
+});
+
+describe('relaxation-oscillator.json', () => {
+  it('oscillates at the frequency of the formula slowed down by the slew rate of the op-amp', () => {
+    const e = new AudioEngine(relaxation.circuit as unknown as CircuitDefinition, registry, {
+      sampleRate: FS,
+      oversampling: 2,
+      output: 'out',
+      probes: ['out'],
+      limiter: false,
+    });
+    const out = new Float32Array(FS);
+    const probe = new Float32Array(FS);
+    e.process(null, out, [probe]);
+    expect(e.failedSteps).toBe(0);
+    // Rising zero crossings after the first half second.
+    const edges: number[] = [];
+    for (let i = FS / 2; i < FS; i++) {
+      const a = probe[i - 1]!;
+      const b = probe[i]!;
+      if (a < 0 && b >= 0) edges.push(i - 1 - a / (b - a));
+    }
+    const frequency = ((edges.length - 1) * FS) / (edges[edges.length - 1]! - edges[0]!);
+    // The ideal comparator gives 4551 Hz; an OP07 (0.3 V/us) is slower: about 3 kHz.
+    expect(frequency).toBeGreaterThan(2900);
+    expect(frequency).toBeLessThan(3150);
+    expect(Math.max(...probe.subarray(FS / 2))).toBeGreaterThan(8);
+    expect(Math.min(...probe.subarray(FS / 2))).toBeLessThan(-8);
   });
 });

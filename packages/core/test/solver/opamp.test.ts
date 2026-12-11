@@ -10,7 +10,17 @@ import type { SolverOptions } from '../../src/solver';
 // voltage, solved by bisection. It shares no code with the solver or the model.
 // ---------------------------------------------------------------------------------------------
 
-const softSign = (u: number): number => u / Math.pow(1 + Math.pow(u, 4), 0.25);
+/** Input stage: a sigmoid with slope 1 at 0 that tends to +-1. */
+const sigmoid = (r: number): number => r / Math.sqrt(1 + r * r);
+
+/** Output stage: the soft knee of the rails, `s(u) = u / (1 + u^8)^(1/8)`. */
+const softSign = (u: number): number => u / Math.pow(1 + Math.pow(u, 8), 0.125);
+
+/** Integrator limit: `x = lim * s16(free / lim)` with `lim = 1.5 * h`. */
+const limitX = (free: number, h: number): number => {
+  const u = free / (1.5 * h);
+  return 1.5 * h * (u / Math.pow(1 + Math.pow(u, 16), 1 / 16));
+};
 
 function bisect(f: (x: number) => number, lo: number, hi: number): number {
   let a = lo;
@@ -34,22 +44,28 @@ interface AmpSpec {
   gain?: number;
   gbw?: number;
   rout?: number;
+  slew?: number;
 }
 
 /** DC output of the amplifier at the operating point, from the scalar equation. */
 function referenceOut(s: AmpSpec): number {
   const gain = s.gain ?? 1e5;
+  const gbw = s.gbw ?? 1e6;
+  const slew = s.slew ?? 5e5;
+  const vlin = slew / (2 * Math.PI * gbw);
   const rout = s.rout ?? 75;
   const vcc = s.vcc ?? 9;
   const vee = s.vee ?? -9;
   const span = vcc - vee;
   const mid = (vcc + vee) / 2;
+  const h = span / 2;
   const beta = s.rf === undefined ? 1 : (s.rg ?? 1) / ((s.rg ?? 1) + s.rf);
   const iPerVolt = (s.rf === undefined ? 0 : 1 / ((s.rg ?? 1) + s.rf)) + (s.load ? 1 / s.load : 0);
   return bisect(
     (out) => {
-      const u = (2 * gain * (s.vin - beta * out)) / span;
-      return out * (1 + rout * iPerVolt) - (mid + (span / 2) * softSign(u));
+      const vd = s.vin - beta * out;
+      const x = limitX(gain * vlin * sigmoid(vd / vlin), h);
+      return out * (1 + rout * iPerVolt) - (mid + h * softSign(x / h));
     },
     vee - 1,
     vcc + 1,
@@ -85,6 +101,7 @@ function buildAmp(s: AmpSpec, source: ComponentInstance = V('Vin', s.vin)): Circ
   if (s.gain !== undefined) params.gain = s.gain;
   if (s.gbw !== undefined) params.gbw = s.gbw;
   if (s.rout !== undefined) params.rout = s.rout;
+  if (s.slew !== undefined) params.slew = s.slew;
   const follower = s.rf === undefined;
   const components: ComponentInstance[] = [
     source,
@@ -276,7 +293,7 @@ describe('op-amp: dynamics', () => {
 
 describe('op-amp: Jacobian matches finite differences', () => {
   function context(dt: number, state: [number, number]): NonlinearContext {
-    const values: Record<string, number> = { gain: 1e5, gbw: 1e6, rout: 75 };
+    const values: Record<string, number> = { gain: 1e5, gbw: 1e6, rout: 75, slew: 5e5 };
     return {
       dt,
       state: Float64Array.from(state),
@@ -292,12 +309,16 @@ describe('op-amp: Jacobian matches finite differences', () => {
     return { i: [...i], jac: [...jac] };
   };
 
+  // [name, dt, state [x, rate], controls [vd, span]]
   const points: [string, number, [number, number], number[]][] = [
     ['dc, linear zone', Infinity, [0, 0], [1e-5, 18]],
-    ['dc, knee', Infinity, [0, 0], [1.2e-4, 18]],
-    ['dc, saturated', Infinity, [0, 0], [-3e-4, 18]],
-    ['transient with history', 1 / 48000, [1e-5, 2e-5], [3e-5, 18]],
-    ['transient, small supply', 1 / 48000, [-4e-5, -3e-5], [-1e-4, 5]],
+    ['dc, knee of the rails', Infinity, [0, 0], [1.1e-3, 18]],
+    ['dc, at the limit of the integrator', Infinity, [0, 0], [1.7e-3, 18]],
+    ['dc, saturated', Infinity, [0, 0], [-3e-2, 18]],
+    ['transient with history', 1 / 48000, [2, 1e5], [2e-2, 18]],
+    ['transient, small supply', 1 / 48000, [-1, -1e5], [-3e-2, 5]],
+    ['transient, integrator at the limit', 1 / 48000, [13, 0], [5e-2, 18]],
+    ['transient, small input', 1 / 48000, [0.3, 1e3], [4e-6, 18]],
   ];
   for (const [name, dt, state, v] of points) {
     it(name, () => {
@@ -320,4 +341,186 @@ describe('op-amp: Jacobian matches finite differences', () => {
       }
     });
   }
+});
+
+describe('op-amp: slew rate', () => {
+  /** Steps a follower from 0 to `target` volts and returns the output, one value per step. */
+  function followerStep(
+    target: number,
+    dt: number,
+    steps: number,
+    extra: Partial<AmpSpec> = {},
+  ): Float64Array {
+    const s = solverFor(buildAmp({ vin: 0, ...extra }), { dt });
+    s.solveDc();
+    s.setParam('Vin', 'voltage', target);
+    const out = new Float64Array(steps);
+    for (let k = 0; k < steps; k++) {
+      s.step();
+      out[k] = s.netVoltage('out');
+    }
+    return out;
+  }
+
+  /** Mean slope (V/s) of the output between two voltage levels. */
+  function slope(out: Float64Array, dt: number, from: number, to: number): number {
+    const a = out.findIndex((v) => v >= from);
+    const b = out.findIndex((v) => v >= to);
+    return (to - from) / ((b - a) * dt);
+  }
+
+  it('a big step in a follower rises at the slew rate', () => {
+    const dt = 1e-8;
+    const out = followerStep(4, dt, 2000, { rout: 1 });
+    expect(Math.abs(slope(out, dt, 1, 3) / 5e5 - 1)).toBeLessThan(0.03);
+  });
+
+  it('follows the slew parameter and not the gain-bandwidth product', () => {
+    const dt = 1e-8;
+    const fast = followerStep(4, dt, 1000, { rout: 1, slew: 2e6 });
+    expect(Math.abs(slope(fast, dt, 1, 3) / 2e6 - 1)).toBeLessThan(0.03);
+    const wide = followerStep(4, dt, 2000, { rout: 1, gbw: 1e7 });
+    expect(Math.abs(slope(wide, dt, 1, 3) / 5e5 - 1)).toBeLessThan(0.03);
+  });
+
+  it('a small step is not slew-limited: it follows the gain-bandwidth product', () => {
+    const dt = 1e-8;
+    const out = followerStep(0.01, dt, 3000, { rout: 1 });
+    // Follower: a single pole at gbw. The step response is 1 - exp(-2 pi gbw t).
+    const t = 500 * dt;
+    expect(Math.abs(out[499]! / (0.01 * (1 - Math.exp(-2 * Math.PI * 1e6 * t))) - 1)).toBeLessThan(
+      0.02,
+    );
+  });
+
+  it('a comparator switches in about the same time whatever the overdrive', () => {
+    // Open loop (the inverting input at 0 V), the input steps from -d to +d: the time to reach 0 V
+    // at the output. With a slew rate it is set by the swing, not by d.
+    const dt = 1e-8;
+    const comparator = (d: number): CircuitDefinition => ({
+      components: [V('Vin', -d), V('VP', 9), V('VN', 9), { id: 'OA', type: 'core/opamp' }],
+      nets: [
+        net('gnd', 'Vin.minus', 'VP.minus', 'VN.plus', 'OA.inn'),
+        net('in', 'Vin.plus', 'OA.inp'),
+        net('vcc', 'VP.plus', 'OA.vcc'),
+        net('vee', 'VN.minus', 'OA.vee'),
+        net('out', 'OA.out'),
+      ],
+    });
+    const timeToCross = (d: number): number => {
+      const s = solverFor(comparator(d), { dt });
+      s.solveDc();
+      s.setParam('Vin', 'voltage', d);
+      for (let k = 1; k <= 8000; k++) {
+        s.step();
+        if (s.netVoltage('out') > 0) return k * dt;
+      }
+      return Infinity;
+    };
+    const slow = timeToCross(0.2);
+    const fast = timeToCross(5);
+    // The integrator goes from -13.5 V to 0 at 0.5 V/us: 27 us.
+    expect(fast).toBeGreaterThan(2e-5);
+    expect(fast).toBeLessThan(3.2e-5);
+    expect(Math.abs(slow / fast - 1)).toBeLessThan(0.1);
+  });
+});
+
+/** A relaxation oscillator: R and C on the inverting input, a 1:1 divider on the other. */
+function relaxation(op: Record<string, number>): CircuitDefinition {
+  return {
+    components: [
+      V('VP', 9),
+      V('VN', 9),
+      { id: 'U1', type: 'core/opamp', params: op },
+      R('R', 10e3),
+      { id: 'C', type: 'core/capacitor', params: { capacitance: 10e-9 } },
+      R('R1', 10e3),
+      R('R2', 10e3),
+      R('RK', 10e6), // a 1 mV push to leave the unstable balance at 0 V
+      V('VK', 0.001),
+    ],
+    nets: [
+      net('vcc', 'VP.plus', 'U1.vcc'),
+      net('vee', 'VN.minus', 'U1.vee'),
+      net('gnd', 'VP.minus', 'VN.plus', 'C.b', 'R2.b', 'VK.minus'),
+      net('o', 'U1.out', 'R.a', 'R1.a'),
+      net('n', 'U1.inn', 'R.b', 'C.a'),
+      net('p', 'U1.inp', 'R1.b', 'R2.a', 'RK.a'),
+      net('k', 'RK.b', 'VK.plus'),
+    ],
+  };
+}
+
+/** Period (s) of the steady oscillation of `o`, from the rising zero crossings after 6 ms. */
+function period(
+  op: Record<string, number>,
+  dt: number,
+  options: SolverOptions = {},
+): { period: number; failed: number } {
+  const s = solverFor(relaxation(op), { dt, ...options });
+  s.solveDc();
+  const edges: number[] = [];
+  let previous = 0;
+  let failed = 0;
+  const steps = Math.round(0.03 / dt);
+  for (let k = 1; k <= steps; k++) {
+    s.step();
+    if (!s.converged) failed++;
+    const out = s.netVoltage('o');
+    if (previous < 0 && out >= 0 && k * dt > 0.006) edges.push((k - out / (out - previous)) * dt);
+    previous = out;
+  }
+  return { period: (edges[edges.length - 1]! - edges[0]!) / (edges.length - 1), failed };
+}
+
+describe('op-amp: relaxation oscillator', () => {
+  // With an ideal comparator the period is 2 R C ln((1 + b) / (1 - b)), b = 1/2: 219.7 us.
+  const ideal = 2 * 10e3 * 10e-9 * Math.log(3);
+  const tl072 = { gbw: 3e6, slew: 13e6 };
+
+  it('has the period of the formula, plus the delay of the switching (a TL072)', () => {
+    const { period: measured, failed } = period(tl072, 0.5e-6);
+    expect(failed).toBe(0);
+    expect(measured).toBeGreaterThan(ideal);
+    expect(measured / ideal).toBeLessThan(1.05);
+  });
+
+  it('is much slower with a slow op-amp, because of its slew rate (a 741)', () => {
+    const { period: slow } = period({}, 0.5e-6);
+    expect(slow / ideal).toBeGreaterThan(1.2);
+    expect(slow / ideal).toBeLessThan(1.4);
+  });
+
+  it('converges as the time step gets smaller', () => {
+    const fine = period(tl072, 0.5e-6).period;
+    const medium = period(tl072, 2.6e-6).period;
+    const coarse = period(tl072, 10.4e-6).period;
+    expect(Math.abs(medium / fine - 1)).toBeLessThan(0.02);
+    expect(Math.abs(coarse / fine - 1)).toBeLessThan(0.04);
+  });
+
+  it('at the audio rate every step converges, thanks to the smaller steps', () => {
+    const audio = period(tl072, 1 / 48000);
+    expect(audio.failed).toBe(0);
+    expect(Math.abs(audio.period / period(tl072, 0.5e-6).period - 1)).toBeLessThan(0.05);
+  });
+
+  it('without subdividing steps, many steps do not converge', () => {
+    const { failed } = period(tl072, 1 / 48000, { maxSubdivisions: 0 });
+    expect(failed).toBeGreaterThan(100);
+  });
+
+  it('a divided step keeps the time and says how many solves it took', () => {
+    const dt = 1 / 48000;
+    const s = solverFor(relaxation(tl072), { dt });
+    s.solveDc();
+    let most = 1;
+    for (let k = 1; k <= 400; k++) {
+      s.step();
+      most = Math.max(most, s.substeps);
+      expect(s.time).toBeCloseTo(k * dt, 12);
+    }
+    expect(most).toBeGreaterThan(1);
+  });
 });

@@ -1,0 +1,208 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "Relaxation oscillator",
+    "description": "A square-wave oscillator: an op-amp with a capacitor charged through a resistor and a 1:1 divider that feeds back a part of the output. With an ideal comparator the period is 2 R C ln 3 (220 us, 4.55 kHz); the slew rate of the op-amp (values of an OP07) makes it slower. A 1 mV source through 10 Mohm starts it, as the offset of a real op-amp would. Use it to compare the simulation with another simulator or with a bench.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "VP",
+        "type": "core/voltage-source",
+        "params": {
+          "voltage": 9
+        }
+      },
+      {
+        "id": "VN",
+        "type": "core/voltage-source",
+        "params": {
+          "voltage": 9
+        }
+      },
+      {
+        "id": "U1",
+        "type": "core/opamp",
+        "params": {
+          "gain": 400000.0,
+          "gbw": 600000.0,
+          "slew": 300000.0,
+          "rout": 60
+        }
+      },
+      {
+        "id": "R1",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 10000
+        }
+      },
+      {
+        "id": "C1",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 1e-08
+        }
+      },
+      {
+        "id": "R2",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 10000
+        }
+      },
+      {
+        "id": "R3",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 10000
+        }
+      },
+      {
+        "id": "RK",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 10000000.0
+        }
+      },
+      {
+        "id": "VK",
+        "type": "core/voltage-source",
+        "params": {
+          "voltage": 0.001
+        }
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      }
+    ],
+    "nets": [
+      {
+        "id": "vcc",
+        "pins": [
+          {
+            "component": "VP",
+            "pin": "plus"
+          },
+          {
+            "component": "U1",
+            "pin": "vcc"
+          }
+        ]
+      },
+      {
+        "id": "vee",
+        "pins": [
+          {
+            "component": "VN",
+            "pin": "minus"
+          },
+          {
+            "component": "U1",
+            "pin": "vee"
+          }
+        ]
+      },
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "VP",
+            "pin": "minus"
+          },
+          {
+            "component": "VN",
+            "pin": "plus"
+          },
+          {
+            "component": "C1",
+            "pin": "b"
+          },
+          {
+            "component": "R3",
+            "pin": "b"
+          },
+          {
+            "component": "VK",
+            "pin": "minus"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "U1",
+            "pin": "out"
+          },
+          {
+            "component": "R1",
+            "pin": "a"
+          },
+          {
+            "component": "R2",
+            "pin": "a"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      },
+      {
+        "id": "n",
+        "pins": [
+          {
+            "component": "U1",
+            "pin": "inn"
+          },
+          {
+            "component": "R1",
+            "pin": "b"
+          },
+          {
+            "component": "C1",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "p",
+        "pins": [
+          {
+            "component": "U1",
+            "pin": "inp"
+          },
+          {
+            "component": "R2",
+            "pin": "b"
+          },
+          {
+            "component": "R3",
+            "pin": "a"
+          },
+          {
+            "component": "RK",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "k",
+        "pins": [
+          {
+            "component": "RK",
+            "pin": "b"
+          },
+          {
+            "component": "VK",
+            "pin": "plus"
+          }
+        ]
+      }
+    ]
+  }
+}
