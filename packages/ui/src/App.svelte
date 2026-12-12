@@ -132,6 +132,9 @@
     return {
       tool: controller.tool,
       selection: controller.selection,
+      selected: new Set(controller.selected.map((i) => `${i.kind}:${i.id}`)),
+      count: controller.selected.length,
+      band: controller.band,
       wireStart: controller.wireStart,
       cursor: controller.cursor,
       drag: controller.drag,
@@ -724,7 +727,7 @@
     }
     if (event.button !== 0) return;
     svgElement?.setPointerCapture(event.pointerId);
-    controller.pointerDown(toPoint(event));
+    controller.pointerDown(toPoint(event), event.shiftKey || event.ctrlKey || event.metaKey);
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -771,11 +774,16 @@
     );
   }
 
-  const hasSelectedComponent = $derived(state.selection?.kind === 'component');
+  const hasSelectedComponent = $derived(state.count === 1 && state.selection?.kind === 'component');
+
+  /** Offset of the parts that are being dragged, and whether a part is selected. */
+  const isSelected = (kind: string, id: string) => state.selected.has(`${kind}:${id}`);
+  const dragOffset = (kind: string, id: string) =>
+    state.drag !== null && isSelected(kind, id) ? state.drag : { dx: 0, dy: 0 };
 
   const selected = $derived.by(() => {
     const selection = state.selection;
-    if (selection?.kind !== 'component') return null;
+    if (state.count !== 1 || selection?.kind !== 'component') return null;
     return view.schematic.components.find((c) => c.id === selection.id) ?? null;
   });
   const selectedPlugin = $derived(selected ? (pluginByType.get(selected.type) ?? null) : null);
@@ -899,7 +907,7 @@
     <button type="button" disabled={!hasSelectedComponent} onclick={() => controller.mirrorSelection()}
       >{t('action.mirror')}</button
     >
-    <button type="button" disabled={state.selection === null} onclick={() => controller.deleteSelection()}
+    <button type="button" disabled={state.count === 0} onclick={() => controller.deleteSelection()}
       >{t('action.delete')}</button
     >
     <span class="separator"></span>
@@ -983,13 +991,14 @@
         />
 
         {#each view.schematic.wires as wire (wire.id)}
+          {@const move = dragOffset('wire', wire.id)}
           <line
-            x1={wire.a.x}
-            y1={wire.a.y}
-            x2={wire.b.x}
-            y2={wire.b.y}
+            x1={wire.a.x + move.dx}
+            y1={wire.a.y + move.dy}
+            x2={wire.b.x + move.dx}
+            y2={wire.b.y + move.dy}
             class="wire"
-            class:selected={state.selection?.kind === 'wire' && state.selection.id === wire.id}
+            class:selected={isSelected('wire', wire.id)}
           />
         {/each}
 
@@ -997,9 +1006,10 @@
           {@const kind = coreKinds(c.type)}
           {@const plugin = pluginByType.get(c.type)}
           {#if kind && plugin}
-            {@const pos = state.drag?.id === c.id ? { ...c, x: state.drag.x, y: state.drag.y } : c}
+            {@const move = dragOffset('component', c.id)}
+            {@const pos = { ...c, x: c.x + move.dx, y: c.y + move.dy }}
             {@const bounds = componentBounds(kind, pos)}
-            <g class="component" class:selected={state.selection?.kind === 'component' && state.selection.id === c.id}>
+            <g class="component" class:selected={isSelected('component', c.id)}>
               <g transform={symbolTransform(pos, kind.width, kind.height)}>
                 {@html symbolMarkup(plugin, c.params)}
               </g>
@@ -1022,7 +1032,7 @@
                   class:unconnected={view.unconnected.has(`${c.id}.${pin.id}`)}
                 />
               {/each}
-              {#if state.selection?.kind === 'component' && state.selection.id === c.id}
+              {#if isSelected('component', c.id)}
                 <rect
                   x={bounds.x - 4}
                   y={bounds.y - 4}
@@ -1035,15 +1045,18 @@
           {/if}
         {/each}
 
-        {#each view.junctions as at (`${at.x},${at.y}`)}
-          <circle cx={at.x} cy={at.y} r="3.5" class="junction" />
-        {/each}
+        {#if state.drag === null}
+          {#each view.junctions as at (`${at.x},${at.y}`)}
+            <circle cx={at.x} cy={at.y} r="3.5" class="junction" />
+          {/each}
+        {/if}
 
         {#each view.schematic.labels as label (label.id)}
+          {@const move = dragOffset('label', label.id)}
           <g
-            transform="translate({label.at.x} {label.at.y})"
+            transform="translate({label.at.x + move.dx} {label.at.y + move.dy})"
             class="label"
-            class:selected={state.selection?.kind === 'label' && state.selection.id === label.id}
+            class:selected={isSelected('label', label.id)}
           >
             {#if label.name === 'gnd'}
               <path d="M0 0V8M-9 8H9M-6 12H6M-3 16H3" class="ground" />
@@ -1053,6 +1066,16 @@
             {/if}
           </g>
         {/each}
+
+        {#if state.band}
+          <rect
+            x={state.band.x}
+            y={state.band.y}
+            width={state.band.width}
+            height={state.band.height}
+            class="band"
+          />
+        {/if}
 
         {#if state.tool.kind === 'place' && state.cursor}
           {@const ghostKind = coreKinds(state.tool.type)}
@@ -1822,6 +1845,13 @@
     color: var(--accent);
   }
 
+  .band {
+    fill: color-mix(in srgb, var(--accent, #3b82f6) 15%, transparent);
+    stroke: var(--accent, #3b82f6);
+    stroke-dasharray: 4 3;
+    stroke-width: 1;
+    pointer-events: none;
+  }
   .selection-box {
     fill: none;
     stroke: var(--accent);

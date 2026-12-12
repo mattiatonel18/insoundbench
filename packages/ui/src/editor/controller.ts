@@ -1,7 +1,15 @@
-import { EPSILON, samePoint, snapPoint } from './geometry';
+import { EPSILON, GRID, samePoint, snap, snapPoint } from './geometry';
 import type { Point, Rotation as PlacedRotation } from './geometry';
 import type { Editor } from './history';
-import { hitTest, isConnectionPoint, nearestConnectionPoint } from './hit';
+import {
+  allItems,
+  hitTest,
+  isConnectionPoint,
+  itemsInRect,
+  nearestConnectionPoint,
+  normalizedRect,
+  sameItem,
+} from './hit';
 import type { Hit } from './hit';
 import type { KindInfo, KindLookup } from './kinds';
 import {
@@ -11,10 +19,9 @@ import {
   addWire,
   mirrorComponent,
   moveComponent,
+  moveItems,
   nextComponentId,
-  removeComponent,
-  removeLabel,
-  removeWire,
+  removeItems,
   rotateComponent,
   setParam,
 } from './schematic';
@@ -61,18 +68,33 @@ interface Copied {
 /** How far a paste without a pointer position lands from the original, in schematic units. */
 const PASTE_OFFSET = 20;
 
+/** A gesture that moves the selected parts. */
 interface Drag {
-  id: string;
-  kind: KindInfo;
-  rotation: PlacedRotation;
-  mirrored: boolean;
-  grabX: number;
-  grabY: number;
-  startX: number;
-  startY: number;
-  x: number;
-  y: number;
+  /** What the pointer took hold of; the others follow it. */
+  anchor: Hit;
+  /** Set when the anchor is a component, to keep its pins on the grid. */
+  component: {
+    kind: KindInfo;
+    rotation: PlacedRotation;
+    mirrored: boolean;
+    x: number;
+    y: number;
+  } | null;
+  grab: Point;
+  dx: number;
+  dy: number;
 }
+
+/** The rubber band being drawn on empty space. */
+interface Band {
+  from: Point;
+  to: Point;
+  /** True if the parts it takes are added to the selection instead of replacing it. */
+  additive: boolean;
+}
+
+/** A rubber band smaller than this (schematic units) is a click. */
+const MIN_BAND = 4;
 
 /**
  * Turns pointer and keyboard input into edits. It knows nothing about the DOM: the view gives it
@@ -82,16 +104,25 @@ interface Drag {
 export class EditorController {
   readonly editor: Editor;
   tool: Tool = { kind: 'select' };
+  /** The main selected part (the one the parameter panel shows when it is alone). */
   selection: Selection | null = null;
+  /** The other selected parts, when there are several (Shift+click, a rubber band, Ctrl+A). */
+  others: Selection[] = [];
   /** Where the next wire segment starts, while a wire is being drawn. */
   wireStart: Point | null = null;
-  /** The component being dragged, with its position so far. */
-  drag: { id: string; x: number; y: number } | null = null;
+  /**
+   * The selection being dragged: `id`, `x` and `y` are the grabbed component's position so far (when
+   * it is one), `dx` and `dy` how far all the selected parts have moved.
+   */
+  drag: { id: string; x: number; y: number; dx: number; dy: number } | null = null;
+  /** The rubber band being drawn, as a rectangle. */
+  band: { x: number; y: number; width: number; height: number } | null = null;
 
   private pointer: Point | null = null;
   private clipboard: Copied | null = null;
   private pastes = 0;
   private dragState: Drag | null = null;
+  private bandState: Band | null = null;
   private readonly kinds: KindLookup;
   private readonly listeners = new Set<() => void>();
 
@@ -129,7 +160,26 @@ export class EditorController {
     this.wireStart = null;
     this.dragState = null;
     this.drag = null;
-    if (tool.kind !== 'select') this.selection = null;
+    this.bandState = null;
+    this.band = null;
+    if (tool.kind !== 'select') this.setSelected([]);
+    this.notify();
+  }
+
+  /** All the selected parts, the main one first. */
+  get selected(): Selection[] {
+    return this.selection === null ? [] : [this.selection, ...this.others];
+  }
+
+  /** Replaces the selection; the first part becomes the main one. */
+  setSelected(items: readonly Selection[]): void {
+    this.selection = items[0] ?? null;
+    this.others = items.slice(1);
+  }
+
+  /** Selects every part of the drawing. */
+  selectAll(): void {
+    this.setSelected(allItems(this.editor.schematic));
     this.notify();
   }
 
@@ -137,15 +187,33 @@ export class EditorController {
     this.pointer = p;
     const d = this.dragState;
     if (d !== null) {
-      const at = alignToGrid(d.kind, {
-        x: p.x - d.grabX,
-        y: p.y - d.grabY,
-        rotation: d.rotation,
-        mirrored: d.mirrored,
-      });
-      d.x = at.x;
-      d.y = at.y;
-      this.drag = { id: d.id, x: d.x, y: d.y };
+      if (d.component !== null) {
+        const k = d.component;
+        const at = alignToGrid(k.kind, {
+          x: k.x + (p.x - d.grab.x),
+          y: k.y + (p.y - d.grab.y),
+          rotation: k.rotation,
+          mirrored: k.mirrored,
+        });
+        d.dx = at.x - k.x;
+        d.dy = at.y - k.y;
+      } else {
+        d.dx = snap(p.x - d.grab.x, GRID);
+        d.dy = snap(p.y - d.grab.y, GRID);
+      }
+      const k = d.component;
+      this.drag = {
+        id: d.anchor.id,
+        x: k === null ? 0 : k.x + d.dx,
+        y: k === null ? 0 : k.y + d.dy,
+        dx: d.dx,
+        dy: d.dy,
+      };
+    }
+    const band = this.bandState;
+    if (band !== null) {
+      band.to = p;
+      this.band = normalizedRect(band.from, band.to);
     }
     this.notify();
   }
@@ -156,11 +224,12 @@ export class EditorController {
     this.notify();
   }
 
-  pointerDown(p: Point): void {
+  /** `additive` is Shift or Ctrl held: the part under the pointer is added to the selection or taken off it. */
+  pointerDown(p: Point, additive = false): void {
     this.pointer = p;
     switch (this.tool.kind) {
       case 'select':
-        this.selectAt(p);
+        this.selectAt(p, additive);
         break;
       case 'place':
         this.placeAt(this.tool.type, p);
@@ -184,8 +253,22 @@ export class EditorController {
     if (d !== null) {
       this.dragState = null;
       this.drag = null;
-      if (d.x !== d.startX || d.y !== d.startY) {
-        this.editor.apply((s) => moveComponent(s, d.id, { x: d.x, y: d.y }));
+      if (d.dx !== 0 || d.dy !== 0) {
+        const items = this.selected;
+        this.editor.apply((s) => moveItems(s, items, d.dx, d.dy));
+      }
+    }
+    const band = this.bandState;
+    if (band !== null) {
+      this.bandState = null;
+      this.band = null;
+      const rect = normalizedRect(band.from, band.to);
+      if (rect.width >= MIN_BAND || rect.height >= MIN_BAND) {
+        const found = itemsInRect(this.editor.schematic, this.kinds, rect);
+        const kept = band.additive
+          ? this.selected.filter((i) => !found.some((f) => sameItem(f, i)))
+          : [];
+        this.setSelected([...kept, ...found]);
       }
     }
     this.notify();
@@ -211,16 +294,33 @@ export class EditorController {
       this.editor.redo();
       return true;
     }
+    if (command && key === 'a') {
+      this.selectAll();
+      return true;
+    }
     if (command && key === 'c') return this.copySelection();
     if (command && key === 'v') return this.paste();
     if (command) return false;
     switch (input.key) {
       case 'Escape':
-        if (this.wireStart !== null) this.wireStart = null;
+        if (this.dragState !== null || this.bandState !== null) {
+          this.dragState = null;
+          this.drag = null;
+          this.bandState = null;
+          this.band = null;
+        } else if (this.wireStart !== null) this.wireStart = null;
         else if (this.tool.kind !== 'select') this.setTool({ kind: 'select' });
-        else this.selection = null;
+        else this.setSelected([]);
         this.notify();
         return true;
+      case 'ArrowLeft':
+        return this.nudge(-GRID, 0);
+      case 'ArrowRight':
+        return this.nudge(GRID, 0);
+      case 'ArrowUp':
+        return this.nudge(0, -GRID);
+      case 'ArrowDown':
+        return this.nudge(0, GRID);
       case 'Delete':
       case 'Backspace':
         return this.deleteSelection();
@@ -249,7 +349,7 @@ export class EditorController {
   /** Remembers the selected component. Returns false if no component is selected. */
   copySelection(): boolean {
     const sel = this.selection;
-    if (sel === null || sel.kind !== 'component') return false;
+    if (sel === null || sel.kind !== 'component' || this.others.length > 0) return false;
     const c = this.editor.schematic.components.find((x) => x.id === sel.id);
     if (c === undefined) return false;
     this.clipboard = {
@@ -293,21 +393,29 @@ export class EditorController {
         params: copied.params,
       }),
     );
-    this.selection = { kind: 'component', id };
+    this.setSelected([{ kind: 'component', id }]);
     this.notify();
+    return true;
+  }
+
+  /** Moves the selected parts one step (an arrow key). Returns false if nothing is selected. */
+  nudge(dx: number, dy: number): boolean {
+    const items = this.selected;
+    if (items.length === 0) return false;
+    this.editor.apply((s) => moveItems(s, items, dx, dy));
     return true;
   }
 
   rotateSelection(): boolean {
     const sel = this.selection;
-    if (sel === null || sel.kind !== 'component') return false;
+    if (sel === null || sel.kind !== 'component' || this.others.length > 0) return false;
     this.editor.apply((s) => this.realigned(rotateComponent(s, sel.id), sel.id));
     return true;
   }
 
   mirrorSelection(): boolean {
     const sel = this.selection;
-    if (sel === null || sel.kind !== 'component') return false;
+    if (sel === null || sel.kind !== 'component' || this.others.length > 0) return false;
     this.editor.apply((s) => this.realigned(mirrorComponent(s, sel.id), sel.id));
     return true;
   }
@@ -323,19 +431,10 @@ export class EditorController {
   }
 
   deleteSelection(): boolean {
-    const sel = this.selection;
-    if (sel === null) return false;
-    this.selection = null;
-    this.editor.apply((s) => {
-      switch (sel.kind) {
-        case 'component':
-          return removeComponent(s, sel.id);
-        case 'wire':
-          return removeWire(s, sel.id);
-        case 'label':
-          return removeLabel(s, sel.id);
-      }
-    });
+    const items = this.selected;
+    if (items.length === 0) return false;
+    this.setSelected([]);
+    this.editor.apply((s) => removeItems(s, items));
     this.notify();
     return true;
   }
@@ -358,26 +457,39 @@ export class EditorController {
     return moveComponent(s, id, alignToGrid(kind, c));
   }
 
-  private selectAt(p: Point): void {
-    const hit = hitTest(this.editor.schematic, this.kinds, p);
-    this.selection = hit;
-    if (hit?.kind !== 'component') return;
-    const c = this.editor.schematic.components.find((x) => x.id === hit.id);
-    if (c === undefined) return;
-    const kind = this.kinds(c.type);
-    if (kind === undefined) return;
-    this.dragState = {
-      id: c.id,
-      kind,
-      rotation: c.rotation,
-      mirrored: c.mirrored,
-      grabX: p.x - c.x,
-      grabY: p.y - c.y,
-      startX: c.x,
-      startY: c.y,
-      x: c.x,
-      y: c.y,
-    };
+  private selectAt(p: Point, additive: boolean): void {
+    const s = this.editor.schematic;
+    const hit = hitTest(s, this.kinds, p);
+    if (hit === null) {
+      // Empty space: a click clears the selection, a drag draws a rubber band.
+      if (!additive) this.setSelected([]);
+      this.bandState = { from: p, to: p, additive };
+      this.band = normalizedRect(p, p);
+      return;
+    }
+    if (additive) {
+      const items = this.selected;
+      const present = items.some((i) => sameItem(i, hit));
+      this.setSelected(present ? items.filter((i) => !sameItem(i, hit)) : [...items, hit]);
+      return;
+    }
+    // A part that is already selected keeps the selection, so the group can be dragged; it becomes
+    // the main one.
+    const items = this.selected;
+    if (items.some((i) => sameItem(i, hit))) {
+      this.setSelected([hit, ...items.filter((i) => !sameItem(i, hit))]);
+    } else {
+      this.setSelected([hit]);
+    }
+    let component: Drag['component'] = null;
+    if (hit.kind === 'component') {
+      const c = s.components.find((x) => x.id === hit.id);
+      const kind = c === undefined ? undefined : this.kinds(c.type);
+      if (c !== undefined && kind !== undefined) {
+        component = { kind, rotation: c.rotation, mirrored: c.mirrored, x: c.x, y: c.y };
+      }
+    }
+    this.dragState = { anchor: hit, component, grab: p, dx: 0, dy: 0 };
   }
 
   /** Top-left corner for a new component: its center is near the pointer and its pins are on the grid. */
@@ -425,11 +537,12 @@ export class EditorController {
   }
 
   private dropStaleSelection(): void {
-    const sel = this.selection;
-    if (sel === null) return;
     const s = this.editor.schematic;
-    const list = sel.kind === 'component' ? s.components : sel.kind === 'wire' ? s.wires : s.labels;
-    if (!list.some((x) => x.id === sel.id)) this.selection = null;
+    const exists = (i: Selection): boolean => {
+      const list = i.kind === 'component' ? s.components : i.kind === 'wire' ? s.wires : s.labels;
+      return list.some((x) => x.id === i.id);
+    };
+    this.setSelected(this.selected.filter(exists));
   }
 
   private notify(): void {

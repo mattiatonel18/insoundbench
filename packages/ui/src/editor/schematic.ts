@@ -238,3 +238,56 @@ export function pinPosition(kind: KindInfo, c: Placement, pinId: string): Point 
   const t = transformOffset(pin.x - cx, pin.y - cy, c.rotation, c.mirrored);
   return { x: c.x + cx + t.x, y: c.y + cy + t.y };
 }
+
+/** A part of the drawing: a component, a wire or a net label. */
+export interface ItemRef {
+  kind: 'component' | 'wire' | 'label';
+  id: string;
+}
+
+/** Moves the given parts by `dx`, `dy`, all in one edit. Parts that are not there are ignored. */
+export function moveItems(
+  s: Schematic,
+  items: readonly ItemRef[],
+  dx: number,
+  dy: number,
+): Schematic {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
+    throw new EditorError('invalid-point', `Not a valid offset: (${dx}, ${dy})`);
+  }
+  if (dx === 0 && dy === 0) return s;
+  const ids = (kind: ItemRef['kind']) =>
+    new Set(items.filter((i) => i.kind === kind).map((i) => i.id));
+  const components = ids('component');
+  const wires = ids('wire');
+  const labels = ids('label');
+  const shift = (p: Point): Point => ({ x: p.x + dx, y: p.y + dy });
+  // A list with nothing to move stays the same one.
+  return {
+    ...s,
+    components:
+      components.size === 0
+        ? s.components
+        : s.components.map((c) => (components.has(c.id) ? { ...c, x: c.x + dx, y: c.y + dy } : c)),
+    wires:
+      wires.size === 0
+        ? s.wires
+        : s.wires.map((w) => (wires.has(w.id) ? { ...w, a: shift(w.a), b: shift(w.b) } : w)),
+    labels:
+      labels.size === 0
+        ? s.labels
+        : s.labels.map((l) => (labels.has(l.id) ? { ...l, at: shift(l.at) } : l)),
+  };
+}
+
+/** Removes the given parts, all in one edit. Parts that are not there are ignored. */
+export function removeItems(s: Schematic, items: readonly ItemRef[]): Schematic {
+  const has = (kind: ItemRef['kind'], id: string) =>
+    items.some((i) => i.kind === kind && i.id === id);
+  return {
+    ...s,
+    components: s.components.filter((c) => !has('component', c.id)),
+    wires: s.wires.filter((w) => !has('wire', w.id)),
+    labels: s.labels.filter((l) => !has('label', l.id)),
+  };
+}

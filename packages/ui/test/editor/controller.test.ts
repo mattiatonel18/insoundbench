@@ -69,7 +69,7 @@ describe('selecting and moving', () => {
     c.pointerMove(p(100, 100));
     c.pointerDown(p(100, 100));
     c.pointerMove(p(143, 131));
-    expect(c.drag).toEqual({ id: 'R1', x: 110, y: 120 });
+    expect(c.drag).toMatchObject({ id: 'R1', x: 110, y: 120, dx: 40, dy: 30 });
     expect(editor.schematic.components[0]!.x).toBe(70); // not moved until the pointer is released
     c.pointerUp(p(143, 131));
     expect(c.drag).toBe(null);
