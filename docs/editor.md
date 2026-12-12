@@ -20,12 +20,20 @@ The editor lives in `packages/ui`. It is split in two: a model without any brows
 | `Ctrl` + `C`, `Ctrl` + `V`                  | Copy the selected component with its values, paste it under the pointer        |
 | `Ctrl` + `Z`, `Ctrl` + `Y`                  | Undo, redo                                                                     |
 | `Delete`                                    | Delete the selection                                                           |
+| `Ctrl` + `A`                                | Select everything                                                              |
+| Arrows                                      | Move the selection one grid step                                               |
 | `Esc`                                       | Stop the tool, then clear the selection                                        |
 | `+` / `-` / `0`                             | Zoom in / zoom out / back to 100 %                                             |
 | `Space` + drag, or the middle button        | Move the view                                                                  |
 | `Ctrl` + wheel, or a pinch                  | Zoom at the pointer                                                            |
 
 On macOS, `Cmd` works like `Ctrl`. Shortcuts are ignored while you type in a field.
+
+## Selecting and moving
+
+A click selects one part (a component, a wire, a ground or a net label). `Shift` (or `Ctrl`) and a click adds a part to the selection or takes it off. Dragging on empty space draws a rubber band: it takes the components it touches, the labels and grounds inside it, and the wires that have both ends inside it, so a block that is moved takes its own wires and leaves the ones that go elsewhere (with `Shift` it adds to the selection). Dragging any selected part moves them all together, snapped to the grid, as one step of the undo history; `Esc` in the middle of a drag cancels it. The arrow keys move the selection one grid step. `Delete` removes everything selected, again in one step.
+
+Rotate, mirror, copy and the parameter panel work on one component at a time: with several parts selected they do nothing.
 
 ## Zoom and pan
 
@@ -85,4 +93,4 @@ The plot is measured at 96 kHz, twice the rate of the sound, so it can go past 2
 
 ## Not yet
 
-Wires do not follow a moved component, and only one component can be selected at a time. The sound plays the net named `out` (see `docs/audio-engine.md`).
+Wires do not follow a moved component unless they are selected with it (a wire that goes out of the selection stays where it was, and the check shows the pin as unconnected); rotating, mirroring and copying a group is not possible yet. The sound plays the net named `out` (see `docs/audio-engine.md`).

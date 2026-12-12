@@ -133,3 +133,58 @@ export function junctionPoints(s: Schematic, kinds: KindLookup): Point[] {
   }
   return [...counts.values()].filter((e) => e.n >= 3).map((e) => e.at);
 }
+
+/** The area of a rubber band selection, from the point where it started to where it is now. */
+export function normalizedRect(a: Point, b: Point): Bounds {
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(a.x - b.x),
+    height: Math.abs(a.y - b.y),
+  };
+}
+
+function inside(p: Point, r: Bounds): boolean {
+  return p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+}
+
+function overlap(a: Bounds, b: Bounds): boolean {
+  return (
+    a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height
+  );
+}
+
+/**
+ * What a rubber band takes: the components it touches, the labels (and grounds) whose point is in
+ * it, and the wires with both ends in it, so a block that is moved takes its own wires and leaves
+ * the ones that go elsewhere.
+ */
+export function itemsInRect(s: Schematic, kinds: KindLookup, rect: Bounds): Hit[] {
+  const out: Hit[] = [];
+  for (const c of s.components) {
+    const kind = kinds(c.type);
+    if (kind !== undefined && overlap(componentBounds(kind, c), rect)) {
+      out.push({ kind: 'component', id: c.id });
+    }
+  }
+  for (const w of s.wires) {
+    if (inside(w.a, rect) && inside(w.b, rect)) out.push({ kind: 'wire', id: w.id });
+  }
+  for (const l of s.labels) {
+    if (inside(l.at, rect)) out.push({ kind: 'label', id: l.id });
+  }
+  return out;
+}
+
+/** Every part of the drawing. */
+export function allItems(s: Schematic): Hit[] {
+  return [
+    ...s.components.map((c): Hit => ({ kind: 'component', id: c.id })),
+    ...s.wires.map((w): Hit => ({ kind: 'wire', id: w.id })),
+    ...s.labels.map((l): Hit => ({ kind: 'label', id: l.id })),
+  ];
+}
+
+export function sameItem(a: Hit, b: Hit): boolean {
+  return a.kind === b.kind && a.id === b.id;
+}
