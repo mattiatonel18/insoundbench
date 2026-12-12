@@ -159,7 +159,7 @@ const en = {
   'palette.title': 'Components',
   'canvas.label': 'Schematic',
   'hint.select':
-    'Click a part to select it, drag to move it. Drag on empty space to select an area, Shift+click adds or removes a part, Ctrl+A selects all, the arrows move the selection. R rotates, M mirrors (one part), Delete removes.',
+    'Click a part to select it, drag to move it. Drag on empty space to select an area (left to right: what is inside; right to left: what it touches), Shift+click adds or removes a part, Ctrl+A selects all, the arrows move the selection. R rotates, M mirrors (one part), Delete removes.',
   'hint.place': 'Click on the schematic to place the component. Esc stops.',
   'hint.wire': 'Click to start a wire, click again to continue. Double click or Esc to finish.',
   'hint.shortcuts':
@@ -386,7 +386,7 @@ const it: Record<MessageKey, string> = {
   'palette.title': 'Componenti',
   'canvas.label': 'Schema',
   'hint.select':
-    "Clicca un componente per selezionarlo, trascinalo per spostarlo. Trascina su uno spazio vuoto per selezionare un'area, Maiusc+clic aggiunge o toglie un elemento, Ctrl+A seleziona tutto, le frecce spostano la selezione. R ruota, M specchia (un solo componente), Canc elimina.",
+    "Clicca un componente per selezionarlo, trascinalo per spostarlo. Trascina su uno spazio vuoto per selezionare un'area (da sinistra a destra: ciò che è dentro; da destra a sinistra: ciò che tocca), Maiusc+clic aggiunge o toglie un elemento, Ctrl+A seleziona tutto, le frecce spostano la selezione. R ruota, M specchia (un solo componente), Canc elimina.",
   'hint.place': 'Clicca sullo schema per posizionare il componente. Esc per fermarti.',
   'hint.wire':
     'Clicca per iniziare un filo, clicca ancora per continuare. Doppio clic o Esc per finire.',

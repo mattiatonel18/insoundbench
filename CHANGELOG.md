@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 - Zoom and pan of the editor: buttons, `+` / `-` / `0`, Ctrl+wheel or pinch at the pointer, Space+drag or middle button to move the view, and Fit.
-- Multiple selection in the editor: Shift+click, rubber band, Ctrl+A. Moving a selection together (components, wires, grounds and net labels), with the mouse or the arrow keys, and deleting it in one undo step.
+- Multiple selection in the editor: Shift+click, rubber band, Ctrl+A. Moving a selection together (components, wires, grounds and net labels), with the mouse or the arrow keys, and deleting it in one undo step. Left-to-right drags select fully enclosed parts; right-to-left drags select every part touched.
 - Grounds, net labels and wires can now be moved.
 
 ## [0.4.10]

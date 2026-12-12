@@ -1074,6 +1074,7 @@
             width={state.band.width}
             height={state.band.height}
             class="band"
+            class:crossing={state.band.crossing}
           />
         {/if}
 
@@ -1845,6 +1846,11 @@
     color: var(--accent);
   }
 
+  .band.crossing {
+    stroke-dasharray: none;
+    fill: color-mix(in srgb, #2ea043 15%, transparent);
+    stroke: #2ea043;
+  }
   .band {
     fill: color-mix(in srgb, var(--accent, #3b82f6) 15%, transparent);
     stroke: var(--accent, #3b82f6);

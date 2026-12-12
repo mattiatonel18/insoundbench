@@ -154,21 +154,38 @@ function overlap(a: Bounds, b: Bounds): boolean {
   );
 }
 
+function contains(outer: Bounds, inner: Bounds): boolean {
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  );
+}
+
 /**
- * What a rubber band takes: the components it touches, the labels (and grounds) whose point is in
- * it, and the wires with both ends in it, so a block that is moved takes its own wires and leaves
- * the ones that go elsewhere.
+ * What a rubber band takes. Like in a CAD program, it depends on the direction it was drawn: from
+ * left to right (a window) it takes only the parts that are entirely inside it; from right to left
+ * (`crossing`) it takes every part that it touches, even a little. Labels and grounds count as
+ * points, so they are taken when they are inside in both ways.
  */
-export function itemsInRect(s: Schematic, kinds: KindLookup, rect: Bounds): Hit[] {
+export function itemsInRect(
+  s: Schematic,
+  kinds: KindLookup,
+  rect: Bounds,
+  crossing = false,
+): Hit[] {
   const out: Hit[] = [];
+  const takes = (b: Bounds): boolean => (crossing ? overlap(b, rect) : contains(rect, b));
   for (const c of s.components) {
     const kind = kinds(c.type);
-    if (kind !== undefined && overlap(componentBounds(kind, c), rect)) {
+    if (kind !== undefined && takes(componentBounds(kind, c))) {
       out.push({ kind: 'component', id: c.id });
     }
   }
   for (const w of s.wires) {
-    if (inside(w.a, rect) && inside(w.b, rect)) out.push({ kind: 'wire', id: w.id });
+    // A wire is horizontal or vertical, so its box is the wire itself.
+    if (takes(normalizedRect(w.a, w.b))) out.push({ kind: 'wire', id: w.id });
   }
   for (const l of s.labels) {
     if (inside(l.at, rect)) out.push({ kind: 'label', id: l.id });
