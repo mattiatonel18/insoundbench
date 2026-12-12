@@ -44,6 +44,21 @@ the gain), and the result changed with the oversampling.
 
 The analysis of the Spectrum and distortion section is checked on synthetic signals with known content (`packages/ui/test/spectrum.test.ts`): a pure sine reads its own level with a THD below 0.001%; two added harmonics (1% and 0.5%) read back to 5 digits; a cubic nonlinearity `y = x + k x^3` gives the fundamental `A + 3kA^3/4` and the third harmonic `kA^3/4` of the formula; a non-harmonic tone counts as noise and not as distortion; a DC offset is ignored. On a circuit, a resistive divider gives a THD below 0.01%, and a symmetric diode clipper gives only odd harmonics (the second is more than 120 dB below the third) with the same THD at oversampling 1, 2 and 4 within 0.1%.
 
+## Frequency response
+
+An RC low-pass of 1 kHz (`packages/ui/test/response.test.ts`) is measured against `-10 log10(1 + (f/fc)²)` and `-atan(f/fc)`. Phase and gain are exact at low frequency, and at 4x they are within 0.15 dB and 0.25° up to 10 kHz. The error at high frequency comes from the integration step and shrinks with the oversampling:
+
+| Frequency | Formula   | 1x     | 2x     | 4x     |
+| --------- | --------- | ------ | ------ | ------ |
+| 1 kHz     | -3.01 dB  | -3.02  | -3.01  | -3.01  |
+| 5 kHz     | -14.15 dB | -14.46 | -14.23 | -14.17 |
+| 10 kHz    | -20.04 dB | -21.41 | -20.36 | -20.12 |
+| 15 kHz    | -23.54 dB | -27.19 | -24.28 | -23.72 |
+
+The 1x column is what trapezoidal integration does to a pole at 48 kHz: the circuit behaves as if its frequencies were warped by `tan(ω dt / 2) / (ω dt / 2)`. An inverting amplifier with gain -10 and 1.6 nF across the feedback (a low-pass at 1 kHz) reads 18.5 dB and 147.4° at 632 Hz, against 18.5 dB and 147.7° from the formula.
+
+This measurement also found that the audio input of the engine, joined by straight lines between the samples, took 1.3 dB off 10 kHz. The measurement tools now drive the circuit with an exact function of time (`renderOffline`'s `signal`); the sound still uses the interpolated input, which is documented in `docs/audio-engine.md`.
+
 ## How to compare with another simulator
 
 Build the same circuit (same values, same op-amp parameters: for a SPICE macro-model use its
