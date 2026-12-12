@@ -24,7 +24,12 @@
     type ScopeSettings,
   } from './scope';
   import { TRACE_COLORS, drawScope } from './scopeDraw';
-  import { measureResponsePoint, measureTone, type MeasureResult } from './measure';
+  import {
+    RESPONSE_MAX_FREQUENCY,
+    measureResponsePoint,
+    measureTone,
+    type MeasureResult,
+  } from './measure';
   import { findCorners, logSweep, type ResponsePoint } from './response';
   import { drawResponse } from './responseDraw';
   import { ratioToDb } from './spectrum';
@@ -533,9 +538,9 @@
   });
 
   // Frequency response: a sweep of tones, one point at a time so the page can show the progress.
-  let responseStart = $state(20);
-  let responseEnd = $state(20000);
-  let responseDensity = $state(8);
+  let responseStart = $state(10);
+  let responseEnd = $state(40000);
+  let responseDensity = $state(12);
   let responseAmplitude = $state(0.01);
   let responseRunning = $state(false);
   let responseDone = $state(0);
@@ -546,7 +551,7 @@
   let responseCanvas = $state<HTMLCanvasElement | null>(null);
   const responseValid = $derived(
     responseStart >= 1 &&
-      responseEnd <= 20000 &&
+      responseEnd <= RESPONSE_MAX_FREQUENCY &&
       responseEnd > responseStart &&
       responseDensity >= 1 &&
       responseDensity <= 30 &&
@@ -1312,11 +1317,23 @@
         <div class="scope-controls">
           <label class="inline">
             <span>{t('response.start')}</span>
-            <input type="number" min="1" max="20000" size="6" bind:value={responseStart} />
+            <input
+              type="number"
+              min="1"
+              max={RESPONSE_MAX_FREQUENCY}
+              size="6"
+              bind:value={responseStart}
+            />
           </label>
           <label class="inline">
             <span>{t('response.end')}</span>
-            <input type="number" min="1" max="20000" size="6" bind:value={responseEnd} />
+            <input
+              type="number"
+              min="1"
+              max={RESPONSE_MAX_FREQUENCY}
+              size="6"
+              bind:value={responseEnd}
+            />
           </label>
           <label class="inline">
             <span>{t('response.density')}</span>

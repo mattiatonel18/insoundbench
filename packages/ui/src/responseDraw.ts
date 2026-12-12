@@ -7,6 +7,9 @@ const GRID = '#2c3640';
 const GAIN = '#4cc9f0';
 const PHASE = '#f9c74f';
 const LABEL = '#8fa1b3';
+const BAND = '#6b7d90';
+/** Top of the audio band, Hz: a line marks it when the plot goes past it. */
+export const AUDIO_BAND_END = 20000;
 const GAIN_STEP = 10;
 /** Share of the height taken by the gain plot (the rest is the phase). */
 export const GAIN_SHARE = 0.62;
@@ -91,7 +94,22 @@ export function drawResponse(
   ctx.textAlign = 'center';
   for (const f of marks) {
     if (String(f).startsWith('1'))
-      ctx.fillText(labelFor(f), responseX(f, first, last) * width, height - 2);
+      ctx.fillText(
+        labelFor(f),
+        Math.min(width - 10, Math.max(10, responseX(f, first, last) * width)),
+        height - 2,
+      );
+  }
+  if (first < AUDIO_BAND_END && last > AUDIO_BAND_END) {
+    const x = Math.round(responseX(AUDIO_BAND_END, first, last) * width) + 0.5;
+    ctx.strokeStyle = BAND;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height - 14);
+    ctx.stroke();
+    ctx.fillStyle = BAND;
+    ctx.textAlign = 'right';
+    ctx.fillText('20k', x - 3, height - 2);
   }
   if (points === null || points.length === 0) return;
 
