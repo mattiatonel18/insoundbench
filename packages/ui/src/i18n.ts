@@ -163,7 +163,12 @@ const en = {
   'hint.place': 'Click on the schematic to place the component. Esc stops.',
   'hint.wire': 'Click to start a wire, click again to continue. Double click or Esc to finish.',
   'hint.shortcuts':
-    'Shortcuts: W wire, G ground, Shift+R/C/D/P/S/V resistor, capacitor, diode, potentiometer, switch, voltage source. R rotate, M mirror, Ctrl+C / Ctrl+V copy and paste, Ctrl+Z undo.',
+    'Shortcuts: W wire, G ground, Shift+R/C/D/P/S/V resistor, capacitor, diode, potentiometer, switch, voltage source. R rotate, M mirror, Ctrl+C / Ctrl+V copy and paste, Ctrl+Z undo. View: + and - zoom, 0 resets, Ctrl+wheel zooms at the pointer, Space+drag or the middle button moves the view.',
+  'zoom.label': 'View',
+  'zoom.in': 'Zoom in',
+  'zoom.out': 'Zoom out',
+  'zoom.reset': '100 %',
+  'zoom.fit': 'Fit',
   'hint.label': 'Click on a pin or a wire to name its net. Esc stops.',
   'issues.title': 'Checks',
   'issues.none': 'No problems found.',
@@ -386,7 +391,12 @@ const it: Record<MessageKey, string> = {
   'hint.wire':
     'Clicca per iniziare un filo, clicca ancora per continuare. Doppio clic o Esc per finire.',
   'hint.shortcuts':
-    'Scorciatoie: W filo, G massa, Maiusc+R/C/D/P/S/V resistore, condensatore, diodo, potenziometro, interruttore, generatore di tensione. R ruota, M specchia, Ctrl+C / Ctrl+V copia e incolla, Ctrl+Z annulla.',
+    'Scorciatoie: W filo, G massa, Maiusc+R/C/D/P/S/V resistore, condensatore, diodo, potenziometro, interruttore, generatore di tensione. R ruota, M specchia, Ctrl+C / Ctrl+V copia e incolla, Ctrl+Z annulla. Vista: + e - zoom, 0 ripristina, Ctrl+rotella ingrandisce nel punto del puntatore, Spazio+trascina o tasto centrale sposta la vista.',
+  'zoom.label': 'Vista',
+  'zoom.in': 'Ingrandisci',
+  'zoom.out': 'Riduci',
+  'zoom.reset': '100 %',
+  'zoom.fit': 'Adatta',
   'hint.label': 'Clicca su un pin o su un filo per dare un nome al suo nodo. Esc per fermarti.',
   'issues.title': 'Controlli',
   'issues.none': 'Nessun problema trovato.',
