@@ -54,6 +54,20 @@ The **Oscilloscope** section shows the voltage of up to 8 nets, over time, while
 
 The probes read the raw voltage of the net inside the engine: they do not go through the output limiter or the oversampling filter, and they have no latency. They can be changed while the sound plays; a net or a circuit change that stops the sound clears the screen.
 
+## Spectrum and distortion
+
+The **Spectrum and distortion** section measures the circuit with a sine, without playing anything. The circuit needs an **audio input** component; its output is the audio output (or the net `out`). Set the **frequency** and the **input level** (volts, peak) and press **Measure**.
+
+The circuit runs faster than real time with the same engine as the sound, at 48 kHz and with the oversampling chosen for playback, and no output limiter. The first 0.34 s lets the capacitors settle; the next 0.34 s (16384 samples) is analyzed. The frequency is moved to the nearest one that fits a whole, odd number of cycles in the record (1000 Hz becomes 999 Hz, say), and a 4-term Blackman-Harris window keeps the leakage below -92 dB, so harmonics down to about -90 dB are read correctly.
+
+- The plot shows the level in dBV (peak) from 20 Hz to 20 kHz; yellow ticks mark the harmonics.
+- **Fundamental** is the peak level of the tone at the output.
+- **Distortion (THD)** is the rms of harmonics 2 to 10 (up to 0.45 of the sample rate) over the fundamental.
+- **Distortion and noise (THD+N)** is everything but DC and the fundamental, over the fundamental: it also counts aliasing, non-harmonic tones and the noise of the calculation.
+- The table lists each harmonic, in volts and relative to the fundamental.
+
+Pedals with a very slow response (a coupling capacitor with a large resistor, a slow envelope) need more than 0.34 s to settle; the result then still contains the start-up and the THD+N shows it. The input level matters as much as the frequency: a drive pedal measured at 10 mV and at 1 V gives two different circuits.
+
 ## Not yet
 
 Wires do not follow a moved component, and there is no zoom or pan. The sound plays the net named `out` (see `docs/audio-engine.md`).

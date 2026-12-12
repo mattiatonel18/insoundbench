@@ -19,6 +19,8 @@ The op-amp model has an input stage that saturates and an integrator: the closed
 - Op-amp slew rate (`slew`, default 0.5 V/µs): a comparator or an oscillator now switches at the speed of the real part.
 - The solver divides a time step that does not converge into smaller steps (`maxSubdivisions`, default 6), as SPICE does.
 - Example circuit `relaxation-oscillator.json` and `docs/validation.md` with the checks against formulas.
+- Spectrum and distortion measurement: a sine through the audio input, run offline, with the spectrum, THD, THD+N and the level of each harmonic.
+
 
 ## [0.4.1] - 2026-12-09
 

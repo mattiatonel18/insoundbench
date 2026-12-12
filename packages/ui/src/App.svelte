@@ -24,6 +24,9 @@
     type ScopeSettings,
   } from './scope';
   import { TRACE_COLORS, drawScope } from './scopeDraw';
+  import { measureTone, type MeasureResult } from './measure';
+  import { ratioToDb } from './spectrum';
+  import { drawSpectrum } from './spectrumDraw';
   import type { Oversampling } from './audio';
   import { formatSi } from './units';
   import {
@@ -469,6 +472,64 @@
     return () => cancelAnimationFrame(frame);
   });
 
+  // Spectrum and distortion: one measurement at a time, run on request (it takes a fraction of a
+  // second, so the page waits for it).
+  let spectrumFrequency = $state(1000);
+  let spectrumAmplitude = $state(0.1);
+  let spectrumRunning = $state(false);
+  let spectrumResult = $state<MeasureResult | null>(null);
+  let spectrumCanvas = $state<HTMLCanvasElement | null>(null);
+
+  async function measureSpectrum() {
+    if (spectrumRunning) return;
+    spectrumRunning = true;
+    // Let the page show "Measuring…" before the calculation holds it.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    try {
+      spectrumResult = measureTone(analyze(editor.schematic, coreKinds).circuit, {
+        frequency: spectrumFrequency,
+        amplitude: spectrumAmplitude,
+        oversampling,
+      });
+    } finally {
+      spectrumRunning = false;
+    }
+  }
+
+  function spectrumErrorText(reason: Extract<MeasureResult, { ok: false }>['reason']): string {
+    if (reason === 'no-input') return t('spectrum.noInput');
+    if (reason === 'no-output') return t('audio.noOutput');
+    return t(`spectrum.error.${reason}` as MessageKey);
+  }
+
+  const percent = (ratio: number) => `${Number((ratio * 100).toPrecision(3))} %`;
+  const decibels = (db: number) => (Number.isFinite(db) ? `${db.toFixed(1)} dB` : '−∞ dB');
+
+  function drawSpectrumScreen(canvas: HTMLCanvasElement, result: MeasureResult | null) {
+    const width = Math.round(canvas.clientWidth);
+    const height = Math.round(canvas.clientHeight);
+    const context = canvas.getContext('2d');
+    if (width < 2 || height < 2 || context === null) return;
+    const ratio = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (result?.ok) {
+      drawSpectrum(context, width, height, result.spectrum, result.analysis.harmonics);
+    } else {
+      drawSpectrum(context, width, height, null);
+    }
+  }
+
+  let windowWidth = $state(0);
+  $effect(() => {
+    const canvas = spectrumCanvas;
+    void windowWidth;
+    if (canvas !== null) drawSpectrumScreen(canvas, spectrumResult);
+  });
+
   function calculateDc() {
     result = solveOperatingPoint(analyze(editor.schematic, coreKinds).circuit);
   }
@@ -550,7 +611,11 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeyDown} onresize={() => (scopeDirty = true)} />
+<svelte:window
+  onkeydown={onKeyDown}
+  bind:innerWidth={windowWidth}
+  onresize={() => (scopeDirty = true)}
+/>
 
 <main>
   <header>
@@ -1075,6 +1140,97 @@
           </table>
         {/if}
       </section>
+
+      <section class="scope spectrum">
+        <h2>{t('spectrum.title')}</h2>
+        <p class="note">{t('spectrum.hint')}</p>
+        <div class="scope-controls">
+          <label class="inline">
+            <span>{t('spectrum.frequency')}</span>
+            <input
+              type="number"
+              min="20"
+              max="10000"
+              step="10"
+              size="6"
+              bind:value={spectrumFrequency}
+            />
+          </label>
+          <label class="inline">
+            <span>{t('spectrum.amplitude')}</span>
+            <input type="number" min="0.001" step="0.01" size="6" bind:value={spectrumAmplitude} />
+          </label>
+          <button
+            type="button"
+            disabled={spectrumRunning || !(spectrumFrequency > 0) || !(spectrumAmplitude > 0)}
+            onclick={measureSpectrum}
+            >{spectrumRunning ? t('spectrum.running') : t('spectrum.measure')}</button
+          >
+        </div>
+        {#if spectrumResult && !spectrumResult.ok}
+          <p class="note" role="alert">{spectrumErrorText(spectrumResult.reason)}</p>
+        {/if}
+        <canvas
+          bind:this={spectrumCanvas}
+          class="screen"
+          role="img"
+          aria-label={t('spectrum.screen')}
+        ></canvas>
+        <p class="note">{t('spectrum.axis')}</p>
+        {#if spectrumResult?.ok}
+          {@const analysis = spectrumResult.analysis}
+          {#if spectrumResult.failedSteps > 0}
+            <p class="note" role="alert">
+              {t('spectrum.failed', {
+                failed: String(spectrumResult.failedSteps),
+                total: String(spectrumResult.totalSteps),
+              })}
+            </p>
+          {/if}
+          <p class="note">
+            {t('spectrum.measured', { frequency: formatSi(analysis.frequency, 'Hz') })}
+          </p>
+          <table class="readout">
+            <tbody>
+              <tr>
+                <th>{t('spectrum.fundamental')}</th>
+                <td>{formatSi(analysis.fundamental, 'V')}</td>
+                <td>{decibels(ratioToDb(analysis.fundamental))} V</td>
+              </tr>
+              <tr>
+                <th>{t('spectrum.thd')}</th>
+                <td>{percent(analysis.thd)}</td>
+                <td>{decibels(ratioToDb(analysis.thd))}</td>
+              </tr>
+              <tr>
+                <th>{t('spectrum.thdn')}</th>
+                <td>{percent(analysis.thdPlusNoise)}</td>
+                <td>{decibels(ratioToDb(analysis.thdPlusNoise))}</td>
+              </tr>
+            </tbody>
+          </table>
+          <table class="readout">
+            <thead>
+              <tr>
+                <th>{t('spectrum.harmonic')}</th>
+                <th>{t('spectrum.frequencyColumn')}</th>
+                <th>{t('spectrum.level')}</th>
+                <th>{t('spectrum.relative')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each analysis.harmonics as harmonic (harmonic.order)}
+                <tr>
+                  <td>{harmonic.order}</td>
+                  <td>{formatSi(harmonic.frequency, 'Hz')}</td>
+                  <td>{formatSi(harmonic.level, 'V')}</td>
+                  <td>{decibels(ratioToDb(harmonic.level / analysis.fundamental))}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+      </section>
     </div>
 
     <aside class="properties" aria-label={t('properties.title')}>
@@ -1500,6 +1656,9 @@
     aspect-ratio: 5 / 4;
     border-radius: 4px;
     background: #101418;
+  }
+  .spectrum .screen {
+    aspect-ratio: 2 / 1;
   }
   .swatch {
     display: inline-block;

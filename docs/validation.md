@@ -40,6 +40,10 @@ Before the model had a slew rate, the same oscillator gave 1333 Hz with the defa
 filter of the dominant pole was before the saturation, so a comparator took a time that grew with
 the gain), and the result changed with the oversampling.
 
+## Distortion measurement
+
+The analysis of the Spectrum and distortion section is checked on synthetic signals with known content (`packages/ui/test/spectrum.test.ts`): a pure sine reads its own level with a THD below 0.001%; two added harmonics (1% and 0.5%) read back to 5 digits; a cubic nonlinearity `y = x + k x^3` gives the fundamental `A + 3kA^3/4` and the third harmonic `kA^3/4` of the formula; a non-harmonic tone counts as noise and not as distortion; a DC offset is ignored. On a circuit, a resistive divider gives a THD below 0.01%, and a symmetric diode clipper gives only odd harmonics (the second is more than 120 dB below the third) with the same THD at oversampling 1, 2 and 4 within 0.1%.
+
 ## How to compare with another simulator
 
 Build the same circuit (same values, same op-amp parameters: for a SPICE macro-model use its
