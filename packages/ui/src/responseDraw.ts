@@ -25,7 +25,8 @@ export function gainScale(points: readonly ResponsePoint[]): GainScale {
   // A line at least 1 dB above the highest gain, so the trace does not run along the border.
   const top = Math.ceil((Math.max(...gains) + 1) / GAIN_STEP) * GAIN_STEP;
   const lowest = Math.floor(Math.min(...gains) / GAIN_STEP) * GAIN_STEP;
-  return { top, bottom: Math.min(lowest, top - 40) };
+  // `|| 0` turns a negative zero into a zero (the rounding of a small negative gain gives -0).
+  return { top: top || 0, bottom: Math.min(lowest, top - 40) || 0 };
 }
 
 /** x position (0 to 1) of a frequency on the log axis between `first` and `last`. */
