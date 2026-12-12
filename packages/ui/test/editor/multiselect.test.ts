@@ -73,17 +73,30 @@ describe('operations on several parts', () => {
     expect(left.labels.length).toBe(1);
   });
 
-  it('takes what a rubber band touches: components that overlap it, labels in it, wires inside it', () => {
+  it('takes only what is entirely inside a rubber band drawn as a window, and what it touches when crossing', () => {
     const s = drawing();
-    const rect = (a: Point, b: Point) => itemsInRect(s, kinds, normalizedRect(a, b));
+    const rect = (a: Point, b: Point, crossing = false) =>
+      itemsInRect(s, kinds, normalizedRect(a, b), crossing);
+    // Window: R1 (100..160 x 100..120) is inside, and so is the ground label.
     expect(rect(p(90, 90), p(170, 125))).toEqual([
       { kind: 'component', id: 'R1' },
       { kind: 'label', id: 'l2' },
     ]);
-    // Around everything.
+    // A band that cuts R1 takes nothing as a window...
+    expect(rect(p(130, 90), p(200, 125))).toEqual([]);
+    // ...and takes it, and the wire that it crosses, when crossing.
+    expect(rect(p(130, 90), p(200, 125), true)).toEqual([
+      { kind: 'component', id: 'R1' },
+      { kind: 'wire', id: 'w1' },
+    ]);
+    // Around everything, both ways take everything.
     expect(rect(p(0, 0), p(500, 300)).length).toBe(4);
-    // The wire is not taken if one end is outside.
+    expect(rect(p(0, 0), p(500, 300), true).length).toBe(4);
+    // A wire with one end outside is not taken by a window, but is by a crossing band.
     expect(rect(p(200, 100), p(250, 120))).toEqual([]);
+    expect(rect(p(200, 100), p(250, 120), true)).toEqual([{ kind: 'wire', id: 'w1' }]);
+    // Nothing touched: nothing taken.
+    expect(rect(p(200, 300), p(250, 320), true)).toEqual([]);
     expect(normalizedRect(p(5, 9), p(1, 2))).toEqual({ x: 1, y: 2, width: 4, height: 7 });
   });
 });
@@ -118,12 +131,28 @@ describe('selecting several parts', () => {
     expect(c.selected.map((i) => i.id)).toEqual(['R1', 'l2', 'R2']);
   });
 
+  it('takes only what is entirely inside when drawn left to right, and what it touches right to left', () => {
+    const { c } = setup();
+    // Over R1 and the left part of the wire, cutting R1 at 130.
+    drag(c, p(130, 80), p(200, 140));
+    expect(c.selected).toEqual([]);
+    c.pointerMove(p(200, 80));
+    c.pointerDown(p(200, 80));
+    c.pointerMove(p(130, 140));
+    expect(c.band).toMatchObject({ crossing: true });
+    c.pointerUp(p(130, 140));
+    expect(c.selected).toEqual([
+      { kind: 'component', id: 'R1' },
+      { kind: 'wire', id: 'w1' },
+    ]);
+  });
+
   it('shows the band while it is drawn, and a plain click on empty space clears', () => {
     const { c } = setup();
     c.pointerMove(p(10, 10));
     c.pointerDown(p(10, 10));
     c.pointerMove(p(60, 40));
-    expect(c.band).toEqual({ x: 10, y: 10, width: 50, height: 30 });
+    expect(c.band).toEqual({ x: 10, y: 10, width: 50, height: 30, crossing: false });
     c.pointerUp(p(60, 40));
     expect(c.band).toBeNull();
     c.selectAll();

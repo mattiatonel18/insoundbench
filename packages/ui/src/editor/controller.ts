@@ -116,7 +116,7 @@ export class EditorController {
    */
   drag: { id: string; x: number; y: number; dx: number; dy: number } | null = null;
   /** The rubber band being drawn, as a rectangle. */
-  band: { x: number; y: number; width: number; height: number } | null = null;
+  band: { x: number; y: number; width: number; height: number; crossing: boolean } | null = null;
 
   private pointer: Point | null = null;
   private clipboard: Copied | null = null;
@@ -213,7 +213,7 @@ export class EditorController {
     const band = this.bandState;
     if (band !== null) {
       band.to = p;
-      this.band = normalizedRect(band.from, band.to);
+      this.band = { ...normalizedRect(band.from, band.to), crossing: band.to.x < band.from.x };
     }
     this.notify();
   }
@@ -264,7 +264,8 @@ export class EditorController {
       this.band = null;
       const rect = normalizedRect(band.from, band.to);
       if (rect.width >= MIN_BAND || rect.height >= MIN_BAND) {
-        const found = itemsInRect(this.editor.schematic, this.kinds, rect);
+        const crossing = band.to.x < band.from.x;
+        const found = itemsInRect(this.editor.schematic, this.kinds, rect, crossing);
         const kept = band.additive
           ? this.selected.filter((i) => !found.some((f) => sameItem(f, i)))
           : [];
@@ -464,7 +465,7 @@ export class EditorController {
       // Empty space: a click clears the selection, a drag draws a rubber band.
       if (!additive) this.setSelected([]);
       this.bandState = { from: p, to: p, additive };
-      this.band = normalizedRect(p, p);
+      this.band = { ...normalizedRect(p, p), crossing: false };
       return;
     }
     if (additive) {
