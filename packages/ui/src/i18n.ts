@@ -107,6 +107,24 @@ const en = {
   'spectrum.frequencyColumn': 'Frequency',
   'spectrum.level': 'Level',
   'spectrum.relative': 'Relative to the fundamental',
+  'response.title': 'Frequency response',
+  'response.hint':
+    'Sweeps a sine through the audio input and plots the gain and the phase of the output (a Bode plot). The circuit needs an audio input. Use a low level to measure the circuit as a linear one.',
+  'response.start': 'From (Hz)',
+  'response.end': 'To (Hz)',
+  'response.density': 'Points per decade',
+  'response.amplitude': 'Input level (V peak)',
+  'response.measure': 'Measure',
+  'response.running': 'Measuring… {done} of {total}',
+  'response.screen': 'Gain and phase of the output',
+  'response.axis':
+    'Gain in dB (top) and phase in degrees (bottom) against frequency, from 1 Hz to 20 kHz.',
+  'response.note':
+    'The size of the simulation step lowers the highs: at 1x the gain at 10 kHz can be over 1 dB too low. Use 4x oversampling for a precise plot.',
+  'response.peak': 'Highest gain: {gain} at {frequency}.',
+  'response.low': 'Lower -3 dB point: {frequency}.',
+  'response.high': 'Upper -3 dB point: {frequency}.',
+  'response.failed': '{failed} simulation steps did not converge: the plot may be wrong.',
   'scope.title': 'Oscilloscope',
   'scope.hint':
     'Choose the nets to watch (up to 8), or select a wire in the schematic and press Add. The signals appear while the sound plays.',
@@ -309,6 +327,25 @@ const it: Record<MessageKey, string> = {
   'spectrum.frequencyColumn': 'Frequenza',
   'spectrum.level': 'Livello',
   'spectrum.relative': 'Rispetto alla fondamentale',
+  'response.title': 'Risposta in frequenza',
+  'response.hint':
+    "Fa scorrere una sinusoide nell'ingresso audio e disegna guadagno e fase dell'uscita (diagramma di Bode). Il circuito deve avere un ingresso audio. Usa un livello basso per misurare il circuito come lineare.",
+  'response.start': 'Da (Hz)',
+  'response.end': 'A (Hz)',
+  'response.density': 'Punti per decade',
+  'response.amplitude': 'Livello in ingresso (V di picco)',
+  'response.measure': 'Misura',
+  'response.running': 'Misura in corso… {done} di {total}',
+  'response.screen': "Guadagno e fase dell'uscita",
+  'response.axis':
+    'Guadagno in dB (sopra) e fase in gradi (sotto) in funzione della frequenza, da 1 Hz a 20 kHz.',
+  'response.note':
+    "La dimensione del passo di simulazione abbassa gli acuti: a 1x il guadagno a 10 kHz può essere più di 1 dB troppo basso. Usa l'oversampling 4x per un grafico preciso.",
+  'response.peak': 'Guadagno massimo: {gain} a {frequency}.',
+  'response.low': 'Punto a -3 dB inferiore: {frequency}.',
+  'response.high': 'Punto a -3 dB superiore: {frequency}.',
+  'response.failed':
+    '{failed} passi di simulazione non sono arrivati a convergenza: il grafico potrebbe essere sbagliato.',
   'scope.title': 'Oscilloscopio',
   'scope.hint':
     'Scegli i nodi da osservare (al massimo 8), oppure seleziona un filo nello schema e premi Aggiungi. I segnali compaiono mentre il suono è in riproduzione.',

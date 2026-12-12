@@ -86,6 +86,8 @@ export class AudioEngine {
   private readonly history: Float64Array;
   private position = 0;
   private previousInput = 0;
+  private signal: ((seconds: number) => number) | null = null;
+  private readonly stepRate: number;
   private lastGood = 0;
   private failed = 0;
   private samples = 0;
@@ -101,6 +103,7 @@ export class AudioEngine {
       throw new RangeError(`oversampling must be 1, 2 or 4, got ${String(factor)}`);
     }
     this.factor = factor;
+    this.stepRate = sampleRate * factor;
     this.inputScale = options.inputScale ?? 1;
     this.outputScale = options.outputScale ?? 1;
     this.output = options.output;
@@ -119,6 +122,17 @@ export class AudioEngine {
     this.taps = factor === 1 ? null : decimationFilter(factor);
     this.history = new Float64Array(this.taps?.length ?? 1);
     if (options.probes !== undefined) this.setProbes(options.probes);
+  }
+
+  /**
+   * Drives the audio input from a function of time (seconds) instead of from the blocks of
+   * `process`, evaluated at every simulation step: the circuit then gets the exact signal, without
+   * the straight line that joins the audio samples (which lowers the highs of the input a little:
+   * 1.3 dB at 10 kHz). It is for measurements; `null` goes back to the input of `process`. The
+   * value is in volts, times the input scale.
+   */
+  setSignal(signal: ((seconds: number) => number) | null): void {
+    this.signal = signal;
   }
 
   /** Delay added by the decimation filter, in output samples (0 without oversampling). */
@@ -201,7 +215,12 @@ export class AudioEngine {
       const x = input === null ? 0 : (input[n] ?? 0) * this.inputScale;
       const safeX = Number.isFinite(x) ? x : 0;
       for (let k = 1; k <= factor; k++) {
-        this.setInput?.(this.previousInput + ((safeX - this.previousInput) * k) / factor);
+        if (this.signal !== null) {
+          const v = this.signal((this.samples + 1) / this.stepRate) * this.inputScale;
+          this.setInput?.(Number.isFinite(v) ? v : 0);
+        } else {
+          this.setInput?.(this.previousInput + ((safeX - this.previousInput) * k) / factor);
+        }
         solver.step();
         this.samples++;
         const v = solver.netVoltage(this.output) - this.dcOffset;

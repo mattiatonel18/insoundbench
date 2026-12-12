@@ -68,6 +68,14 @@ The circuit runs faster than real time with the same engine as the sound, at 48 
 
 Pedals with a very slow response (a coupling capacitor with a large resistor, a slow envelope) need more than 0.34 s to settle; the result then still contains the start-up and the THD+N shows it. The input level matters as much as the frequency: a drive pedal measured at 10 mV and at 1 V gives two different circuits.
 
+## Frequency response
+
+The **Frequency response** section plots the gain and the phase of the output against the input (a Bode plot). It needs an **audio input** component, like the distortion measurement. Choose the range (1 Hz to 20 kHz), the points per decade and a **small input level** (10 mV by default, to measure the circuit as a linear one), and press **Measure**. The plot grows as each frequency is done.
+
+Each point is a sine run through the circuit for at least 50 ms (and at least 4 cycles) to settle, then for the same time again, measured over a whole number of cycles. The gain is the output over the input amplitude, in dB; the phase is the output against the input in degrees (negative is a delay), with the delay of the output filter taken out. Under the plot are the highest gain and the frequencies where it falls 3 dB under it, if it does.
+
+The simulation step is the limit of the accuracy at high frequency: with a 48 kHz sound and no oversampling the gain at 10 kHz of a 1 kHz low-pass is 1.4 dB too low, with 2x 0.3 dB and with 4x 0.08 dB (trapezoidal integration). Use 4x for a plot of the highs. See `docs/validation.md`.
+
 ## Not yet
 
 Wires do not follow a moved component, and there is no zoom or pan. The sound plays the net named `out` (see `docs/audio-engine.md`).

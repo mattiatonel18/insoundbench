@@ -25,6 +25,11 @@ const BLOCK = 128;
 export interface OfflineOptions {
   /** Number of samples. Required when `input` is null; otherwise the length of `input`. */
   length?: number;
+  /**
+   * The audio input as a function of time in seconds, evaluated at every simulation step (see
+   * `AudioEngine.setSignal`). It replaces `input`, so pass `null` there and give `length`.
+   */
+  signal?: (seconds: number) => number;
   /** Called after each block with the fraction done (0 to 1), e.g. to show a progress bar. */
   onProgress?(done: number): void;
   /** Changes made while it runs: at sample `at`, set a parameter (a sweep, a knob turned). */
@@ -48,6 +53,7 @@ export function renderOffline(
     throw new RangeError('length must be a whole number >= 0 when there is no input');
   }
   const engine = new AudioEngine(circuit, registry, engineOptions);
+  if (options.signal !== undefined) engine.setSignal(options.signal);
   const output = new Float32Array(length);
   const probes = engine.probes.map(() => new Float32Array(length));
   const events = [...(options.events ?? [])].sort((a, b) => a.at - b.at);

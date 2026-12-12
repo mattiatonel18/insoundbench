@@ -24,7 +24,9 @@
     type ScopeSettings,
   } from './scope';
   import { TRACE_COLORS, drawScope } from './scopeDraw';
-  import { measureTone, type MeasureResult } from './measure';
+  import { measureResponsePoint, measureTone, type MeasureResult } from './measure';
+  import { findCorners, logSweep, type ResponsePoint } from './response';
+  import { drawResponse } from './responseDraw';
   import { ratioToDb } from './spectrum';
   import { drawSpectrum } from './spectrumDraw';
   import type { Oversampling } from './audio';
@@ -528,6 +530,78 @@
     const canvas = spectrumCanvas;
     void windowWidth;
     if (canvas !== null) drawSpectrumScreen(canvas, spectrumResult);
+  });
+
+  // Frequency response: a sweep of tones, one point at a time so the page can show the progress.
+  let responseStart = $state(20);
+  let responseEnd = $state(20000);
+  let responseDensity = $state(8);
+  let responseAmplitude = $state(0.01);
+  let responseRunning = $state(false);
+  let responseDone = $state(0);
+  let responseTotal = $state(0);
+  let responsePoints = $state<ResponsePoint[] | null>(null);
+  let responseError = $state<Extract<MeasureResult, { ok: false }>['reason'] | null>(null);
+  let responseFailed = $state(0);
+  let responseCanvas = $state<HTMLCanvasElement | null>(null);
+  const responseValid = $derived(
+    responseStart >= 1 &&
+      responseEnd <= 20000 &&
+      responseEnd > responseStart &&
+      responseDensity >= 1 &&
+      responseDensity <= 30 &&
+      responseAmplitude > 0,
+  );
+  const responseCorners = $derived(responsePoints === null ? null : findCorners(responsePoints));
+
+  async function measureResponse() {
+    if (responseRunning || !responseValid) return;
+    responseRunning = true;
+    responseError = null;
+    responseFailed = 0;
+    responsePoints = [];
+    responseDone = 0;
+    try {
+      const circuit = analyze(editor.schematic, coreKinds).circuit;
+      const frequencies = logSweep(responseStart, responseEnd, responseDensity);
+      responseTotal = frequencies.length;
+      const points: ResponsePoint[] = [];
+      for (const frequency of frequencies) {
+        // Let the page draw the progress between two points.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const measured = measureResponsePoint(circuit, frequency, responseAmplitude, oversampling);
+        if (!measured.ok) {
+          responseError = measured.reason;
+          break;
+        }
+        points.push(measured.point);
+        responseFailed += measured.failedSteps;
+        responsePoints = [...points];
+        responseDone = points.length;
+      }
+    } finally {
+      responseRunning = false;
+    }
+  }
+
+  function drawResponseScreen(canvas: HTMLCanvasElement, points: ResponsePoint[] | null) {
+    const width = Math.round(canvas.clientWidth);
+    const height = Math.round(canvas.clientHeight);
+    const context = canvas.getContext('2d');
+    if (width < 2 || height < 2 || context === null) return;
+    const ratio = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawResponse(context, width, height, points);
+  }
+
+  $effect(() => {
+    const canvas = responseCanvas;
+    void windowWidth;
+    if (canvas !== null) drawResponseScreen(canvas, responsePoints);
   });
 
   function calculateDc() {
@@ -1229,6 +1303,67 @@
               {/each}
             </tbody>
           </table>
+        {/if}
+      </section>
+
+      <section class="scope spectrum response">
+        <h2>{t('response.title')}</h2>
+        <p class="note">{t('response.hint')}</p>
+        <div class="scope-controls">
+          <label class="inline">
+            <span>{t('response.start')}</span>
+            <input type="number" min="1" max="20000" size="6" bind:value={responseStart} />
+          </label>
+          <label class="inline">
+            <span>{t('response.end')}</span>
+            <input type="number" min="1" max="20000" size="6" bind:value={responseEnd} />
+          </label>
+          <label class="inline">
+            <span>{t('response.density')}</span>
+            <input type="number" min="1" max="30" size="3" bind:value={responseDensity} />
+          </label>
+          <label class="inline">
+            <span>{t('response.amplitude')}</span>
+            <input type="number" min="0.001" step="0.01" size="6" bind:value={responseAmplitude} />
+          </label>
+          <button
+            type="button"
+            disabled={responseRunning || !responseValid}
+            onclick={measureResponse}
+            >{responseRunning
+              ? t('response.running', { done: String(responseDone), total: String(responseTotal) })
+              : t('response.measure')}</button
+          >
+        </div>
+        {#if responseError}
+          <p class="note" role="alert">{spectrumErrorText(responseError)}</p>
+        {/if}
+        <canvas
+          bind:this={responseCanvas}
+          class="screen"
+          role="img"
+          aria-label={t('response.screen')}
+        ></canvas>
+        <p class="note">{t('response.axis')}</p>
+        <p class="note">{t('response.note')}</p>
+        {#if responseFailed > 0}
+          <p class="note" role="alert">{t('response.failed', { failed: String(responseFailed) })}</p>
+        {/if}
+        {#if responseCorners}
+          <p class="note">
+            {t('response.peak', {
+              gain: `${responseCorners.peakDb.toFixed(1)} dB`,
+              frequency: formatSi(responseCorners.peakFrequency, 'Hz'),
+            })}
+          </p>
+          {#if responseCorners.low !== null}
+            <p class="note">{t('response.low', { frequency: formatSi(responseCorners.low, 'Hz') })}</p>
+          {/if}
+          {#if responseCorners.high !== null}
+            <p class="note">
+              {t('response.high', { frequency: formatSi(responseCorners.high, 'Hz') })}
+            </p>
+          {/if}
         {/if}
       </section>
     </div>

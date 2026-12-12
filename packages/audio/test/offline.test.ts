@@ -71,4 +71,26 @@ describe('renderOffline', () => {
     expect(progress[progress.length - 1]).toBe(1);
     expect(progress.every((v, i) => i === 0 || v > progress[i - 1]!)).toBe(true);
   });
+
+  it('drives the input from a function of time, without the loss of the audio samples', () => {
+    // 10 kHz through a 1 kHz low-pass at 4x: 1/sqrt(1 + 100) = -20.04 dB (-20.12 with the steps).
+    // The straight line between audio samples takes 1.3 dB more off the highs of the input.
+    const rms = (x: Float32Array) => {
+      let sum = 0;
+      for (let i = 0; i < 4800; i++) sum += x[x.length - 1 - i]! ** 2;
+      return Math.sqrt(sum / 4800);
+    };
+    const withOptions = { ...options, oversampling: 4 as const, probes: [] };
+    const exact = renderOffline(lowPass, registry, withOptions, null, {
+      length: 9600,
+      signal: (t) => Math.sin(2 * Math.PI * 10000 * t),
+    });
+    const held = renderOffline(lowPass, registry, withOptions, sine(10000, 9600));
+    const ideal = 1 / Math.sqrt(1 + 100);
+    const exactGain = rms(exact.output) * Math.SQRT2;
+    const heldGain = rms(held.output) * Math.SQRT2;
+    expect(Math.abs(20 * Math.log10(exactGain / ideal))).toBeLessThan(0.15);
+    expect(20 * Math.log10(heldGain / exactGain)).toBeLessThan(-1);
+    expect(exact.failedSteps).toBe(0);
+  });
 });
