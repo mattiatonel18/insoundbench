@@ -34,6 +34,21 @@
   import { drawResponse } from './responseDraw';
   import { ratioToDb } from './spectrum';
   import { drawSpectrum } from './spectrumDraw';
+  import {
+    HOME,
+    ZOOM_STEP,
+    centre,
+    fit,
+    panBy,
+    union,
+    viewBox,
+    visibleRect,
+    wheelFactor,
+    zoomAt,
+    zoomPercent,
+    type Rect,
+    type Viewport,
+  } from './viewport';
   import type { Oversampling } from './audio';
   import { formatSi } from './units';
   import {
@@ -68,8 +83,6 @@
 
   const version = __APP_VERSION__;
   const languageNames: Record<Locale, string> = { it: 'Italiano', en: 'English' };
-  const CANVAS_WIDTH = 1200;
-  const CANVAS_HEIGHT = 800;
   const pluginByType = new Map(corePlugins.map((plugin) => [plugin.id, plugin]));
 
   let locale = $state<Locale>(detectLocale(readStoredLocale(), navigator.languages));
@@ -625,6 +638,75 @@
     }
   }
 
+  // The part of the drawing that the canvas shows (zoom and pan).
+  let viewport = $state<Viewport>(HOME);
+  const shown = $derived(visibleRect(viewport));
+  let spaceHeld = $state(false);
+  let panning = $state<{ client: Point; from: Viewport } | null>(null);
+
+  function zoomBy(factor: number, focus: Point = centre(viewport)) {
+    viewport = zoomAt(viewport, factor, focus);
+  }
+
+  /** The rectangle that holds the whole drawing, or null if it is empty. */
+  function drawingBounds(): Rect | null {
+    const rects: Rect[] = [];
+    for (const c of view.schematic.components) {
+      const kind = coreKinds(c.type);
+      if (kind) rects.push(componentBounds(kind, c));
+    }
+    for (const wire of view.schematic.wires) {
+      const x = Math.min(wire.a.x, wire.b.x);
+      const y = Math.min(wire.a.y, wire.b.y);
+      rects.push({ x, y, width: Math.abs(wire.a.x - wire.b.x), height: Math.abs(wire.a.y - wire.b.y) });
+    }
+    for (const label of view.schematic.labels) {
+      rects.push({ x: label.at.x - 12, y: label.at.y - 14, width: 24, height: 34 });
+    }
+    return union(rects);
+  }
+
+  function fitView() {
+    viewport = fit(drawingBounds());
+  }
+
+  function onWheel(event: WheelEvent) {
+    // Ctrl and the wheel zoom (a pinch on a trackpad is sent as Ctrl and the wheel too); the wheel
+    // alone is left to scroll the page.
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    zoomBy(wheelFactor(event.deltaY), toPoint(event));
+  }
+
+  // A listener of its own, because the page makes the ones of `onwheel` passive.
+  $effect(() => {
+    const svg = svgElement;
+    if (svg === null) return;
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
+  });
+
+  function onPointerMove(event: PointerEvent) {
+    if (panning !== null && svgElement) {
+      const scale = shown.width / svgElement.clientWidth;
+      viewport = panBy(
+        panning.from,
+        -(event.clientX - panning.client.x) * scale,
+        -(event.clientY - panning.client.y) * scale,
+      );
+      return;
+    }
+    controller.pointerMove(toPoint(event));
+  }
+
+  function onPointerUp(event: PointerEvent) {
+    if (panning !== null) {
+      panning = null;
+      return;
+    }
+    controller.pointerUp(toPoint(event));
+  }
+
   function toPoint(event: MouseEvent): Point {
     const matrix = svgElement?.getScreenCTM();
     if (!matrix) return { x: 0, y: 0 };
@@ -633,6 +715,13 @@
   }
 
   function onPointerDown(event: PointerEvent) {
+    // The middle button, or the left one with Space held, moves the view.
+    if (event.button === 1 || (event.button === 0 && spaceHeld)) {
+      event.preventDefault();
+      svgElement?.setPointerCapture(event.pointerId);
+      panning = { client: { x: event.clientX, y: event.clientY }, from: viewport };
+      return;
+    }
     if (event.button !== 0) return;
     svgElement?.setPointerCapture(event.pointerId);
     controller.pointerDown(toPoint(event));
@@ -641,7 +730,33 @@
   function onKeyDown(event: KeyboardEvent) {
     const target = event.target;
     if (target instanceof HTMLElement && target.closest('input, select, textarea')) return;
+    if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (event.key === '+' || event.key === '=') {
+        zoomBy(ZOOM_STEP);
+        event.preventDefault();
+        return;
+      }
+      if (event.key === '-') {
+        zoomBy(1 / ZOOM_STEP);
+        event.preventDefault();
+        return;
+      }
+      if (event.key === '0') {
+        viewport = HOME;
+        event.preventDefault();
+        return;
+      }
+      if (event.key === ' ' && !(target instanceof HTMLElement && target.closest('button, a'))) {
+        spaceHeld = true;
+        event.preventDefault();
+        return;
+      }
+    }
     if (controller.key(event)) event.preventDefault();
+  }
+
+  function onKeyUp(event: KeyboardEvent) {
+    if (event.key === ' ') spaceHeld = false;
   }
 
   function symbolTransform(
@@ -692,6 +807,8 @@
 
 <svelte:window
   onkeydown={onKeyDown}
+  onkeyup={onKeyUp}
+  onblur={() => (spaceHeld = false)}
   bind:innerWidth={windowWidth}
   onresize={() => (scopeDirty = true)}
 />
@@ -822,26 +939,48 @@
     <div class="canvas-column">
       <p class="hint">{t(`hint.${state.tool.kind}` as MessageKey)}</p>
       <p class="hint shortcuts">{t('hint.shortcuts')}</p>
+      <div class="zoom" role="group" aria-label={t('zoom.label')}>
+        <button type="button" title={t('zoom.out')} aria-label={t('zoom.out')} onclick={() => zoomBy(1 / ZOOM_STEP)}
+          >−</button
+        >
+        <span class="zoom-value" aria-live="polite">{zoomPercent(viewport)}</span>
+        <button type="button" title={t('zoom.in')} aria-label={t('zoom.in')} onclick={() => zoomBy(ZOOM_STEP)}
+          >+</button
+        >
+        <button type="button" title={t('zoom.reset')} onclick={() => (viewport = HOME)}
+          >{t('zoom.reset')}</button
+        >
+        <button type="button" title={t('zoom.fit')} onclick={fitView}>{t('zoom.fit')}</button>
+      </div>
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <svg
         bind:this={svgElement}
         class="canvas"
-        viewBox="0 0 {CANVAS_WIDTH} {CANVAS_HEIGHT}"
+        class:pan={spaceHeld}
+        class:panning={panning !== null}
+        viewBox={viewBox(viewport)}
         role="application"
         aria-label={t('canvas.label')}
         onpointerdown={onPointerDown}
-        onpointermove={(event) => controller.pointerMove(toPoint(event))}
-        onpointerup={(event) => controller.pointerUp(toPoint(event))}
+        onpointermove={onPointerMove}
+        onpointerup={onPointerUp}
         onpointerleave={() => controller.pointerLeave()}
+        onauxclick={(event) => event.preventDefault()}
         ondblclick={() => controller.doubleClick()}
       >
         <defs>
           <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
-            <circle cx="0" cy="0" r="0.8" class="grid-dot" />
+            <circle cx="0" cy="0" r={Math.max(0.8, 0.6 / viewport.zoom)} class="grid-dot" />
           </pattern>
         </defs>
-        <rect width={CANVAS_WIDTH} height={CANVAS_HEIGHT} class="paper" />
-        <rect width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill="url(#grid)" />
+        <rect x={shown.x} y={shown.y} width={shown.width} height={shown.height} class="paper" />
+        <rect
+          x={shown.x}
+          y={shown.y}
+          width={shown.width}
+          height={shown.height}
+          fill="url(#grid)"
+        />
 
         {#each view.schematic.wires as wire (wire.id)}
           <line
@@ -1642,6 +1781,22 @@
     fill: var(--paper);
   }
 
+  .canvas.pan {
+    cursor: grab;
+  }
+  .canvas.panning {
+    cursor: grabbing;
+  }
+  .zoom {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .zoom-value {
+    min-width: 3.5rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
   .grid-dot {
     fill: var(--grid);
   }

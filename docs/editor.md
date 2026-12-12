@@ -21,8 +21,15 @@ The editor lives in `packages/ui`. It is split in two: a model without any brows
 | `Ctrl` + `Z`, `Ctrl` + `Y`                  | Undo, redo                                                                     |
 | `Delete`                                    | Delete the selection                                                           |
 | `Esc`                                       | Stop the tool, then clear the selection                                        |
+| `+` / `-` / `0`                             | Zoom in / zoom out / back to 100 %                                             |
+| `Space` + drag, or the middle button        | Move the view                                                                  |
+| `Ctrl` + wheel, or a pinch                  | Zoom at the pointer                                                            |
 
 On macOS, `Cmd` works like `Ctrl`. Shortcuts are ignored while you type in a field.
+
+## Zoom and pan
+
+The drawing has no edges. The buttons above the canvas zoom out and in (25 % to 800 %), go back to 100 % or **Fit** the whole drawing in the view (a small drawing is shown at 100 %, not blown up). `Ctrl` and the wheel, or a pinch on a trackpad, zoom at the pointer, so the point under it stays where it is. `Space` and a drag, or the middle button and a drag, move the view. Placing, wiring and selecting work at any zoom, and still snap to the 10-unit grid. The view is not saved in the file.
 
 ## Checks
 
@@ -78,4 +85,4 @@ The plot is measured at 96 kHz, twice the rate of the sound, so it can go past 2
 
 ## Not yet
 
-Wires do not follow a moved component, and there is no zoom or pan. The sound plays the net named `out` (see `docs/audio-engine.md`).
+Wires do not follow a moved component, and only one component can be selected at a time. The sound plays the net named `out` (see `docs/audio-engine.md`).

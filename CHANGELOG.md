@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- Zoom and pan of the editor: buttons, `+` / `-` / `0`, Ctrl+wheel or pinch at the pointer, Space+drag or middle button to move the view, and Fit.
+
+## [0.4.10]
+
+Completes Phase 4 with all the little previous problems. 
+
 ### Changed
 The op-amp model has an input stage that saturates and an integrator: the closed-loop gain and bandwidth do not change, but large signals are now slew-limited.
 
