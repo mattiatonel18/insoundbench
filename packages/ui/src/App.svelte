@@ -30,6 +30,7 @@
     measureTone,
     type MeasureResult,
   } from './measure';
+  import { measureResponsePoint, measureTone, type MeasureResult } from './measure';
   import { findCorners, logSweep, type ResponsePoint } from './response';
   import { drawResponse } from './responseDraw';
   import { ratioToDb } from './spectrum';
