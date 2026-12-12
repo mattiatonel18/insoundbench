@@ -70,11 +70,11 @@ Pedals with a very slow response (a coupling capacitor with a large resistor, a 
 
 ## Frequency response
 
-The **Frequency response** section plots the gain and the phase of the output against the input (a Bode plot). It needs an **audio input** component, like the distortion measurement. Choose the range (1 Hz to 20 kHz), the points per decade and a **small input level** (10 mV by default, to measure the circuit as a linear one), and press **Measure**. The plot grows as each frequency is done.
+The **Frequency response** section plots the gain and the phase of the output against the input (a Bode plot). It needs an **audio input** component, like the distortion measurement. Choose the range (1 Hz to 40 kHz; it starts at 10 Hz and ends at 40 kHz, a little past the audio band, and a grey line marks 20 kHz), the points per decade and a **small input level** (10 mV by default, to measure the circuit as a linear one), and press **Measure**. The plot grows as each frequency is done.
 
 Each point is a sine run through the circuit for at least 50 ms (and at least 4 cycles) to settle, then for the same time again, measured over a whole number of cycles. The gain is the output over the input amplitude, in dB; the phase is the output against the input in degrees (negative is a delay), with the delay of the output filter taken out. Under the plot are the highest gain and the frequencies where it falls 3 dB under it, if it does.
 
-The simulation step is the limit of the accuracy at high frequency: with a 48 kHz sound and no oversampling the gain at 10 kHz of a 1 kHz low-pass is 1.4 dB too low, with 2x 0.3 dB and with 4x 0.08 dB (trapezoidal integration). Use 4x for a plot of the highs. See `docs/validation.md`.
+The plot is measured at 96 kHz, twice the rate of the sound, so it can go past 20 kHz and the steps are shorter. The simulation step is still the limit of the accuracy at high frequency (trapezoidal integration): for a 1 kHz low-pass the gain at 20 kHz is 1.4 dB too low with no oversampling, 0.3 dB with 2x and 0.08 dB with 4x; at 40 kHz, 9 dB, 1.5 dB and 0.5 dB. Use 4x for a plot of the highs. See `docs/validation.md`.
 
 ## Not yet
 

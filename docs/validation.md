@@ -46,16 +46,17 @@ The analysis of the Spectrum and distortion section is checked on synthetic sign
 
 ## Frequency response
 
-An RC low-pass of 1 kHz (`packages/ui/test/response.test.ts`) is measured against `-10 log10(1 + (f/fc)²)` and `-atan(f/fc)`. Phase and gain are exact at low frequency, and at 4x they are within 0.15 dB and 0.25° up to 10 kHz. The error at high frequency comes from the integration step and shrinks with the oversampling:
+An RC low-pass of 1 kHz (`packages/ui/test/response.test.ts`) is measured against `-10 log10(1 + (f/fc)²)` and `-atan(f/fc)`. The plot is measured at 96 kHz. Phase and gain are exact at low frequency, and at 4x they are within 0.15 dB and 0.25° up to 10 kHz. The error at high frequency comes from the integration step and shrinks with the oversampling:
 
 | Frequency | Formula   | 1x     | 2x     | 4x     |
 | --------- | --------- | ------ | ------ | ------ |
-| 1 kHz     | -3.01 dB  | -3.02  | -3.01  | -3.01  |
-| 5 kHz     | -14.15 dB | -14.46 | -14.23 | -14.17 |
-| 10 kHz    | -20.04 dB | -21.41 | -20.36 | -20.12 |
-| 15 kHz    | -23.54 dB | -27.19 | -24.28 | -23.72 |
+| 1 kHz     | -3.01 dB  | -3.01  | -3.01  | -3.01  |
+| 10 kHz    | -20.04 dB | -20.36 | -20.12 | -20.06 |
+| 20 kHz    | -26.03 dB | -27.41 | -26.35 | -26.11 |
+| 30 kHz    | -29.55 dB | -33.21 | -30.29 | -29.72 |
+| 40 kHz    | -32.04 dB | -41.14 | -33.58 | -32.51 |
 
-The 1x column is what trapezoidal integration does to a pole at 48 kHz: the circuit behaves as if its frequencies were warped by `tan(ω dt / 2) / (ω dt / 2)`. An inverting amplifier with gain -10 and 1.6 nF across the feedback (a low-pass at 1 kHz) reads 18.5 dB and 147.4° at 632 Hz, against 18.5 dB and 147.7° from the formula.
+The 1x column is what trapezoidal integration does to a pole at 96 kHz: the circuit behaves as if its frequencies were warped by `tan(ω dt / 2) / (ω dt / 2)`. An inverting amplifier with gain -10 and 1.6 nF across the feedback (a low-pass at 1 kHz) reads 18.5 dB and 147.4° at 632 Hz, against 18.5 dB and 147.7° from the formula.
 
 This measurement also found that the audio input of the engine, joined by straight lines between the samples, took 1.3 dB off 10 kHz. The measurement tools now drive the circuit with an exact function of time (`renderOffline`'s `signal`); the sound still uses the interpolated input, which is documented in `docs/audio-engine.md`.
 

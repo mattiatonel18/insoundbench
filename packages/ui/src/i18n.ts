@@ -118,9 +118,9 @@ const en = {
   'response.running': 'Measuring… {done} of {total}',
   'response.screen': 'Gain and phase of the output',
   'response.axis':
-    'Gain in dB (top) and phase in degrees (bottom) against frequency, from 1 Hz to 20 kHz.',
+    'Gain in dB (top) and phase in degrees (bottom) against frequency, on a log scale. The grey line marks 20 kHz, the end of the audio band.',
   'response.note':
-    'The size of the simulation step lowers the highs: at 1x the gain at 10 kHz can be over 1 dB too low. Use 4x oversampling for a precise plot.',
+    'The size of the simulation step lowers the highs: with 1x oversampling the gain near 20 kHz can be several dB too low. Use 4x for a precise plot.',
   'response.peak': 'Highest gain: {gain} at {frequency}.',
   'response.low': 'Lower -3 dB point: {frequency}.',
   'response.high': 'Upper -3 dB point: {frequency}.',
@@ -338,9 +338,9 @@ const it: Record<MessageKey, string> = {
   'response.running': 'Misura in corso… {done} di {total}',
   'response.screen': "Guadagno e fase dell'uscita",
   'response.axis':
-    'Guadagno in dB (sopra) e fase in gradi (sotto) in funzione della frequenza, da 1 Hz a 20 kHz.',
+    'Guadagno in dB (sopra) e fase in gradi (sotto) in funzione della frequenza, su scala logaritmica. La linea grigia segna 20 kHz, la fine della banda audio.',
   'response.note':
-    "La dimensione del passo di simulazione abbassa gli acuti: a 1x il guadagno a 10 kHz può essere più di 1 dB troppo basso. Usa l'oversampling 4x per un grafico preciso.",
+    "La dimensione del passo di simulazione abbassa gli acuti: con l'oversampling 1x il guadagno vicino a 20 kHz può essere di diversi dB troppo basso. Usa 4x per un grafico preciso.",
   'response.peak': 'Guadagno massimo: {gain} a {frequency}.',
   'response.low': 'Punto a -3 dB inferiore: {frequency}.',
   'response.high': 'Punto a -3 dB superiore: {frequency}.',

@@ -34,9 +34,13 @@ export const SETTLE_SAMPLES = 16384;
  * `sineWave` is the one that the engine's output sample n answers to, one audio sample after the
  * step that applies it, so the function is that much behind the clock of the circuit.
  */
-function toneSignal(frequency: number, amplitude: number): (seconds: number) => number {
+function toneSignal(
+  frequency: number,
+  amplitude: number,
+  rate: number,
+): (seconds: number) => number {
   const w = 2 * Math.PI * frequency;
-  return (seconds) => amplitude * Math.sin(w * (seconds - 1 / MEASURE_RATE));
+  return (seconds) => amplitude * Math.sin(w * (seconds - 1 / rate));
 }
 
 export interface MeasureSettings {
@@ -79,7 +83,7 @@ export function measureTone(circuit: CircuitDefinition, settings: MeasureSetting
       null,
       {
         length: SETTLE_SAMPLES + MEASURE_LENGTH,
-        signal: toneSignal(frequency, settings.amplitude),
+        signal: toneSignal(frequency, settings.amplitude, MEASURE_RATE),
       },
     );
     const output = run.output.subarray(SETTLE_SAMPLES);
@@ -98,6 +102,15 @@ export function measureTone(circuit: CircuitDefinition, settings: MeasureSetting
     return { ok: false, reason: 'invalid' };
   }
 }
+
+/**
+ * Sample rate of the frequency response. It is twice the one of the sound so the plot can go past
+ * the audio band (the output filter is flat up to 0.45 of the rate: 43 kHz), and the steps are
+ * half as long, which also halves the error of the integration at high frequency.
+ */
+export const RESPONSE_RATE = 96000;
+/** Highest frequency of a frequency response, Hz. */
+export const RESPONSE_MAX_FREQUENCY = 40000;
 
 /** Seconds of the settling and of the analysis of each point of a frequency response, at least. */
 const POINT_SECONDS = 0.05;
@@ -121,12 +134,12 @@ export function measureResponsePoint(
   if (ports.input === null) return { ok: false, reason: 'no-input' };
   if (ports.output === null) return { ok: false, reason: 'no-output' };
   const minSamples = Math.max(
-    POINT_SECONDS * MEASURE_RATE,
-    (POINT_CYCLES * MEASURE_RATE) / frequency,
+    POINT_SECONDS * RESPONSE_RATE,
+    (POINT_CYCLES * RESPONSE_RATE) / frequency,
   );
-  const tone = coherentTone(frequency, MEASURE_RATE, minSamples);
-  const settle = tone.length * Math.ceil((POINT_SECONDS * MEASURE_RATE) / tone.length);
-  const input = sineWave(tone.frequency, amplitude, MEASURE_RATE, settle + tone.length);
+  const tone = coherentTone(frequency, RESPONSE_RATE, minSamples);
+  const settle = tone.length * Math.ceil((POINT_SECONDS * RESPONSE_RATE) / tone.length);
+  const input = sineWave(tone.frequency, amplitude, RESPONSE_RATE, settle + tone.length);
   const registry = createPluginRegistry();
   registerCorePlugins(registry);
   try {
@@ -134,14 +147,14 @@ export function measureResponsePoint(
       circuit,
       registry,
       {
-        sampleRate: MEASURE_RATE,
+        sampleRate: RESPONSE_RATE,
         oversampling,
         input: ports.input,
         output: ports.output,
         limiter: false,
       },
       null,
-      { length: input.length, signal: toneSignal(tone.frequency, amplitude) },
+      { length: input.length, signal: toneSignal(tone.frequency, amplitude, RESPONSE_RATE) },
     );
     return {
       ok: true,
