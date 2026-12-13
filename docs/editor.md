@@ -11,21 +11,21 @@ The editor lives in `packages/ui`. It is split in two: a model without any brows
 
 ## Keyboard shortcuts
 
-| Key                                         | Action                                                                         |
-| ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `W`                                         | Wire tool                                                                      |
-| `G`                                         | Ground (net label `gnd`)                                                       |
-| `Shift` + `R` / `C` / `D` / `P` / `S` / `V` | Place a resistor / capacitor / diode / potentiometer / switch / voltage source |
-| `R` / `M`                                   | Rotate / mirror the selected component                                         |
-| `Ctrl` + `C`, `Ctrl` + `V`                  | Copy the selected component with its values, paste it under the pointer        |
-| `Ctrl` + `Z`, `Ctrl` + `Y`                  | Undo, redo                                                                     |
-| `Delete`                                    | Delete the selection                                                           |
-| `Ctrl` + `A`                                | Select everything                                                              |
-| Arrows                                      | Move the selection one grid step                                               |
-| `Esc`                                       | Stop the tool, then clear the selection                                        |
-| `+` / `-` / `0`                             | Zoom in / zoom out / back to 100 %                                             |
-| `Space` + drag, or the middle button        | Move the view                                                                  |
-| `Ctrl` + wheel, or a pinch                  | Zoom at the pointer                                                            |
+| Key                                         | Action                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `W`                                         | Wire tool                                                                                |
+| `G`                                         | Ground (net label `gnd`)                                                                 |
+| `Shift` + `R` / `C` / `D` / `P` / `S` / `V` | Place a resistor / capacitor / diode / potentiometer / switch / voltage source           |
+| `R` / `M`                                   | Rotate / mirror the selected component                                                   |
+| `Ctrl` + `C`, `Ctrl` + `V`                  | Copy the selection (a component with its values, or a group), paste it under the pointer |
+| `Ctrl` + `Z`, `Ctrl` + `Y`                  | Undo, redo                                                                               |
+| `Delete`                                    | Delete the selection                                                                     |
+| `Ctrl` + `A`                                | Select everything                                                                        |
+| Arrows                                      | Move the selection one grid step                                                         |
+| `Esc`                                       | Stop the tool, then clear the selection                                                  |
+| `+` / `-` / `0`                             | Zoom in / zoom out / back to 100 %                                                       |
+| `Space` + drag, or the middle button        | Move the view                                                                            |
+| `Ctrl` + wheel, or a pinch                  | Zoom at the pointer                                                                      |
 
 On macOS, `Cmd` works like `Ctrl`. Shortcuts are ignored while you type in a field.
 
@@ -37,7 +37,7 @@ The **Name** field above the parameters of the selected component renames it: `D
 
 A click selects one part (a component, a wire, a ground or a net label). `Shift` (or `Ctrl`) and a click adds a part to the selection or takes it off. Dragging on empty space draws a rubber band, and what it takes depends on the direction, as in a CAD program: **from left to right** (blue, dashed) it takes only the parts that are entirely inside it; **from right to left** (green, solid) it takes every part that it touches, even a little. Labels and grounds are points, so they are taken when they are inside in both ways. With `Shift` the band adds to the selection. A block that is selected with a left to right band takes its own wires and leaves the ones that go elsewhere; a right to left band takes the wires that cross it too. Dragging any selected part moves them all together, snapped to the grid, as one step of the undo history; `Esc` in the middle of a drag cancels it. The arrow keys move the selection one grid step. `Delete` removes everything selected, again in one step.
 
-Rotate, mirror, copy and the parameter panel work on one component at a time: with several parts selected they do nothing.
+The parameter panel works on one component at a time. **Rotate** (`R`), **mirror** (`M`) and **copy / paste** (`Ctrl`+`C`, `Ctrl`+`V`) also work on a group: the parts turn (or flip) around the centre of the group, put on the grid so that every pin stays on it, and a pasted group lands centred on the pointer, with new names for its components. Wires that are not in the group do not follow a rotation or a mirror (select them too, or draw them again); a copied net label keeps its name, so a copy of `out` joins the original net.
 
 ## Zoom and pan
 
@@ -105,7 +105,7 @@ The plot is measured at 96 kHz, twice the rate of the sound, so it can go past 2
 
 ## Not yet
 
-Wires do not follow a moved component unless they are selected with it (a wire that goes out of the selection stays where it was, and the check shows the pin as unconnected); rotating, mirroring and copying a group is not possible yet. The sound plays the net named `out` (see `docs/audio-engine.md`).
+The wires that end on a part that moves follow it: they stretch along themselves, and a short extra wire (a jog) keeps them horizontal or vertical when the part goes sideways. The drawing shows the result while you drag. A wire end that is shared with something that stays (a pin, a label, a junction on another wire) is left where it is, and a new wire joins it to the part, so no connection is lost. The sound plays the net named `out` (see `docs/audio-engine.md`).
 
 ## LED lights
 

@@ -11,6 +11,9 @@ import {
   sameItem,
 } from './hit';
 import type { Hit } from './hit';
+import { moveWithWires } from './follow';
+import { groupBounds, mirrorItems, pasteSnapshot, pivotOf, rotateItems, snapshotOf } from './group';
+import type { Snapshot } from './group';
 import type { KindInfo, KindLookup } from './kinds';
 import {
   alignToGrid,
@@ -19,7 +22,6 @@ import {
   addWire,
   mirrorComponent,
   moveComponent,
-  moveItems,
   nextComponentId,
   removeItems,
   renameComponent,
@@ -27,7 +29,7 @@ import {
   setParam,
   EditorError,
 } from './schematic';
-import type { ParamValue, Schematic } from './schematic';
+import type { ItemRef, ParamValue, Schematic } from './schematic';
 
 export type Tool =
   | { kind: 'select' }
@@ -123,6 +125,8 @@ export class EditorController {
   private pointer: Point | null = null;
   private clipboard: Copied | null = null;
   private pastes = 0;
+  /** Several parts that were copied: the parts and the centre of the group. */
+  private groupClipboard: { snapshot: Snapshot; centre: Point } | null = null;
   private dragState: Drag | null = null;
   private bandState: Band | null = null;
   private readonly kinds: KindLookup;
@@ -257,7 +261,7 @@ export class EditorController {
       this.drag = null;
       if (d.dx !== 0 || d.dy !== 0) {
         const items = this.selected;
-        this.editor.apply((s) => moveItems(s, items, d.dx, d.dy));
+        this.editor.apply((s) => moveWithWires(s, this.kinds, items, d.dx, d.dy));
       }
     }
     const band = this.bandState;
@@ -352,7 +356,9 @@ export class EditorController {
   /** Remembers the selected component. Returns false if no component is selected. */
   copySelection(): boolean {
     const sel = this.selection;
-    if (sel === null || sel.kind !== 'component' || this.others.length > 0) return false;
+    if (sel === null) return false;
+    if (sel.kind !== 'component' || this.others.length > 0) return this.copyGroup();
+    this.groupClipboard = null;
     const c = this.editor.schematic.components.find((x) => x.id === sel.id);
     if (c === undefined) return false;
     this.clipboard = {
@@ -372,6 +378,7 @@ export class EditorController {
    * away from the original) and selects it. Returns false if nothing was copied.
    */
   paste(): boolean {
+    if (this.groupClipboard !== null) return this.pasteGroup(this.groupClipboard);
     const copied = this.clipboard;
     if (copied === null) return false;
     const kind = this.kinds(copied.type);
@@ -401,24 +408,66 @@ export class EditorController {
     return true;
   }
 
+  /** Remembers the selected parts (several, or one that is not a component). */
+  private copyGroup(): boolean {
+    const items = this.selected;
+    const s = this.editor.schematic;
+    const bounds = groupBounds(s, this.kinds, items);
+    if (bounds === null) return false;
+    this.groupClipboard = { snapshot: snapshotOf(s, items), centre: pivotOf(bounds) };
+    this.clipboard = null;
+    this.pastes = 0;
+    return true;
+  }
+
+  /** Pastes the copied group under the pointer (or a little away from the original) and selects it. */
+  private pasteGroup(copied: { snapshot: Snapshot; centre: Point }): boolean {
+    this.pastes++;
+    const { snapshot, centre } = copied;
+    const dx =
+      this.pointer === null ? PASTE_OFFSET * this.pastes : snap(this.pointer.x - centre.x, GRID);
+    const dy =
+      this.pointer === null ? PASTE_OFFSET * this.pastes : snap(this.pointer.y - centre.y, GRID);
+    let added: ItemRef[] = [];
+    if (this.tool.kind !== 'select') this.setTool({ kind: 'select' });
+    this.editor.apply((s) => {
+      const result = pasteSnapshot(s, this.kinds, snapshot, dx, dy);
+      added = result.items;
+      return result.schematic;
+    });
+    this.setSelected(added);
+    this.notify();
+    return true;
+  }
+
   /** Moves the selected parts one step (an arrow key). Returns false if nothing is selected. */
   nudge(dx: number, dy: number): boolean {
     const items = this.selected;
     if (items.length === 0) return false;
-    this.editor.apply((s) => moveItems(s, items, dx, dy));
+    this.editor.apply((s) => moveWithWires(s, this.kinds, items, dx, dy));
     return true;
   }
 
   rotateSelection(): boolean {
     const sel = this.selection;
-    if (sel === null || sel.kind !== 'component' || this.others.length > 0) return false;
+    if (sel === null) return false;
+    if (sel.kind !== 'component' || this.others.length > 0) {
+      const items = this.selected;
+      this.editor.apply((s) => rotateItems(s, this.kinds, items));
+      return true;
+    }
     this.editor.apply((s) => this.realigned(rotateComponent(s, sel.id), sel.id));
     return true;
   }
 
   mirrorSelection(): boolean {
     const sel = this.selection;
-    if (sel === null || sel.kind !== 'component' || this.others.length > 0) return false;
+    if (sel === null) return false;
+    if (sel.kind !== 'component' || this.others.length > 0) {
+      const items = this.selected;
+      this.editor.apply((s) => mirrorItems(s, this.kinds, items));
+      return true;
+    }
     this.editor.apply((s) => this.realigned(mirrorComponent(s, sel.id), sel.id));
     return true;
   }

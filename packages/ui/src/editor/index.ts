@@ -1,4 +1,6 @@
 export * from './connectivity';
+export * from './follow';
+export * from './group';
 export * from './controller';
 export * from './geometry';
 export * from './hit';
