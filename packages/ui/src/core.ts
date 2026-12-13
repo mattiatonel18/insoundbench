@@ -37,6 +37,8 @@ export type {
   ParamDefinition,
   ParamValue,
   DefinitionLayout,
+  PanelDefinition,
+  PanelControl as FilePanelControl,
 } from '../../core/src/index';
 
 /** What the editor knows about each core component (pins, symbol size, id prefix). */

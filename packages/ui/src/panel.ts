@@ -24,6 +24,10 @@ export interface PanelControl {
   param: string;
   /** Position 0 to 1 for a knob; on/off for a switch or a button. */
   value: number | boolean;
+  /** The name shown under the control (see `panelFile.ts`). Default: the component. */
+  label?: string;
+  /** Where the control is on the panel, if a person placed it. Default: automatic. */
+  position?: { x: number; y: number };
 }
 
 /** The components that have a light on the panel: their currents are what the engine reports. */

@@ -18,15 +18,15 @@ explains them.
 
 ## Top-level structure
 
-| Field           | Required | Description                                                          |
-| --------------- | -------- | -------------------------------------------------------------------- |
-| `format`        | yes      | Always `"insoundbench-circuit"`.                                     |
-| `formatVersion` | yes      | Integer, currently `1`.                                              |
-| `meta`          | yes      | `name`, optional `description`, `author`, `license` (SPDX id).       |
-| `circuit`       | yes      | The top-level circuit: `components` and `nets`.                      |
-| `subcircuits`   | no       | Reusable definitions by id (see below).                              |
+| Field           | Required | Description                                                           |
+| --------------- | -------- | --------------------------------------------------------------------- |
+| `format`        | yes      | Always `"insoundbench-circuit"`.                                      |
+| `formatVersion` | yes      | Integer, currently `1`.                                               |
+| `meta`          | yes      | `name`, optional `description`, `author`, `license` (SPDX id).        |
+| `circuit`       | yes      | The top-level circuit: `components` and `nets`.                       |
+| `subcircuits`   | no       | Reusable definitions by id (see below).                               |
 | `panel`         | no       | Front panel controls. If missing, a panel is generated automatically. |
-| `layout`        | no       | Drawing data by definition: `@main` or a subcircuit id.              |
+| `layout`        | no       | Drawing data by definition: `@main` or a subcircuit id.               |
 
 ## Components
 
@@ -44,7 +44,13 @@ explains them.
 A net is an electrical node. Every pin listed in a net is at the same voltage:
 
 ```json
-{ "id": "out", "pins": [{ "component": "R1", "pin": "b" }, { "component": "C1", "pin": "a" }] }
+{
+  "id": "out",
+  "pins": [
+    { "component": "R1", "pin": "b" },
+    { "component": "C1", "pin": "a" }
+  ]
+}
 ```
 
 The net id `gnd` is reserved for the ground (0 V) reference and needs no component. Connectivity
@@ -85,7 +91,9 @@ instance, one of its exposed parameters):
 }
 ```
 
-`kind` is `knob`, `switch` or `button`. `position` (optional) places the control on the panel.
+`kind` is `knob`, `switch`, `button` or `led` (a light that shows the current of an LED; its target is the `panel` parameter of the diode). `label` is the name shown under the control. `position` (optional) is the centre of the control on the panel, in panel units (a control is 96 by 112 units; the editor snaps to 8).
+
+The editor draws a control for each potentiometer, switch, pushbutton and LED of the circuit, whether the file lists it or not. An entry only gives the label and the position of its control; a control with no entry is named after its component and placed automatically. The editor keeps the entries it does not draw.
 
 ## Layout
 
@@ -105,7 +113,10 @@ changelog. Adding an optional field is not a breaking change.
 {
   "format": "insoundbench-circuit",
   "formatVersion": 1,
-  "meta": { "name": "RC low-pass filter", "description": "First-order low-pass, cutoff about 1 kHz." },
+  "meta": {
+    "name": "RC low-pass filter",
+    "description": "First-order low-pass, cutoff about 1 kHz."
+  },
   "circuit": {
     "components": [
       { "id": "IN", "type": "core/input" },
@@ -114,8 +125,21 @@ changelog. Adding an optional field is not a breaking change.
       { "id": "OUT", "type": "core/output" }
     ],
     "nets": [
-      { "id": "in", "pins": [{ "component": "IN", "pin": "signal" }, { "component": "R1", "pin": "a" }] },
-      { "id": "out", "pins": [{ "component": "R1", "pin": "b" }, { "component": "C1", "pin": "a" }, { "component": "OUT", "pin": "signal" }] },
+      {
+        "id": "in",
+        "pins": [
+          { "component": "IN", "pin": "signal" },
+          { "component": "R1", "pin": "a" }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          { "component": "R1", "pin": "b" },
+          { "component": "C1", "pin": "a" },
+          { "component": "OUT", "pin": "signal" }
+        ]
+      },
       { "id": "gnd", "pins": [{ "component": "C1", "pin": "b" }] }
     ]
   },

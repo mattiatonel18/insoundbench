@@ -1,0 +1,143 @@
+/**
+ * What a person can change on the front panel and the file keeps: the label of a control (the
+ * name under it) and where it is. The controls themselves always come from the circuit; the file
+ * only says how they are named and placed. A control without a setting is named after its
+ * component and placed automatically.
+ */
+import type { FilePanelControl as FileControl, PanelDefinition } from './core';
+import type { Point } from './editor';
+import type { PanelControl } from './panel';
+
+export interface PanelSetting {
+  label?: string;
+  position?: Point;
+}
+
+/** The settings by component id. */
+export type PanelSettings = Readonly<Record<string, PanelSetting>>;
+
+const isPoint = (value: unknown): value is Point =>
+  typeof value === 'object' &&
+  value !== null &&
+  Number.isFinite((value as Point).x) &&
+  Number.isFinite((value as Point).y);
+
+/** Reads the settings of the panel of a file. What is malformed is ignored. */
+export function settingsFromPanel(panel: PanelDefinition | undefined): PanelSettings {
+  const settings: Record<string, PanelSetting> = {};
+  for (const control of panel?.controls ?? []) {
+    const component = control?.target?.component;
+    if (typeof component !== 'string') continue;
+    const setting: PanelSetting = {};
+    if (typeof control.label === 'string' && control.label.trim() !== '') {
+      setting.label = control.label;
+    }
+    if (isPoint(control.position))
+      setting.position = { x: control.position.x, y: control.position.y };
+    if (setting.label !== undefined || setting.position !== undefined)
+      settings[component] = setting;
+  }
+  return settings;
+}
+
+/** The controls with their label and position, ready to draw. */
+export function applySettings(
+  controls: readonly PanelControl[],
+  settings: PanelSettings,
+): PanelControl[] {
+  return controls.map((control) => {
+    const setting = settings[control.component];
+    return {
+      ...control,
+      label: setting?.label ?? control.component,
+      ...(setting?.position === undefined ? {} : { position: setting.position }),
+    };
+  });
+}
+
+/**
+ * The panel to save: an entry for each control that has a setting, plus the entries of the file
+ * that this editor does not draw (they are kept as they are). `undefined` if there is nothing to
+ * save and the file had no panel.
+ */
+export function panelForFile(
+  controls: readonly PanelControl[],
+  settings: PanelSettings,
+  previous?: PanelDefinition,
+): PanelDefinition | undefined {
+  const drawn = new Set(controls.map((c) => c.component));
+  const kept = (previous?.controls ?? []).filter((c) => !drawn.has(c.target.component));
+  const own: FileControl[] = controls.flatMap((control) => {
+    const setting = settings[control.component];
+    if (setting === undefined) return [];
+    return [
+      {
+        id: control.component,
+        kind: control.kind,
+        label: setting.label ?? control.component,
+        target: { component: control.component, param: control.param },
+        ...(setting.position === undefined ? {} : { position: { ...setting.position } }),
+      } as FileControl,
+    ];
+  });
+  if (kept.length === 0 && own.length === 0 && previous === undefined) return undefined;
+  return { ...previous, controls: [...kept, ...own] };
+}
+
+/** The settings without the one of `component`. */
+function without(settings: PanelSettings, component: string): PanelSettings {
+  return Object.fromEntries(Object.entries(settings).filter(([key]) => key !== component));
+}
+
+function withSetting(
+  settings: PanelSettings,
+  component: string,
+  setting: PanelSetting,
+): PanelSettings {
+  const rest = without(settings, component);
+  return setting.label === undefined && setting.position === undefined
+    ? rest
+    : { ...rest, [component]: setting };
+}
+
+/** Names a control. A blank label goes back to the name of the component. */
+export function setLabel(settings: PanelSettings, component: string, label: string): PanelSettings {
+  const { position } = settings[component] ?? {};
+  const text = label.trim();
+  return withSetting(settings, component, {
+    ...(text === '' ? {} : { label }),
+    ...(position === undefined ? {} : { position }),
+  });
+}
+
+/** Places a control; `null` puts it back where the automatic layout has it. */
+export function setPosition(
+  settings: PanelSettings,
+  component: string,
+  position: Point | null,
+): PanelSettings {
+  const { label } = settings[component] ?? {};
+  return withSetting(settings, component, {
+    ...(label === undefined ? {} : { label }),
+    ...(position === null ? {} : { position }),
+  });
+}
+
+/** Forgets every position: the controls go back to the automatic layout. The labels stay. */
+export function resetPositions(settings: PanelSettings): PanelSettings {
+  let next = settings;
+  for (const component of Object.keys(settings)) next = setPosition(next, component, null);
+  return next;
+}
+
+/** A component was renamed: its setting follows. A label that was its old name is dropped. */
+export function renameSetting(settings: PanelSettings, from: string, to: string): PanelSettings {
+  const setting = settings[from];
+  if (setting === undefined || from === to) return settings;
+  const rest = without(settings, from);
+  const { label, position } = setting;
+  return withSetting(rest, to, {
+    ...(label === undefined || label === from ? {} : { label }),
+    ...(position === undefined ? {} : { position }),
+  });
+}

@@ -24,6 +24,16 @@
   import Panel from './Panel.svelte';
   import { panelControls, panelLights } from './panel';
   import { ledBrightness } from './led';
+  import {
+    applySettings,
+    panelForFile,
+    renameSetting,
+    resetPositions,
+    setLabel,
+    setPosition,
+    settingsFromPanel,
+    type PanelSettings,
+  } from './panelFile';
   import { diffCircuits } from './live';
   import {
     ScopeBuffer,
@@ -159,6 +169,10 @@
   // Saving and opening. `extras` is what the file has that the editor does not edit.
   let circuitName = $state('Untitled');
   let extras: FileExtras = {};
+  // What the panel keeps in the file: the label and the place of each control.
+  let panelSettings = $state<PanelSettings>({});
+  let editingPanel = $state(false);
+  const panelView = $derived(applySettings(view.controls, panelSettings));
   let fileInput = $state<HTMLInputElement | null>(null);
   let fileMessage = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
   let result = $state<OperatingPoint | null>(null);
@@ -174,14 +188,18 @@
     void stopSound();
     editor.load(emptySchematic);
     extras = {};
+    panelSettings = {};
+    editingPanel = false;
     circuitName = 'Untitled';
     fileMessage = null;
     result = null;
   }
 
   function saveCircuit() {
+    const panel = panelForFile(view.controls, panelSettings, extras.panel);
     const file = toFile(editor.schematic, coreKinds, {
       ...extras,
+      ...(panel === undefined ? {} : { panel }),
       meta: { ...extras.meta, name: circuitName.trim() || 'Untitled' },
     });
     const blob = new Blob([JSON.stringify(file, null, 2) + '\n'], { type: 'application/json' });
@@ -205,6 +223,8 @@
       void stopSound();
       editor.load(opened.schematic);
       extras = opened.extras;
+      panelSettings = settingsFromPanel(opened.extras.panel);
+      editingPanel = false;
       circuitName = file.meta.name;
       result = null;
       fileMessage = opened.redrawn ? { kind: 'info', text: t('file.redrawn') } : null;
@@ -820,6 +840,7 @@
     const name = event.currentTarget.value.trim();
     const result = controller.renameComponent(id, name);
     if (result === 'ok') {
+      panelSettings = renameSetting(panelSettings, id, name);
       if (extras.panel !== undefined) extras = { ...extras, panel: renamePanelTarget(extras.panel, id, name) };
       renameError = null;
     } else {
@@ -1194,7 +1215,11 @@
         <section class="panel">
           <h2>{t('panel.title')}</h2>
           <Panel
-            controls={view.controls}
+            controls={panelView}
+            editing={editingPanel}
+            moveLabel={(name) => t('panel.move', { name })}
+            onmove={(component, position) =>
+              (panelSettings = setPosition(panelSettings, component, position))}
             levels={playing ? ledLevels : {}}
             onchange={(component, param, value) => controller.setLiveParam(component, param, value)}
             labels={{
@@ -1204,6 +1229,41 @@
               press: t('panel.press'),
             }}
           />
+          <button
+            type="button"
+            class="panel-edit"
+            aria-pressed={editingPanel}
+            onclick={() => (editingPanel = !editingPanel)}
+          >
+            {editingPanel ? t('panel.done') : t('panel.edit')}
+          </button>
+          {#if editingPanel}
+            <p class="note">{t('panel.editHint')}</p>
+            <ul class="panel-labels">
+              {#each view.controls as control (control.component)}
+                <li>
+                  <label>
+                    <span>{control.component}</span>
+                    <input
+                      type="text"
+                      maxlength="24"
+                      placeholder={control.component}
+                      value={panelSettings[control.component]?.label ?? ''}
+                      oninput={(event) =>
+                        (panelSettings = setLabel(
+                          panelSettings,
+                          control.component,
+                          event.currentTarget.value,
+                        ))}
+                    />
+                  </label>
+                </li>
+              {/each}
+            </ul>
+            <button type="button" onclick={() => (panelSettings = resetPositions(panelSettings))}>
+              {t('panel.resetPositions')}
+            </button>
+          {/if}
         </section>
       {/if}
 
@@ -1997,6 +2057,26 @@
   }
   .scope-nets,
   .scope-buttons,
+  .panel-edit {
+    margin-top: 0.5rem;
+  }
+  .panel .note {
+    font-size: 0.85rem;
+    margin: 0.5rem 0;
+  }
+  .panel-labels {
+    list-style: none;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    display: grid;
+    gap: 0.25rem;
+  }
+  .panel-labels label {
+    display: grid;
+    grid-template-columns: 5rem 1fr;
+    gap: 0.5rem;
+    align-items: center;
+  }
   .scope-controls {
     display: flex;
     flex-wrap: wrap;
