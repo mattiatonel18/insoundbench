@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The front panel: a box with a knob for each potentiometer, a switch for each switch and a
-   * button for each pushbutton, each with its name under it. The controls are placed by
+   * The front panel: a box with a knob for each potentiometer, a switch for each switch, a
+   * button for each pushbutton and a light for each LED, each with its name under it. The controls are placed by
    * `layoutPanel`; the values are the live parameters of the parts, changed through `onchange`.
    */
   import type { PanelControl } from './panel';
@@ -21,9 +21,11 @@
     controls: PanelControl[];
     onchange: (component: string, param: string, value: number | boolean) => void;
     labels: { title: string; on: string; off: string; press: string };
+    /** Brightness 0 to 1 of each LED, by component. A missing one is dark. */
+    levels?: Record<string, number>;
   }
 
-  let { controls, onchange, labels }: Props = $props();
+  let { controls, onchange, labels, levels = {} }: Props = $props();
 
   const layout = $derived(layoutPanel(controls));
 
@@ -123,6 +125,15 @@
         </g>
         <text y="44" class="name">{control.component}</text>
         <text y="58" class="value">{on ? labels.on : labels.off}</text>
+      {:else if control.kind === 'led'}
+        {@const level = levels[control.component] ?? 0}
+        <g role="img" aria-label="{control.component}: {level > 0.05 ? labels.on : labels.off}">
+          <circle r="22" class="led-halo" style:opacity={level * 0.6} />
+          <circle r="12" class="led-lens" />
+          <circle r="12" class="led-glow" style:opacity={level} />
+        </g>
+        <text y="44" class="name">{control.component}</text>
+        <text y="58" class="value">{level > 0.05 ? labels.on : labels.off}</text>
       {:else}
         {@const pressed = control.value === true}
         <g
@@ -176,6 +187,20 @@
   }
   .hit {
     fill: transparent;
+  }
+  .led-lens {
+    fill: color-mix(in srgb, var(--led, #e5484d) 25%, var(--paper));
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .led-glow {
+    fill: var(--led, #e5484d);
+    transition: opacity 0.15s linear;
+  }
+  .led-halo {
+    fill: var(--led, #e5484d);
+    filter: blur(4px);
+    transition: opacity 0.15s linear;
   }
   .track {
     fill: none;

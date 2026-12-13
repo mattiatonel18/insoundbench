@@ -317,3 +317,28 @@ describe('pnjlim', () => {
     expect(pnjlim(5, 0, vt, vCrit)).toBeCloseTo(vt * Math.log(5 / vt), 12);
   });
 });
+
+describe('portCurrent', () => {
+  it('gives the current of a diode, as the drop on its series resistor says', () => {
+    const s = solverFor(seriesDiode(9, 470, D('D1', 'led')));
+    s.solveDc();
+    const viaResistor = (s.netVoltage('in') - s.netVoltage('d')) / 470;
+    expect(s.portCurrent('D1')).toBeCloseTo(viaResistor, 6);
+    expect(s.portCurrent('D1')).toBeGreaterThan(5e-3);
+  });
+
+  it('is negative (about -is) for a diode that is reversed', () => {
+    const s = solverFor(seriesDiode(-5, 1000, D('D1', 'silicon')));
+    s.solveDc();
+    expect(s.portCurrent('D1')).toBeLessThan(0);
+    expect(s.portCurrent('D1')).toBeGreaterThan(-1e-6);
+  });
+
+  it('refuses a component without a nonlinear part, and an unknown one', () => {
+    const s = solverFor(seriesDiode(9, 470, D('D1', 'led')));
+    s.solveDc();
+    expect(() => s.portCurrent('R1')).toThrow(RangeError);
+    expect(() => s.portCurrent('X9')).toThrow(CircuitError);
+    expect(() => s.portCurrent('D1', 1)).toThrow(RangeError);
+  });
+});

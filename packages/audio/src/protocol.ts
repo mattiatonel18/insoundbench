@@ -18,6 +18,11 @@ export interface LoadMessage {
   probes?: string[];
   inputScale?: number;
   outputScale?: number;
+  /**
+   * Components (diodes) whose forward current is averaged and sent with the `stats`, to light the
+   * LEDs of the panel.
+   */
+  lights?: string[];
 }
 
 /** Changes a parameter (a knob or a switch) of the circuit that is playing. */
@@ -68,6 +73,11 @@ export interface StatsReply {
   type: 'stats';
   failedSteps: number;
   totalSteps: number;
+  /**
+   * Mean forward current in amperes of each component of `LoadMessage.lights` since the last
+   * `stats` (a current that flows backwards counts as 0). Absent if there are none.
+   */
+  lights?: Record<string, number>;
 }
 
 /**

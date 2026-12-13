@@ -81,6 +81,12 @@ export const diode: ComponentPlugin = {
       min: 0.5,
       max: 10,
     },
+    {
+      id: 'panel',
+      label: 'Show on panel (LED only)',
+      kind: 'boolean',
+      default: true,
+    },
   ],
   symbol: {
     width: 40,

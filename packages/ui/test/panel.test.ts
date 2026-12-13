@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Editor, EditorController, addComponent, emptySchematic } from '../src/editor';
-import { panelControls } from '../src/panel';
+import { panelControls, panelLights } from '../src/panel';
 import { coreKinds } from '../src/core';
 
 describe('panelControls', () => {
@@ -34,6 +34,36 @@ describe('panelControls', () => {
     expect(panelControls(s)).toEqual([
       { component: 'SW1', kind: 'switch', param: 'thrown', value: true },
     ]);
+  });
+
+  describe('LED lights', () => {
+    const led = (params: Record<string, string | boolean> = {}) =>
+      addComponent(
+        emptySchematic,
+        coreKinds,
+        'core/diode',
+        { x: 0, y: 0 },
+        { params: { model: 'led', ...params } },
+      );
+    const modelDefault = (_type: string, param: string) =>
+      param === 'model' ? 'silicon' : param === 'panel' ? true : undefined;
+
+    it('shows an LED by default', () => {
+      expect(panelControls(led(), modelDefault)).toEqual([
+        { component: 'D1', kind: 'led', param: 'panel', value: false },
+      ]);
+      expect(panelLights(panelControls(led(), modelDefault))).toEqual(['D1']);
+    });
+
+    it('hides it when "show on panel" is off', () => {
+      expect(panelControls(led({ panel: false }), modelDefault)).toEqual([]);
+    });
+
+    it('has no light for other diodes', () => {
+      expect(panelControls(led({ model: 'silicon' }), modelDefault)).toEqual([]);
+      const plain = addComponent(emptySchematic, coreKinds, 'core/diode', { x: 0, y: 0 });
+      expect(panelControls(plain, modelDefault)).toEqual([]);
+    });
   });
 
   it('uses the default of the parameter when the value is not set', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import clipper from '../../../circuits/diode-clipper.json';
+import bypassLed from '../../../circuits/clipper-bypass-led.json';
 import lowpass from '../../../circuits/rc-lowpass.json';
 import volumeTone from '../../../circuits/volume-tone.json';
 import { panelControls } from '../src/panel';
@@ -88,7 +89,25 @@ describe('example circuits', () => {
     const file = parseFile(JSON.stringify(volumeTone));
     const opened = fromFile(file, coreKinds);
     expect(opened.redrawn).toBe(false);
-    expect(panelControls(opened.schematic).map((c) => c.component)).toEqual(['RV1', 'RV2']);
+    expect(panelControls(opened.schematic).map((c) => c.kind)).toEqual(['knob', 'knob']);
     expect(solveOperatingPoint(file.circuit).ok).toBe(true);
+  });
+});
+
+describe('clipper-bypass-led.json', () => {
+  it('opens as it was drawn, without issues, with the controls of a small pedal', () => {
+    const opened = fromFile(parseFile(JSON.stringify(bypassLed)), coreKinds);
+    expect(opened.redrawn).toBe(false);
+    const issues = analyze(opened.schematic, coreKinds).issues;
+    expect(issues).toEqual([]);
+    const defaults = (type: string, param: string) =>
+      type === 'core/diode' && param === 'model' ? 'silicon' : undefined;
+    // A knob, the two switches, then the light: whatever the parts are called.
+    expect(panelControls(opened.schematic, defaults).map((c) => c.kind)).toEqual([
+      'knob',
+      'switch',
+      'switch',
+      'led',
+    ]);
   });
 });
