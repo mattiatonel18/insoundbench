@@ -99,6 +99,66 @@ describe('EngineHost', () => {
     expect(stats[3]).toEqual({ type: 'stats', failedSteps: 0, totalSteps: 376 * 128 });
   });
 
+  describe('lights', () => {
+    const ledCircuit: CircuitDefinition = {
+      components: [
+        { id: 'V1', type: 'core/voltage-source', params: { voltage: 9 } },
+        { id: 'R1', type: 'core/resistor', params: { resistance: 1000 } },
+        { id: 'D1', type: 'core/diode', params: { model: 'led' } },
+      ],
+      nets: [
+        {
+          id: 'gnd',
+          pins: [
+            { component: 'V1', pin: 'minus' },
+            { component: 'D1', pin: 'cathode' },
+          ],
+        },
+        {
+          id: 'out',
+          pins: [
+            { component: 'V1', pin: 'plus' },
+            { component: 'R1', pin: 'a' },
+          ],
+        },
+        {
+          id: 'd',
+          pins: [
+            { component: 'R1', pin: 'b' },
+            { component: 'D1', pin: 'anode' },
+          ],
+        },
+      ],
+    };
+
+    it('sends the mean current of each light with the stats', () => {
+      const { host, replies } = setup();
+      host.handle(load({ circuit: ledCircuit, lights: ['D1'] }));
+      run(host, 100);
+      const stats = replies.filter((r) => r.type === 'stats');
+      const lights = stats[0] !== undefined && stats[0].type === 'stats' ? stats[0].lights : null;
+      expect(lights !== null && lights !== undefined).toBe(true);
+      const amps = lights!['D1']!;
+      expect(amps > 5e-3 && amps < 8.5e-3).toBe(true);
+    });
+
+    it('sends no lights when there are none', () => {
+      const { host, replies } = setup();
+      host.handle(load());
+      run(host, 100);
+      expect(replies.some((r) => r.type === 'stats' && r.lights !== undefined)).toBe(false);
+    });
+
+    it('refuses a light that is not a component', () => {
+      const { host, replies } = setup();
+      host.handle(load({ lights: ['D9'] }));
+      expect(host.playing).toBe(false);
+      const reply = replies[0];
+      expect(reply?.type).toBe('error');
+      expect(reply?.type === 'error' ? reply.code : '').toBe('unknown-component');
+    });
+  });
+
   it('changes a parameter while playing', () => {
     const { host } = setup();
     host.handle(load());

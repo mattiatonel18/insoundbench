@@ -105,6 +105,10 @@ The plot is measured at 96 kHz, twice the rate of the sound, so it can go past 2
 
 Wires do not follow a moved component unless they are selected with it (a wire that goes out of the selection stays where it was, and the check shows the pin as unconnected); rotating, mirroring and copying a group is not possible yet. The sound plays the net named `out` (see `docs/audio-engine.md`).
 
+## LED lights
+
+A diode of type **led** has a light on the front panel, under the name of the part. It glows with the current of the LED, averaged four times a second while the sound plays (dark at about 20 µA, full at about 10 mA, on a log scale), so an LED driven by the signal shows its mean level, not its flicker. The **Show on panel (LED only)** property of the diode is on by default; turn it off for an LED you do not want on the panel. Changing it while the sound plays restarts the sound, like any other property that is not a knob or a switch. The light is dark when the sound is not playing.
+
 ## True bypass
 
 The **Change-over switch** (`core/switch-spdt`, `SW`) joins its common pin `C` to `A`, or to `B` when thrown. Put it after the input to send the signal through the pedal or straight to the output, and use a second one (moved together with the first by hand, or one per pole) at the output. Its **Thrown** parameter is live and appears on the front panel as a switch.

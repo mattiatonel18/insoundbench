@@ -731,6 +731,32 @@ export class CircuitSolver {
     return this.ws.x[this.ws.n + inst.vsBase + index]!;
   }
 
+  /**
+   * Current of an output of the nonlinear part of a component (such as a diode, from anode to
+   * cathode), in amperes, from the last solve. It allocates memory: use it a few times per
+   * second (to light an LED), not at every sample.
+   */
+  portCurrent(componentId: string, output = 0): number {
+    const inst = this.getInstance(componentId);
+    const ports = inst.plugin.model.ports;
+    if (
+      ports === undefined ||
+      !Number.isInteger(output) ||
+      output < 0 ||
+      output >= ports.outputs.length
+    ) {
+      throw new RangeError(`Component ${componentId} has no nonlinear output with index ${output}`);
+    }
+    const ws = this.ws;
+    const v = Float64Array.from(
+      ports.controls,
+      (c) => nodeVoltage(ws.x, pinNode(inst, c.plus)) - nodeVoltage(ws.x, pinNode(inst, c.minus)),
+    );
+    const i = new Float64Array(ports.outputs.length);
+    ports.evaluate(new InstanceCtx(inst, ws), v, i, new Float64Array(i.length * v.length));
+    return i[output]!;
+  }
+
   /** Changes a parameter. The circuit is not recompiled; the matrix is rebuilt at the next solve. */
   setParam(componentId: string, paramId: string, value: ParamValue): void {
     const inst = this.getInstance(componentId);

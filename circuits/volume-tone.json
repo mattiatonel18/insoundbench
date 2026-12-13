@@ -13,11 +13,11 @@
         "type": "core/audio-input"
       },
       {
-        "id": "RV1",
+        "id": "VOL",
         "type": "core/potentiometer",
         "params": {
           "resistance": 100000,
-          "position": 0.8,
+          "position": 0.63,
           "taper": "log"
         }
       },
@@ -36,11 +36,11 @@
         }
       },
       {
-        "id": "RV2",
+        "id": "TONE",
         "type": "core/potentiometer",
         "params": {
           "resistance": 100000,
-          "position": 0.5
+          "position": 0.68
         }
       },
       {
@@ -57,7 +57,7 @@
             "pin": "plus"
           },
           {
-            "component": "RV1",
+            "component": "VOL",
             "pin": "b"
           }
         ]
@@ -70,11 +70,11 @@
             "pin": "minus"
           },
           {
-            "component": "RV1",
+            "component": "VOL",
             "pin": "a"
           },
           {
-            "component": "RV2",
+            "component": "TONE",
             "pin": "b"
           }
         ]
@@ -83,7 +83,7 @@
         "id": "vol",
         "pins": [
           {
-            "component": "RV1",
+            "component": "VOL",
             "pin": "w"
           },
           {
@@ -117,11 +117,11 @@
             "pin": "b"
           },
           {
-            "component": "RV2",
+            "component": "TONE",
             "pin": "a"
           },
           {
-            "component": "RV2",
+            "component": "TONE",
             "pin": "w"
           }
         ]
@@ -136,7 +136,7 @@
           "y": 60,
           "rotation": 0
         },
-        "RV1": {
+        "VOL": {
           "x": 240,
           "y": 60,
           "rotation": 0
@@ -151,7 +151,7 @@
           "y": 65,
           "rotation": 0
         },
-        "RV2": {
+        "TONE": {
           "x": 840,
           "y": 60,
           "rotation": 0

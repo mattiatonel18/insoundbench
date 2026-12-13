@@ -14,7 +14,7 @@ export class AudioStartError extends Error {
 
 export interface SessionEvents {
   /** Steps that did not converge, out of the total, while playing. */
-  onStats(failedSteps: number, totalSteps: number): void;
+  onStats(failedSteps: number, totalSteps: number, lights?: Record<string, number>): void;
   /** An error after the start (for example a parameter the engine refused). */
   onError(code: string, message: string): void;
   /** A frame of the probed nets (see `setProbes`): the samples follow the previous frame. */
@@ -173,7 +173,7 @@ export class AudioSession {
             reject(new AudioStartError(message.code, message.message));
           } else if (message.type === 'error') events.onError(message.code, message.message);
           else if (message.type === 'stats')
-            events.onStats(message.failedSteps, message.totalSteps);
+            events.onStats(message.failedSteps, message.totalSteps, message.lights);
           else if (message.type === 'scope')
             events.onScope?.(message.nets, message.startSample, message.data);
         };

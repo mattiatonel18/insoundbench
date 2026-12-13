@@ -22,7 +22,8 @@
   } from './audioSession';
   import { findPorts } from './ports';
   import Panel from './Panel.svelte';
-  import { panelControls } from './panel';
+  import { panelControls, panelLights } from './panel';
+  import { ledBrightness } from './led';
   import { diffCircuits } from './live';
   import {
     ScopeBuffer,
@@ -224,6 +225,8 @@
   let oversampling = $state<Oversampling>(2);
   let audioMessage = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
   let failedSteps = $state(0);
+  // Brightness 0 to 1 of the LEDs of the panel, from the currents the engine reports.
+  let ledLevels = $state<Record<string, number>>({});
   let totalSteps = $state(0);
   let inputGain = $state(1);
   let volume = $state(0.5);
@@ -323,6 +326,8 @@
       audioMessage = { kind: 'error', text: t('audio.error.no-file') };
       return;
     }
+    const lights = panelLights(view.controls);
+    ledLevels = {};
     starting = true;
     audioMessage = null;
     failedSteps = 0;
@@ -336,15 +341,21 @@
             oversampling,
             inputScale: inputGain,
             outputScale: volume,
+            ...(lights.length === 0 ? {} : { lights }),
             ...(ports.input === null ? {} : { input: ports.input }),
           },
           ...(source === undefined ? {} : { source }),
           outputDeviceId: outputDevice,
         },
         {
-          onStats(failed, total) {
+          onStats(failed, total, amps) {
             failedSteps = failed;
             totalSteps = total;
+            if (amps !== undefined) {
+              ledLevels = Object.fromEntries(
+                Object.entries(amps).map(([id, current]) => [id, ledBrightness(current)]),
+              );
+            }
           },
           onError(code, message) {
             audioMessage = { kind: 'error', text: audioErrorText(code, message) };
@@ -1184,6 +1195,7 @@
           <h2>{t('panel.title')}</h2>
           <Panel
             controls={view.controls}
+            levels={playing ? ledLevels : {}}
             onchange={(component, param, value) => controller.setLiveParam(component, param, value)}
             labels={{
               title: t('panel.title'),

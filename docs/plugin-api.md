@@ -105,7 +105,7 @@ Available now (Phase 2):
 | --------------------- | --------------------------------- | ------------------------------------------------------------------- |
 | `core/resistor`       | `a`, `b`                          | `resistance` (1 mΩ to 1 TΩ, E24)                                    |
 | `core/capacitor`      | `a`, `b`                          | `capacitance` (1 fF to 1 F, E12)                                    |
-| `core/diode`          | `anode`, `cathode`                | `model` (silicon, germanium, led, custom), `is`, `n`                |
+| `core/diode`          | `anode`, `cathode`                | `model` (silicon, germanium, led, custom), `is`, `n`, `panel`       |
 | `core/opamp`          | `inp`, `inn`, `out`, `vcc`, `vee` | `gain` (1e5), `gbw` (1 MHz), `slew` (0.5 V/µs), `rout` (75 Ω)       |
 | `core/potentiometer`  | `a`, `w`, `b`                     | `resistance`, `position` (0-1, live), `taper` (linear, log, revlog) |
 | `core/switch`         | `a`, `b`                          | `closed` (live)                                                     |

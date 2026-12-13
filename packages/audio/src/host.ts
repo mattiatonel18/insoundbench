@@ -29,6 +29,10 @@ export class EngineHost {
   private engine: AudioEngine | null = null;
   private readonly registry: PluginRegistry;
   private readonly blocksPerStats: number;
+  /** Components whose current lights an LED, with the sum of the readings since the last stats. */
+  private lightIds: string[] = [];
+  private lightSums: number[] = [];
+  private lightReads = 0;
   private blocks = 0;
   /** Probe data collected for the frame being filled. */
   private frame: Float32Array[] = [];
@@ -70,7 +74,11 @@ export class EngineHost {
             ...(message.inputScale === undefined ? {} : { inputScale: message.inputScale }),
             ...(message.outputScale === undefined ? {} : { outputScale: message.outputScale }),
           });
+          for (const id of message.lights ?? []) engine.portCurrent(id); // throws if unknown
           this.engine = engine;
+          this.lightIds = [...(message.lights ?? [])];
+          this.lightSums = this.lightIds.map(() => 0);
+          this.lightReads = 0;
           this.blocks = 0;
           this.resetFrame();
           this.reply({ type: 'ready', latencySamples: engine.latencySamples });
@@ -131,15 +139,37 @@ export class EngineHost {
       this.collect(probes, first.length);
     }
     for (let c = 1; c < channels.length; c++) channels[c]!.set(first);
+    if (this.lightIds.length > 0) this.readLights(engine);
     if (++this.blocks >= this.blocksPerStats) {
       this.blocks = 0;
       this.reply({
         type: 'stats',
         failedSteps: engine.failedSteps,
         totalSteps: engine.totalSteps,
+        ...(this.lightIds.length > 0 ? { lights: this.takeLights() } : {}),
       });
     }
     return true;
+  }
+
+  /** Adds the current of each light, once per block: the mean over a stats period is what is shown. */
+  private readLights(engine: AudioEngine): void {
+    for (let i = 0; i < this.lightIds.length; i++) {
+      const amps = engine.portCurrent(this.lightIds[i]!);
+      if (Number.isFinite(amps) && amps > 0) this.lightSums[i] = this.lightSums[i]! + amps;
+    }
+    this.lightReads++;
+  }
+
+  private takeLights(): Record<string, number> {
+    const lights: Record<string, number> = {};
+    const reads = Math.max(1, this.lightReads);
+    this.lightIds.forEach((id, i) => {
+      lights[id] = this.lightSums[i]! / reads;
+      this.lightSums[i] = 0;
+    });
+    this.lightReads = 0;
+    return lights;
   }
 
   private resetFrame(): void {

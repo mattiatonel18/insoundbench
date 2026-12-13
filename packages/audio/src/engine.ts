@@ -125,6 +125,14 @@ export class AudioEngine {
   }
 
   /**
+   * Current of an output of the nonlinear part of a component (the current of a diode, from
+   * anode to cathode), in amperes, at the last step. It is for indicators, a few times a second.
+   */
+  portCurrent(component: string, output = 0): number {
+    return this.solver.portCurrent(component, output);
+  }
+
+  /**
    * Drives the audio input from a function of time (seconds) instead of from the blocks of
    * `process`, evaluated at every simulation step: the circuit then gets the exact signal, without
    * the straight line that joins the audio samples (which lowers the highs of the input a little:
