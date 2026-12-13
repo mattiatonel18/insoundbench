@@ -109,6 +109,7 @@ Available now (Phase 2):
 | `core/opamp`          | `inp`, `inn`, `out`, `vcc`, `vee` | `gain` (1e5), `gbw` (1 MHz), `slew` (0.5 V/µs), `rout` (75 Ω)       |
 | `core/potentiometer`  | `a`, `w`, `b`                     | `resistance`, `position` (0-1, live), `taper` (linear, log, revlog) |
 | `core/switch`         | `a`, `b`                          | `closed` (live)                                                     |
+| `core/switch-spdt`    | `c`, `a`, `b`                     | `thrown` (live): `c` joins `a`, or `b` when true                    |
 | `core/pushbutton`     | `a`, `b`                          | `pressed` (live)                                                    |
 | `core/voltage-source` | `plus`, `minus`                   | `voltage` (default 9 V)                                             |
 | `core/current-source` | `plus`, `minus`                   | `current`                                                           |

@@ -13,6 +13,7 @@ const PANEL_PARAMS: Readonly<
 > = {
   'core/potentiometer': { kind: 'knob', param: 'position', fallback: 0.5 },
   'core/switch': { kind: 'switch', param: 'closed', fallback: false },
+  'core/switch-spdt': { kind: 'switch', param: 'thrown', fallback: false },
   'core/pushbutton': { kind: 'button', param: 'pressed', fallback: false },
 };
 

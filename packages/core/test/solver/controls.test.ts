@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  changeoverSwitch,
   corePlugins,
   potentiometer,
   pushbutton,
@@ -253,5 +254,53 @@ describe('open contacts', () => {
   it('a closed one lets everything through', () => {
     expect(behind('core/switch', { closed: true })).toBeCloseTo(1, 6);
     expect(behind('core/pushbutton', { pressed: true })).toBeCloseTo(1, 6);
+  });
+});
+
+describe('core/switch-spdt', () => {
+  /** 9 V into the common pin; a load of 1 k on each throw: only the joined one is fed. */
+  const circuit = (thrown: boolean): CircuitDefinition => ({
+    components: [
+      V('V1', 9),
+      { id: 'S1', type: 'core/switch-spdt', params: { thrown } },
+      R('RA', 1000),
+      R('RB', 1000),
+    ],
+    nets: [
+      net('gnd', 'V1.minus', 'RA.b', 'RB.b'),
+      net('in', 'V1.plus', 'S1.c'),
+      net('x', 'S1.a', 'RA.a'),
+      net('y', 'S1.b', 'RB.a'),
+    ],
+  });
+
+  it('joins the common pin to a, or to b when thrown', () => {
+    const rest = solverFor(circuit(false));
+    rest.solveDc();
+    expect(rest.netVoltage('x')).toBeGreaterThan(8.99);
+    expect(Math.abs(rest.netVoltage('y'))).toBeLessThan(1e-6);
+    const thrown = solverFor(circuit(true));
+    thrown.solveDc();
+    expect(thrown.netVoltage('y')).toBeGreaterThan(8.99);
+    expect(Math.abs(thrown.netVoltage('x'))).toBeLessThan(1e-6);
+  });
+
+  it('can change while running', () => {
+    const s = solverFor(circuit(false));
+    s.solveDc();
+    s.setParam('S1', 'thrown', true);
+    s.step();
+    expect(s.netVoltage('y')).toBeGreaterThan(8.99);
+    expect(Math.abs(s.netVoltage('x'))).toBeLessThan(1e-6);
+  });
+
+  it('moves the blade with the parameter and keeps its pins', () => {
+    const up = changeoverSwitch.symbol.dynamic!(() => false);
+    const down = changeoverSwitch.symbol.dynamic!((p) => p === 'thrown');
+    expect(up).toContain('M10 20L30 10');
+    expect(down).toContain('M10 20L30 30');
+    expect(changeoverSwitch.symbol.pins['c']).toEqual({ x: 0, y: 20 });
+    expect(changeoverSwitch.symbol.pins['a']).toEqual({ x: 40, y: 10 });
+    expect(changeoverSwitch.symbol.pins['b']).toEqual({ x: 40, y: 30 });
   });
 });

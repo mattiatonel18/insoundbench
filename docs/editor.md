@@ -56,7 +56,7 @@ The editor recomputes the connections after every change and lists problems: no 
 
 ## Front panel
 
-The **Controls** section is the front panel of the circuit, drawn as a box: a **knob** for each potentiometer, a **switch** for each switch and a **button** for each pushbutton, each with its name under it (the name of the component: rename it to `Drive` or `Tone`, see below) and its value (the position in %, On/Off). They are placed automatically, three in a row: the knobs first, then the switches and the buttons.
+The **Controls** section is the front panel of the circuit, drawn as a box: a **knob** for each potentiometer, a **switch** for each switch (or change-over switch) and a **button** for each pushbutton, each with its name under it (the name of the component: rename it to `Drive` or `Tone`, see below) and its value (the position in %, On/Off). They are placed automatically, three in a row: the knobs first, then the switches and the buttons.
 
 - **Knob**: drag it up or down (200 pixels are the whole range), or focus it and use the arrow keys (1 %, with `Shift` 10 %), `PageUp` / `PageDown` (10 %), `Home` and `End`.
 - **Switch**: click it, or `Space` / `Enter` when it has the focus.
@@ -104,3 +104,7 @@ The plot is measured at 96 kHz, twice the rate of the sound, so it can go past 2
 ## Not yet
 
 Wires do not follow a moved component unless they are selected with it (a wire that goes out of the selection stays where it was, and the check shows the pin as unconnected); rotating, mirroring and copying a group is not possible yet. The sound plays the net named `out` (see `docs/audio-engine.md`).
+
+## True bypass
+
+The **Change-over switch** (`core/switch-spdt`, `SW`) joins its common pin `C` to `A`, or to `B` when thrown. Put it after the input to send the signal through the pedal or straight to the output, and use a second one (moved together with the first by hand, or one per pole) at the output. Its **Thrown** parameter is live and appears on the front panel as a switch.
