@@ -58,6 +58,8 @@ The editor recomputes the connections after every change and lists problems: no 
 
 The **Controls** section is the front panel of the circuit, drawn as a box: a **knob** for each potentiometer, a **switch** for each switch (or change-over switch) and a **button** for each pushbutton, each with its name under it (the name of the component: rename it to `Drive` or `Tone`, see below) and its value (the position in %, On/Off). They are placed automatically, three in a row: the knobs first, then the switches and the buttons.
 
+**Edit panel** changes how the panel looks, and the file keeps it. In this mode a control is moved instead of used: drag it (it snaps to a grid), or focus it and use the arrow keys (`Shift` for bigger steps). A text box for each control sets the name shown under it (blank: the name of the component). **Automatic placement** puts every control back in its slot. The panel grows to hold what you place outside it. A control you do not touch stays automatic, so adding a part later still finds its place. Renaming a component keeps its label and place; a label that was the old name follows the new one.
+
 - **Knob**: drag it up or down (200 pixels are the whole range), or focus it and use the arrow keys (1 %, with `Shift` 10 %), `PageUp` / `PageDown` (10 %), `Home` and `End`.
 - **Switch**: click it, or `Space` / `Enter` when it has the focus.
 - **Button**: held while pressed with the mouse, or with `Space` / `Enter`.

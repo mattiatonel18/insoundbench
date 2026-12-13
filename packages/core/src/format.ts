@@ -131,7 +131,12 @@ export interface ButtonControl extends PanelControlBase {
   kind: 'button';
 }
 
-export type PanelControl = KnobControl | SwitchControl | ButtonControl;
+/** A light that shows the current of an LED (the target is the `panel` parameter of the diode). */
+export interface LedControl extends PanelControlBase {
+  kind: 'led';
+}
+
+export type PanelControl = KnobControl | SwitchControl | ButtonControl | LedControl;
 
 export interface DefinitionLayout {
   /** Placement by component id. */

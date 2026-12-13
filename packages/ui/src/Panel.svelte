@@ -5,7 +5,7 @@
    * `layoutPanel`; the values are the live parameters of the parts, changed through `onchange`.
    */
   import type { PanelControl } from './panel';
-  import { layoutPanel } from './panelLayout';
+  import { layoutPanel, snapPosition } from './panelLayout';
   import {
     KNOB_MAX_ANGLE,
     KNOB_MIN_ANGLE,
@@ -23,9 +23,69 @@
     labels: { title: string; on: string; off: string; press: string };
     /** Brightness 0 to 1 of each LED, by component. A missing one is dark. */
     levels?: Record<string, number>;
+    /** True while the controls are being moved: dragging a control moves it instead of turning it. */
+    editing?: boolean;
+    /** A control was moved to a new centre (panel units, on the grid). */
+    onmove?: (component: string, position: { x: number; y: number }) => void;
+    /** Text for the handles of the controls in editing mode: `Move {name}`. */
+    moveLabel?: (name: string) => string;
   }
 
-  let { controls, onchange, labels, levels = {} }: Props = $props();
+  let {
+    controls,
+    onchange,
+    labels,
+    levels = {},
+    editing = false,
+    onmove,
+    moveLabel = (name: string) => name,
+  }: Props = $props();
+
+  const nameOf = (control: PanelControl): string => control.label ?? control.component;
+
+  let svg = $state<SVGSVGElement | null>(null);
+  /** The control being moved, with the gap between the pointer and its centre. */
+  let moving = $state<{ component: string; dx: number; dy: number } | null>(null);
+
+  /** Where the pointer is, in panel units. */
+  function panelPoint(event: PointerEvent): { x: number; y: number } | null {
+    const matrix = svg?.getScreenCTM();
+    if (svg === null || matrix === null || matrix === undefined) return null;
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const at = point.matrixTransform(matrix.inverse());
+    return { x: at.x, y: at.y };
+  }
+
+  function moveDown(event: PointerEvent, component: string, centre: { x: number; y: number }) {
+    const at = panelPoint(event);
+    if (at === null) return;
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    moving = { component, dx: centre.x - at.x, dy: centre.y - at.y };
+  }
+
+  function moveMove(event: PointerEvent, component: string) {
+    if (moving === null || moving.component !== component) return;
+    const at = panelPoint(event);
+    if (at === null) return;
+    const next = snapPosition(at.x + moving.dx, at.y + moving.dy);
+    onmove?.(component, next);
+  }
+
+  function moveKey(event: KeyboardEvent, component: string, centre: { x: number; y: number }) {
+    const step = event.shiftKey ? 32 : 8;
+    const delta: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const d = delta[event.key];
+    if (d === undefined) return;
+    event.preventDefault();
+    onmove?.(component, snapPosition(centre.x + d[0], centre.y + d[1]));
+  }
 
   const layout = $derived(layoutPanel(controls));
 
@@ -69,7 +129,9 @@
 </script>
 
 <svg
+  bind:this={svg}
   class="panel-box"
+  class:editing
   viewBox="0 0 {layout.width} {layout.height}"
   role="group"
   aria-label={labels.title}
@@ -87,7 +149,7 @@
           class="control knob"
           role="slider"
           tabindex="0"
-          aria-label={control.component}
+          aria-label={nameOf(control)}
           aria-valuemin="0"
           aria-valuemax="100"
           aria-valuenow={Math.round(value * 100)}
@@ -106,7 +168,7 @@
           <circle r="27" class="body" />
           <line x1={root.x} y1={root.y} x2={tip.x} y2={tip.y} class="pointer" />
         </g>
-        <text y="44" class="name">{control.component}</text>
+        <text y="44" class="name">{nameOf(control)}</text>
         <text y="58" class="value">{percent(value)}</text>
       {:else if control.kind === 'switch'}
         {@const on = control.value === true}
@@ -114,7 +176,7 @@
           class="control"
           role="switch"
           tabindex="0"
-          aria-label={control.component}
+          aria-label={nameOf(control)}
           aria-checked={on}
           onclick={() => onchange(control.component, control.param, !on)}
           onkeydown={(event) => toggleKey(event, control)}
@@ -123,16 +185,16 @@
           <rect x="-22" y="-11" width="44" height="22" rx="11" class="slot" class:on />
           <circle cx={on ? 11 : -11} cy="0" r="8" class="thumb" />
         </g>
-        <text y="44" class="name">{control.component}</text>
+        <text y="44" class="name">{nameOf(control)}</text>
         <text y="58" class="value">{on ? labels.on : labels.off}</text>
       {:else if control.kind === 'led'}
         {@const level = levels[control.component] ?? 0}
-        <g role="img" aria-label="{control.component}: {level > 0.05 ? labels.on : labels.off}">
+        <g role="img" aria-label="{nameOf(control)}: {level > 0.05 ? labels.on : labels.off}">
           <circle r="22" class="led-halo" style:opacity={level * 0.6} />
           <circle r="12" class="led-lens" />
           <circle r="12" class="led-glow" style:opacity={level} />
         </g>
-        <text y="44" class="name">{control.component}</text>
+        <text y="44" class="name">{nameOf(control)}</text>
         <text y="58" class="value">{level > 0.05 ? labels.on : labels.off}</text>
       {:else}
         {@const pressed = control.value === true}
@@ -140,7 +202,7 @@
           class="control"
           role="button"
           tabindex="0"
-          aria-label={control.component}
+          aria-label={nameOf(control)}
           aria-pressed={pressed}
           onpointerdown={() => onchange(control.component, control.param, true)}
           onpointerup={() => onchange(control.component, control.param, false)}
@@ -151,8 +213,27 @@
           <circle r="30" class="hit" />
           <circle r="18" class="cap" class:pressed />
         </g>
-        <text y="44" class="name">{control.component}</text>
+        <text y="44" class="name">{nameOf(control)}</text>
         <text y="58" class="value">{labels.press}</text>
+      {/if}
+      {#if editing}
+        <rect
+          x="-46"
+          y="-44"
+          width="92"
+          height="112"
+          rx="8"
+          class="mover"
+          class:dragging={moving?.component === control.component}
+          role="button"
+          tabindex="0"
+          aria-label={moveLabel(nameOf(control))}
+          onpointerdown={(event) => moveDown(event, control.component, item)}
+          onpointermove={(event) => moveMove(event, control.component)}
+          onpointerup={() => (moving = null)}
+          onpointercancel={() => (moving = null)}
+          onkeydown={(event) => moveKey(event, control.component, item)}
+        />
       {/if}
     </g>
   {/each}
@@ -171,6 +252,22 @@
     fill: color-mix(in srgb, var(--ink) 6%, var(--paper));
     stroke: var(--grid);
     stroke-width: 2;
+  }
+  .mover {
+    fill: transparent;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+    cursor: move;
+    outline: none;
+  }
+  .mover:focus-visible,
+  .mover.dragging {
+    fill: color-mix(in srgb, var(--accent) 12%, transparent);
+    stroke-width: 2.5;
+  }
+  .editing .control {
+    pointer-events: none;
   }
   .control {
     cursor: pointer;
