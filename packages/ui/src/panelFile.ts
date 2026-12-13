@@ -84,12 +84,17 @@ export function panelForFile(
   return { ...previous, controls: [...kept, ...own] };
 }
 
+/** The settings without the one of `component`. */
+function without(settings: PanelSettings, component: string): PanelSettings {
+  return Object.fromEntries(Object.entries(settings).filter(([key]) => key !== component));
+}
+
 function withSetting(
   settings: PanelSettings,
   component: string,
   setting: PanelSetting,
 ): PanelSettings {
-  const { [component]: _old, ...rest } = settings;
+  const rest = without(settings, component);
   return setting.label === undefined && setting.position === undefined
     ? rest
     : { ...rest, [component]: setting };
@@ -129,7 +134,7 @@ export function resetPositions(settings: PanelSettings): PanelSettings {
 export function renameSetting(settings: PanelSettings, from: string, to: string): PanelSettings {
   const setting = settings[from];
   if (setting === undefined || from === to) return settings;
-  const { [from]: _gone, ...rest } = settings;
+  const rest = without(settings, from);
   const { label, position } = setting;
   return withSetting(rest, to, {
     ...(label === undefined || label === from ? {} : { label }),
