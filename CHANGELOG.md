@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 - Rename components (`Drive` instead of `P1`) from the Name field; the name is shown in the schematic, the results and the front panel.
+- Graphical front panel: knobs, switches and buttons drawn in a box, placed automatically, with the name and the value under each control.
 
 ## [0.4.10.1]
 

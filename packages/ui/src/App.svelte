@@ -21,6 +21,7 @@
     type AudioDevice,
   } from './audioSession';
   import { findPorts } from './ports';
+  import Panel from './Panel.svelte';
   import { panelControls } from './panel';
   import { diffCircuits } from './live';
   import {
@@ -1181,46 +1182,16 @@
       {#if view.controls.length > 0}
         <section class="panel">
           <h2>{t('panel.title')}</h2>
-          {#each view.controls as control (control.component)}
-            <div class="control">
-              <span class="name">{control.component}</span>
-              {#if control.kind === 'knob'}
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  aria-label={control.component}
-                  value={control.value}
-                  oninput={(event) =>
-                    controller.setLiveParam(
-                      control.component,
-                      control.param,
-                      Number(event.currentTarget.value),
-                    )}
-                />
-                <output>{Math.round(Number(control.value) * 100)}%</output>
-              {:else if control.kind === 'switch'}
-                <label class="inline">
-                  <input
-                    type="checkbox"
-                    checked={control.value === true}
-                    onchange={(event) =>
-                      controller.setLiveParam(control.component, control.param, event.currentTarget.checked)}
-                  />
-                  <span>{control.value === true ? t('panel.on') : t('panel.off')}</span>
-                </label>
-              {:else}
-                <button
-                  type="button"
-                  onpointerdown={() => controller.setLiveParam(control.component, control.param, true)}
-                  onpointerup={() => controller.setLiveParam(control.component, control.param, false)}
-                  onpointerleave={() => controller.setLiveParam(control.component, control.param, false)}
-                  >{t('panel.press')}</button
-                >
-              {/if}
-            </div>
-          {/each}
+          <Panel
+            controls={view.controls}
+            onchange={(component, param, value) => controller.setLiveParam(component, param, value)}
+            labels={{
+              title: t('panel.title'),
+              on: t('panel.on'),
+              off: t('panel.off'),
+              press: t('panel.press'),
+            }}
+          />
         </section>
       {/if}
 
@@ -1956,16 +1927,6 @@
     color: var(--error);
   }
 
-  .panel .control {
-    display: flex;
-    gap: 0.6rem;
-    align-items: center;
-    margin: 0.3rem 0;
-  }
-  .panel .control .name {
-    min-width: 3rem;
-    font-weight: 600;
-  }
   .guitar {
     display: flex;
     flex-wrap: wrap;
