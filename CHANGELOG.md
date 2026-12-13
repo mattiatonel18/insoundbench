@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Graphical front panel: knobs, switches and buttons drawn in a box, placed automatically, with the name and the value under each control.
 - Change-over switch (core/switch-spdt) for true bypass: its live thrown parameter appears on the front panel as a switch.
 - LED lights on the front panel: an LED glows with its current, and its new "Show on panel" property (on by default) can hide it.
+- Example circuit clipper-bypass-led.json: a diode clipper with a bypass switch and a status LED.
 
 ## [0.4.10.1]
 

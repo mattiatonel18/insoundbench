@@ -1,0 +1,437 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "Clipper with bypass and LED",
+    "description": "A diode clipper (R1 into two antiparallel silicon diodes, RV1 sets the level) with a bypass switch and a status LED. Bypass picks the clean signal or the clipped one; Status lights the LED. Flip both together, as one footswitch would. Raise the input level to hear the clipping.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "IN1",
+        "type": "core/audio-input"
+      },
+      {
+        "id": "R1",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 1000
+        }
+      },
+      {
+        "id": "D1",
+        "type": "core/diode"
+      },
+      {
+        "id": "D2",
+        "type": "core/diode"
+      },
+      {
+        "id": "RV1",
+        "type": "core/potentiometer",
+        "params": {
+          "resistance": 100000,
+          "position": 0.8,
+          "taper": "log"
+        }
+      },
+      {
+        "id": "Bypass",
+        "type": "core/switch-spdt",
+        "params": {
+          "thrown": true
+        }
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      },
+      {
+        "id": "V1",
+        "type": "core/voltage-source",
+        "params": {
+          "voltage": 9
+        }
+      },
+      {
+        "id": "Status",
+        "type": "core/switch-spdt",
+        "params": {
+          "thrown": true
+        }
+      },
+      {
+        "id": "R2",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 4700
+        }
+      },
+      {
+        "id": "LED1",
+        "type": "core/diode",
+        "params": {
+          "model": "led"
+        }
+      },
+      {
+        "id": "R3",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 100000
+        }
+      }
+    ],
+    "nets": [
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "plus"
+          },
+          {
+            "component": "R1",
+            "pin": "a"
+          },
+          {
+            "component": "Bypass",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "minus"
+          },
+          {
+            "component": "D1",
+            "pin": "cathode"
+          },
+          {
+            "component": "D2",
+            "pin": "anode"
+          },
+          {
+            "component": "RV1",
+            "pin": "a"
+          },
+          {
+            "component": "V1",
+            "pin": "minus"
+          },
+          {
+            "component": "LED1",
+            "pin": "cathode"
+          },
+          {
+            "component": "R3",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "clip",
+        "pins": [
+          {
+            "component": "R1",
+            "pin": "b"
+          },
+          {
+            "component": "D1",
+            "pin": "anode"
+          },
+          {
+            "component": "D2",
+            "pin": "cathode"
+          },
+          {
+            "component": "RV1",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "fx",
+        "pins": [
+          {
+            "component": "RV1",
+            "pin": "w"
+          },
+          {
+            "component": "Bypass",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "Bypass",
+            "pin": "c"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      },
+      {
+        "id": "vcc",
+        "pins": [
+          {
+            "component": "V1",
+            "pin": "plus"
+          },
+          {
+            "component": "Status",
+            "pin": "c"
+          }
+        ]
+      },
+      {
+        "id": "idle",
+        "pins": [
+          {
+            "component": "Status",
+            "pin": "a"
+          },
+          {
+            "component": "R3",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "lamp",
+        "pins": [
+          {
+            "component": "Status",
+            "pin": "b"
+          },
+          {
+            "component": "R2",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "led",
+        "pins": [
+          {
+            "component": "R2",
+            "pin": "b"
+          },
+          {
+            "component": "LED1",
+            "pin": "anode"
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "IN1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "R1": {
+          "x": 240,
+          "y": 60,
+          "rotation": 0
+        },
+        "D1": {
+          "x": 440,
+          "y": 60,
+          "rotation": 0
+        },
+        "D2": {
+          "x": 640,
+          "y": 60,
+          "rotation": 0
+        },
+        "RV1": {
+          "x": 840,
+          "y": 60,
+          "rotation": 0
+        },
+        "Bypass": {
+          "x": 40,
+          "y": 200,
+          "rotation": 0
+        },
+        "OUT1": {
+          "x": 240,
+          "y": 200,
+          "rotation": 0
+        },
+        "V1": {
+          "x": 40,
+          "y": 340,
+          "rotation": 0
+        },
+        "Status": {
+          "x": 240,
+          "y": 340,
+          "rotation": 0
+        },
+        "R2": {
+          "x": 440,
+          "y": 340,
+          "rotation": 0
+        },
+        "LED1": {
+          "x": 640,
+          "y": 340,
+          "rotation": 0
+        },
+        "R3": {
+          "x": 840,
+          "y": 340,
+          "rotation": 0
+        }
+      },
+      "wires": [],
+      "labels": [
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "in",
+          "x": 240,
+          "y": 70
+        },
+        {
+          "name": "clip",
+          "x": 300,
+          "y": 70
+        },
+        {
+          "name": "clip",
+          "x": 440,
+          "y": 75
+        },
+        {
+          "name": "gnd",
+          "x": 480,
+          "y": 75
+        },
+        {
+          "name": "gnd",
+          "x": 640,
+          "y": 75
+        },
+        {
+          "name": "clip",
+          "x": 680,
+          "y": 75
+        },
+        {
+          "name": "clip",
+          "x": 900,
+          "y": 90
+        },
+        {
+          "name": "gnd",
+          "x": 840,
+          "y": 90
+        },
+        {
+          "name": "fx",
+          "x": 870,
+          "y": 60
+        },
+        {
+          "name": "out",
+          "x": 40,
+          "y": 220
+        },
+        {
+          "name": "in",
+          "x": 80,
+          "y": 210
+        },
+        {
+          "name": "fx",
+          "x": 80,
+          "y": 230
+        },
+        {
+          "name": "out",
+          "x": 240,
+          "y": 210
+        },
+        {
+          "name": "vcc",
+          "x": 60,
+          "y": 340
+        },
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 400
+        },
+        {
+          "name": "vcc",
+          "x": 240,
+          "y": 360
+        },
+        {
+          "name": "lamp",
+          "x": 280,
+          "y": 370
+        },
+        {
+          "name": "idle",
+          "x": 280,
+          "y": 350
+        },
+        {
+          "name": "lamp",
+          "x": 440,
+          "y": 350
+        },
+        {
+          "name": "led",
+          "x": 500,
+          "y": 350
+        },
+        {
+          "name": "led",
+          "x": 640,
+          "y": 355
+        },
+        {
+          "name": "gnd",
+          "x": 680,
+          "y": 355
+        },
+        {
+          "name": "idle",
+          "x": 840,
+          "y": 350
+        },
+        {
+          "name": "gnd",
+          "x": 900,
+          "y": 350
+        }
+      ]
+    }
+  }
+}
