@@ -78,6 +78,7 @@
     emptySchematic,
     isValidNetName,
     junctionPoints,
+    moveWithWires,
     pinPosition,
     type Point,
   } from './editor';
@@ -813,12 +814,15 @@
     );
   }
 
-  const hasSelectedComponent = $derived(state.count === 1 && state.selection?.kind === 'component');
-
-  /** Offset of the parts that are being dragged, and whether a part is selected. */
   const isSelected = (kind: string, id: string) => state.selected.has(`${kind}:${id}`);
-  const dragOffset = (kind: string, id: string) =>
-    state.drag !== null && isSelected(kind, id) ? state.drag : { dx: 0, dy: 0 };
+  // While a part is dragged the drawing is the one the move would make, with its wires stretched.
+  const drawn = $derived.by(() => {
+    void revision;
+    const d = state.drag;
+    return d === null
+      ? view.schematic
+      : moveWithWires(view.schematic, coreKinds, controller.selected, d.dx, d.dy);
+  });
 
   const selected = $derived.by(() => {
     const selection = state.selection;
@@ -962,10 +966,10 @@
       >
     </span>
     <span class="separator"></span>
-    <button type="button" disabled={!hasSelectedComponent} onclick={() => controller.rotateSelection()}
+    <button type="button" disabled={state.count === 0} onclick={() => controller.rotateSelection()}
       >{t('action.rotate')}</button
     >
-    <button type="button" disabled={!hasSelectedComponent} onclick={() => controller.mirrorSelection()}
+    <button type="button" disabled={state.count === 0} onclick={() => controller.mirrorSelection()}
       >{t('action.mirror')}</button
     >
     <button type="button" disabled={state.count === 0} onclick={() => controller.deleteSelection()}
@@ -1051,24 +1055,22 @@
           fill="url(#grid)"
         />
 
-        {#each view.schematic.wires as wire (wire.id)}
-          {@const move = dragOffset('wire', wire.id)}
+        {#each drawn.wires as wire (wire.id)}
           <line
-            x1={wire.a.x + move.dx}
-            y1={wire.a.y + move.dy}
-            x2={wire.b.x + move.dx}
-            y2={wire.b.y + move.dy}
+            x1={wire.a.x}
+            y1={wire.a.y}
+            x2={wire.b.x}
+            y2={wire.b.y}
             class="wire"
             class:selected={isSelected('wire', wire.id)}
           />
         {/each}
 
-        {#each view.schematic.components as c (c.id)}
+        {#each drawn.components as c (c.id)}
           {@const kind = coreKinds(c.type)}
           {@const plugin = pluginByType.get(c.type)}
           {#if kind && plugin}
-            {@const move = dragOffset('component', c.id)}
-            {@const pos = { ...c, x: c.x + move.dx, y: c.y + move.dy }}
+            {@const pos = c}
             {@const bounds = componentBounds(kind, pos)}
             <g class="component" class:selected={isSelected('component', c.id)}>
               <g transform={symbolTransform(pos, kind.width, kind.height)}>
@@ -1112,10 +1114,9 @@
           {/each}
         {/if}
 
-        {#each view.schematic.labels as label (label.id)}
-          {@const move = dragOffset('label', label.id)}
+        {#each drawn.labels as label (label.id)}
           <g
-            transform="translate({label.at.x + move.dx} {label.at.y + move.dy})"
+            transform="translate({label.at.x} {label.at.y})"
             class="label"
             class:selected={isSelected('label', label.id)}
           >

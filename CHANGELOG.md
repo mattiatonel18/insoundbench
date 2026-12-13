@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - LED lights on the front panel: an LED glows with its current, and its new "Show on panel" property (on by default) can hide it.
 - Example circuit clipper-bypass-led.json: a diode clipper with a bypass switch and a status LED.
 - Front panel editing: drag the controls and type the name under each one; the layout and the labels are saved in the file (panel.controls[], new led kind).
+- Rotate, mirror and copy/paste now work on a group of selected parts, around the centre of the group.
 
 ## [0.4.10.1]
 

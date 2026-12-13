@@ -54,7 +54,8 @@ const en = {
   'panel.title': 'Controls',
   'panel.edit': 'Edit panel',
   'panel.done': 'Done',
-  'panel.editHint': 'Drag a control (or use the arrow keys) to place it, and type the name to show under it.',
+  'panel.editHint':
+    'Drag a control (or use the arrow keys) to place it, and type the name to show under it.',
   'panel.move': 'Move {name}',
   'panel.resetPositions': 'Automatic placement',
   'panel.on': 'On',
@@ -164,7 +165,7 @@ const en = {
   'palette.title': 'Components',
   'canvas.label': 'Schematic',
   'hint.select':
-    'Click a part to select it, drag to move it. Drag on empty space to select an area (left to right: what is inside; right to left: what it touches), Shift+click adds or removes a part, Ctrl+A selects all, the arrows move the selection. R rotates, M mirrors (one part), Delete removes.',
+    'Click a part to select it, drag to move it. Drag on empty space to select an area (left to right: what is inside; right to left: what it touches), Shift+click adds or removes a part, Ctrl+A selects all, the arrows move the selection. R rotates, M mirrors (also a group), Ctrl+C / Ctrl+V copy and paste, Delete removes.',
   'hint.place': 'Click on the schematic to place the component. Esc stops.',
   'hint.wire': 'Click to start a wire, click again to continue. Double click or Esc to finish.',
   'hint.shortcuts':
@@ -286,7 +287,8 @@ const it: Record<MessageKey, string> = {
   'panel.title': 'Controlli',
   'panel.edit': 'Modifica pannello',
   'panel.done': 'Fine',
-  'panel.editHint': 'Trascina un controllo (o usa le frecce) per posizionarlo e scrivi il nome da mostrare sotto.',
+  'panel.editHint':
+    'Trascina un controllo (o usa le frecce) per posizionarlo e scrivi il nome da mostrare sotto.',
   'panel.move': 'Sposta {name}',
   'panel.resetPositions': 'Posizionamento automatico',
   'panel.on': 'Acceso',
@@ -402,7 +404,7 @@ const it: Record<MessageKey, string> = {
   'palette.title': 'Componenti',
   'canvas.label': 'Schema',
   'hint.select':
-    "Clicca un componente per selezionarlo, trascinalo per spostarlo. Trascina su uno spazio vuoto per selezionare un'area (da sinistra a destra: ciò che è dentro; da destra a sinistra: ciò che tocca), Maiusc+clic aggiunge o toglie un elemento, Ctrl+A seleziona tutto, le frecce spostano la selezione. R ruota, M specchia (un solo componente), Canc elimina.",
+    "Clicca un componente per selezionarlo, trascinalo per spostarlo. Trascina su uno spazio vuoto per selezionare un'area (da sinistra a destra: ciò che è dentro; da destra a sinistra: ciò che tocca), Maiusc+clic aggiunge o toglie un elemento, Ctrl+A seleziona tutto, le frecce spostano la selezione. R ruota, M specchia (anche un gruppo), Ctrl+C / Ctrl+V copia e incolla, Canc elimina.",
   'hint.place': 'Clicca sullo schema per posizionare il componente. Esc per fermarti.',
   'hint.wire':
     'Clicca per iniziare un filo, clicca ancora per continuare. Doppio clic o Esc per finire.',

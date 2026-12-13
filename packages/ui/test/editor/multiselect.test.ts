@@ -261,15 +261,14 @@ describe('with several parts selected', () => {
     expect(allItems(editor.schematic).length).toBe(4);
   });
 
-  it('does not rotate, mirror or copy a group', () => {
-    const { c } = setup();
-    c.setSelected([
-      { kind: 'component', id: 'R1' },
-      { kind: 'component', id: 'R2' },
-    ]);
-    expect(c.key({ key: 'r' })).toBe(false);
-    expect(c.key({ key: 'm' })).toBe(false);
-    expect(c.key({ key: 'c', ctrlKey: true })).toBe(false);
+  it('rotates, mirrors and copies a group (see group.test.ts for what they do)', () => {
+    const { editor, c } = setup();
+    c.selectAll();
+    expect(c.key({ key: 'r' })).toBe(true);
+    expect(c.key({ key: 'm' })).toBe(true);
+    expect(c.key({ key: 'c', ctrlKey: true })).toBe(true);
+    expect(c.key({ key: 'v', ctrlKey: true })).toBe(true);
+    expect(editor.schematic.components.length).toBe(4);
   });
 
   it('drops the parts that are deleted from the selection', () => {
