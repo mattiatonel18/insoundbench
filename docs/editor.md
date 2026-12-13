@@ -54,9 +54,15 @@ The editor recomputes the connections after every change and lists problems: no 
 - What the editor does not edit (`subcircuits`, `panel`, the layouts of subcircuits, the description and author of `meta`) is kept and written back unchanged.
 - A wire that touches no pin connects nothing and is not saved.
 
-## Controls
+## Front panel
 
-Each potentiometer, switch and pushbutton gets a control in the **Controls** section: a slider for the knob, a toggle, a button you hold. They change the live parameter of the part, also while the sound plays, and they are not steps of the undo history (a drag would fill it); the values are saved with the circuit. Undo skips them.
+The **Controls** section is the front panel of the circuit, drawn as a box: a **knob** for each potentiometer, a **switch** for each switch and a **button** for each pushbutton, each with its name under it (the name of the component: rename it to `Drive` or `Tone`, see below) and its value (the position in %, On/Off). They are placed automatically, three in a row: the knobs first, then the switches and the buttons.
+
+- **Knob**: drag it up or down (200 pixels are the whole range), or focus it and use the arrow keys (1 %, with `Shift` 10 %), `PageUp` / `PageDown` (10 %), `Home` and `End`.
+- **Switch**: click it, or `Space` / `Enter` when it has the focus.
+- **Button**: held while pressed with the mouse, or with `Space` / `Enter`.
+
+The controls change the live parameter of the part, also while the sound plays, and they are not steps of the undo history (a drag would fill it); the values are saved with the circuit. Undo skips them.
 
 ## DC operating point
 

@@ -1,0 +1,235 @@
+<script lang="ts">
+  /**
+   * The front panel: a box with a knob for each potentiometer, a switch for each switch and a
+   * button for each pushbutton, each with its name under it. The controls are placed by
+   * `layoutPanel`; the values are the live parameters of the parts, changed through `onchange`.
+   */
+  import type { PanelControl } from './panel';
+  import { layoutPanel } from './panelLayout';
+  import {
+    KNOB_MAX_ANGLE,
+    KNOB_MIN_ANGLE,
+    arcPath,
+    dragValue,
+    keyValue,
+    knobAngle,
+    percent,
+    polar,
+  } from './knob';
+
+  interface Props {
+    controls: PanelControl[];
+    onchange: (component: string, param: string, value: number | boolean) => void;
+    labels: { title: string; on: string; off: string; press: string };
+  }
+
+  let { controls, onchange, labels }: Props = $props();
+
+  const layout = $derived(layoutPanel(controls));
+
+  /** The knob being dragged, with where the drag started. */
+  let dragging = $state<{ component: string; startY: number; startValue: number } | null>(null);
+
+  function knobDown(event: PointerEvent, control: PanelControl) {
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    dragging = {
+      component: control.component,
+      startY: event.clientY,
+      startValue: Number(control.value),
+    };
+  }
+
+  function knobMove(event: PointerEvent, control: PanelControl) {
+    if (dragging === null || dragging.component !== control.component) return;
+    const dy = event.clientY - dragging.startY;
+    onchange(control.component, control.param, dragValue(dragging.startValue, dy));
+  }
+
+  function knobKey(event: KeyboardEvent, control: PanelControl) {
+    const next = keyValue(Number(control.value), event.key, event.shiftKey);
+    if (next === null) return;
+    event.preventDefault();
+    onchange(control.component, control.param, next);
+  }
+
+  function toggleKey(event: KeyboardEvent, control: PanelControl) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onchange(control.component, control.param, control.value !== true);
+  }
+
+  function buttonKey(event: KeyboardEvent, control: PanelControl, pressed: boolean) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (event.repeat) return;
+    onchange(control.component, control.param, pressed);
+  }
+</script>
+
+<svg
+  class="panel-box"
+  viewBox="0 0 {layout.width} {layout.height}"
+  role="group"
+  aria-label={labels.title}
+>
+  <rect x="1" y="1" width={layout.width - 2} height={layout.height - 2} rx="12" class="box" />
+  {#each layout.items as item (item.control.component)}
+    {@const control = item.control}
+    <g transform="translate({item.x} {item.y - 12})">
+      {#if control.kind === 'knob'}
+        {@const value = Number(control.value)}
+        {@const angle = knobAngle(value)}
+        {@const tip = polar(0, 0, 24, angle)}
+        {@const root = polar(0, 0, 9, angle)}
+        <g
+          class="control knob"
+          role="slider"
+          tabindex="0"
+          aria-label={control.component}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={Math.round(value * 100)}
+          aria-valuetext={percent(value)}
+          onpointerdown={(event) => knobDown(event, control)}
+          onpointermove={(event) => knobMove(event, control)}
+          onpointerup={() => (dragging = null)}
+          onpointercancel={() => (dragging = null)}
+          onkeydown={(event) => knobKey(event, control)}
+        >
+          <circle r="40" class="hit" />
+          <path d={arcPath(0, 0, 34, KNOB_MIN_ANGLE, KNOB_MAX_ANGLE)} class="track" />
+          {#if value > 0}
+            <path d={arcPath(0, 0, 34, KNOB_MIN_ANGLE, angle)} class="level" />
+          {/if}
+          <circle r="27" class="body" />
+          <line x1={root.x} y1={root.y} x2={tip.x} y2={tip.y} class="pointer" />
+        </g>
+        <text y="44" class="name">{control.component}</text>
+        <text y="58" class="value">{percent(value)}</text>
+      {:else if control.kind === 'switch'}
+        {@const on = control.value === true}
+        <g
+          class="control"
+          role="switch"
+          tabindex="0"
+          aria-label={control.component}
+          aria-checked={on}
+          onclick={() => onchange(control.component, control.param, !on)}
+          onkeydown={(event) => toggleKey(event, control)}
+        >
+          <rect x="-34" y="-30" width="68" height="60" class="hit" />
+          <rect x="-22" y="-11" width="44" height="22" rx="11" class="slot" class:on />
+          <circle cx={on ? 11 : -11} cy="0" r="8" class="thumb" />
+        </g>
+        <text y="44" class="name">{control.component}</text>
+        <text y="58" class="value">{on ? labels.on : labels.off}</text>
+      {:else}
+        {@const pressed = control.value === true}
+        <g
+          class="control"
+          role="button"
+          tabindex="0"
+          aria-label={control.component}
+          aria-pressed={pressed}
+          onpointerdown={() => onchange(control.component, control.param, true)}
+          onpointerup={() => onchange(control.component, control.param, false)}
+          onpointerleave={() => pressed && onchange(control.component, control.param, false)}
+          onkeydown={(event) => buttonKey(event, control, true)}
+          onkeyup={(event) => buttonKey(event, control, false)}
+        >
+          <circle r="30" class="hit" />
+          <circle r="18" class="cap" class:pressed />
+        </g>
+        <text y="44" class="name">{control.component}</text>
+        <text y="58" class="value">{labels.press}</text>
+      {/if}
+    </g>
+  {/each}
+</svg>
+
+<style>
+  .panel-box {
+    width: 100%;
+    max-width: 22rem;
+    height: auto;
+    touch-action: none;
+    user-select: none;
+    color: var(--ink);
+  }
+  .box {
+    fill: color-mix(in srgb, var(--ink) 6%, var(--paper));
+    stroke: var(--grid);
+    stroke-width: 2;
+  }
+  .control {
+    cursor: pointer;
+    outline: none;
+  }
+  .control:focus-visible .body,
+  .control:focus-visible .slot,
+  .control:focus-visible .cap {
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+  .knob {
+    cursor: ns-resize;
+  }
+  .hit {
+    fill: transparent;
+  }
+  .track {
+    fill: none;
+    stroke: var(--grid);
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+  .level {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+  .body {
+    fill: color-mix(in srgb, var(--ink) 14%, var(--paper));
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .pointer {
+    stroke: var(--ink);
+    stroke-width: 3.5;
+    stroke-linecap: round;
+  }
+  .slot {
+    fill: var(--grid);
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .slot.on {
+    fill: var(--accent);
+  }
+  .thumb {
+    fill: var(--paper);
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .cap {
+    fill: color-mix(in srgb, var(--ink) 14%, var(--paper));
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .cap.pressed {
+    fill: var(--accent);
+  }
+  .name {
+    fill: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    text-anchor: middle;
+  }
+  .value {
+    fill: var(--ink);
+    opacity: 0.7;
+    font-size: 11px;
+    text-anchor: middle;
+  }
+</style>
