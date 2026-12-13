@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.0] 2026-12-14
+Closes Phase 5 (front panel).
+
 ### Added
 - Rename components (`Drive` instead of `P1`) from the Name field; the name is shown in the schematic, the results and the front panel.
 - Graphical front panel: knobs, switches and buttons drawn in a box, placed automatically, with the name and the value under each control.
@@ -13,36 +16,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Example circuit clipper-bypass-led.json: a diode clipper with a bypass switch and a status LED.
 - Front panel editing: drag the controls and type the name under each one; the layout and the labels are saved in the file (panel.controls[], new led kind).
 
-## [0.4.10.1]
-
-Completes Phase 4.10 (Movement, selection in editor)
-
-### Added
-- Rename components (`Drive` instead of `P1`) from the Name field; the name is shown in the schematic, the results and the front panel.
-
-## [0.4.10.1]
+## [0.4.10.1] - 2026-12-13
 
 Completes Phase 4.10 (Movement, selection in editor)
 
 ### Added
 - Rename components (`Drive` instead of `P1`) from the Name field; the name is shown in the schematic, the results and the front panel.
 - Graphical front panel: knobs, switches and buttons drawn in a box, placed automatically, with the name and the value under each control.
-
-## [0.4.10.1]
-
-Completes Phase 4.10 (Movement, selection in editor)
-
-### Added
 - Zoom and pan of the editor: buttons, `+` / `-` / `0`, Ctrl+wheel or pinch at the pointer, Space+drag or middle button to move the view, and Fit.
 - Multiple selection in the editor: Shift+click, rubber band, Ctrl+A. Moving a selection together (components, wires, grounds and net labels), with the mouse or the arrow keys, and deleting it in one undo step. Left-to-right drags select fully enclosed parts; right-to-left drags select every part touched.
 - Grounds, net labels and wires can now be moved.
 
-## [0.4.10]
-
-Completes Phase 4 with all the little previous problems. 
+## [0.4.10] - 2026-12-13
+Phase 5.1 (measurement bench)
 
 ### Changed
-The op-amp model has an input stage that saturates and an integrator: the closed-loop gain and bandwidth do not change, but large signals are now slew-limited.
+- The op-amp model has an input stage that saturates and an integrator: the closed-loop gain and bandwidth do not change, but large signals are now slew-limited.
 
 ### Fixed
 - Open switches and pushbuttons no longer let half of the signal through (an open contact is now a true open circuit).
@@ -69,6 +58,7 @@ Completes Phase 4 (real-time audio).
 - Soft output limiter (on by default).
 - Switch and push button symbols change when opened/closed or pressed.
 - Keyboard shortcuts: W wire, G ground, Shift+R/C/D/P/S/V to place parts, Ctrl+C / Ctrl+V to copy and paste a component.
+
 ## [0.4.0] - 2026-12-09
 
 Closes Phase 4 (real-time audio).
