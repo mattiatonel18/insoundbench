@@ -29,6 +29,10 @@ The editor lives in `packages/ui`. It is split in two: a model without any brows
 
 On macOS, `Cmd` works like `Ctrl`. Shortcuts are ignored while you type in a field.
 
+## Naming components
+
+The **Name** field above the parameters of the selected component renames it: `Drive` instead of `P1`, `Tone` instead of `R3`. The name is what the schematic, the results and the front panel show, so it is the label of the knob. A name has letters, digits and `_`, does not start with a digit and is not used by another component; otherwise the old one is put back with a message. A rename is one step of the undo history and does not change the circuit. The old name is free for the next component of that kind. If the file has a front panel, its controls follow the rename; a control whose component no longer exists (deleted, or renamed and then undone) is left out of the saved file.
+
 ## Selecting and moving
 
 A click selects one part (a component, a wire, a ground or a net label). `Shift` (or `Ctrl`) and a click adds a part to the selection or takes it off. Dragging on empty space draws a rubber band, and what it takes depends on the direction, as in a CAD program: **from left to right** (blue, dashed) it takes only the parts that are entirely inside it; **from right to left** (green, solid) it takes every part that it touches, even a little. Labels and grounds are points, so they are taken when they are inside in both ways. With `Shift` the band adds to the selection. A block that is selected with a left to right band takes its own wires and leaves the ones that go elsewhere; a right to left band takes the wires that cross it too. Dragging any selected part moves them all together, snapped to the grid, as one step of the undo history; `Esc` in the middle of a drag cancels it. The arrow keys move the selection one grid step. `Delete` removes everything selected, again in one step.

@@ -1,6 +1,13 @@
 <script lang="ts">
   import { coreKinds, corePlugins, symbolMarkup } from './core';
-  import { FileError, fromFile, parseFile, toFile, type FileExtras } from './file';
+  import {
+    FileError,
+    fromFile,
+    parseFile,
+    renamePanelTarget,
+    toFile,
+    type FileExtras,
+  } from './file';
   import { solveOperatingPoint, type OperatingPoint } from './simulate';
   import {
     AudioSession,
@@ -788,6 +795,27 @@
   });
   const selectedPlugin = $derived(selected ? (pluginByType.get(selected.type) ?? null) : null);
 
+  let renameError = $state<MessageKey | null>(null);
+  $effect(() => {
+    void selected?.id;
+    renameError = null;
+  });
+
+  /** Applies the name typed for the selected component; puts the old one back if it is not valid. */
+  function onRename(event: Event & { currentTarget: HTMLInputElement }) {
+    const id = selected?.id;
+    if (id === undefined) return;
+    const name = event.currentTarget.value.trim();
+    const result = controller.renameComponent(id, name);
+    if (result === 'ok') {
+      if (extras.panel !== undefined) extras = { ...extras, panel: renamePanelTarget(extras.panel, id, name) };
+      renameError = null;
+    } else {
+      renameError = result === 'duplicate' ? 'rename.duplicate' : 'rename.invalid';
+      event.currentTarget.value = id;
+    }
+  }
+
   /** Applies the text typed for a numeric parameter; puts the old value back if it is not valid. */
   function onValueChange(
     event: Event & { currentTarget: HTMLInputElement },
@@ -1554,6 +1582,20 @@
         <p class="component-title">
           {selected.id} · {componentName(locale, selectedPlugin.id, selectedPlugin.label)}
         </p>
+        <label class="inline">
+          <span>{t('rename.label')}</span>
+          <input
+            type="text"
+            value={selected.id}
+            maxlength="24"
+            spellcheck="false"
+            autocomplete="off"
+            onchange={onRename}
+          />
+        </label>
+        {#if renameError}
+          <p class="note" role="alert">{t(renameError)}</p>
+        {/if}
         {#each selectedPlugin.params.filter((p) => p.hidden !== true) as def (def.id)}
           {@const value = paramValue(def, selected.params)}
           {@const control = controlFor(def)}

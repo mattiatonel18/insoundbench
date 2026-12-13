@@ -22,8 +22,10 @@ import {
   moveItems,
   nextComponentId,
   removeItems,
+  renameComponent,
   rotateComponent,
   setParam,
+  EditorError,
 } from './schematic';
 import type { ParamValue, Schematic } from './schematic';
 
@@ -419,6 +421,31 @@ export class EditorController {
     if (sel === null || sel.kind !== 'component' || this.others.length > 0) return false;
     this.editor.apply((s) => this.realigned(mirrorComponent(s, sel.id), sel.id));
     return true;
+  }
+
+  /**
+   * Renames a component (one step of the history) and keeps it selected. Returns 'ok', or why it
+   * could not be done: 'invalid' (letters, digits and _ only, not starting with a digit) or
+   * 'duplicate' (another component has that name).
+   */
+  renameComponent(id: string, newId: string): 'ok' | 'invalid' | 'duplicate' {
+    const before = this.selected;
+    // The selection is moved first: the editor tells the controller of the change while it
+    // applies it, and a selection of an id that is gone is dropped.
+    this.setSelected(
+      before.map((i) => (i.kind === 'component' && i.id === id ? { ...i, id: newId } : i)),
+    );
+    try {
+      this.editor.apply((s) => renameComponent(s, id, newId));
+    } catch (error) {
+      this.setSelected(before);
+      this.notify();
+      if (error instanceof EditorError)
+        return error.code === 'duplicate-id' ? 'duplicate' : 'invalid';
+      throw error;
+    }
+    this.notify();
+    return 'ok';
   }
 
   /** Changes a parameter of a component (one step of the history). */

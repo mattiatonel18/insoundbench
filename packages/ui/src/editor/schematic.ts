@@ -44,6 +44,7 @@ export type EditorErrorCode =
   | 'unknown-type'
   | 'unknown-component'
   | 'duplicate-id'
+  | 'invalid-id'
   | 'unknown-wire'
   | 'unknown-label'
   | 'invalid-wire'
@@ -67,6 +68,11 @@ export function isValidNetName(name: string): boolean {
   return NET_NAME.test(name);
 }
 
+/** Ids allowed for components: like net names, letters, digits and underscore, not starting with a digit. */
+export function isValidComponentId(id: string): boolean {
+  return NET_NAME.test(id);
+}
+
 function checkPoint(p: Point): void {
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
     throw new EditorError('invalid-point', `Not a valid point: (${p.x}, ${p.y})`);
@@ -79,8 +85,12 @@ function getComponent(s: Schematic, id: string): PlacedComponent {
   return c;
 }
 
-function replaceComponent(s: Schematic, next: PlacedComponent): Schematic {
-  return { ...s, components: s.components.map((c) => (c.id === next.id ? next : c)) };
+function replaceComponent(
+  s: Schematic,
+  next: PlacedComponent,
+  previousId: string = next.id,
+): Schematic {
+  return { ...s, components: s.components.map((c) => (c.id === previousId ? next : c)) };
 }
 
 /** The first free id of the kind: R1, R2, ... (an id freed by a deletion is used again). */
@@ -124,6 +134,25 @@ export function addComponent(
     params: { ...options.params },
   };
   return { ...s, components: [...s.components, placed] };
+}
+
+/**
+ * Gives a component another id (`Drive` instead of `P1`). The id is the name that the schematic,
+ * the results and the front panel show. Throws if the new id is not valid or is already used.
+ */
+export function renameComponent(s: Schematic, id: string, newId: string): Schematic {
+  const c = getComponent(s, id);
+  if (newId === id) return s;
+  if (!isValidComponentId(newId)) {
+    throw new EditorError(
+      'invalid-id',
+      `"${newId}" is not a valid name: use letters, digits and _, not starting with a digit`,
+    );
+  }
+  if (s.components.some((x) => x.id === newId)) {
+    throw new EditorError('duplicate-id', `Component id "${newId}" is already used`);
+  }
+  return replaceComponent(s, { ...c, id: newId }, id);
 }
 
 export function moveComponent(s: Schematic, id: string, at: Point): Schematic {

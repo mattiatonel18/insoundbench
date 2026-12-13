@@ -46,6 +46,23 @@ export type FileExtras = Pick<CircuitFile, 'subcircuits' | 'panel'> & {
   otherLayouts?: Record<string, DefinitionLayout>;
 };
 
+/** The panel with the controls of component `from` pointing at `to` (a component was renamed). */
+export function renamePanelTarget(
+  panel: FileExtras['panel'],
+  from: string,
+  to: string,
+): FileExtras['panel'] {
+  if (panel === undefined) return undefined;
+  return {
+    ...panel,
+    controls: panel.controls.map((control) =>
+      control.target.component === from
+        ? { ...control, target: { ...control.target, component: to } }
+        : control,
+    ),
+  };
+}
+
 /** Builds the file of a schematic. Wires that touch no pin are not saved (they connect nothing). */
 export function toFile(s: Schematic, kinds: KindLookup, extras: FileExtras = {}): CircuitFile {
   const analysis = analyze(s, kinds);
@@ -69,7 +86,15 @@ export function toFile(s: Schematic, kinds: KindLookup, extras: FileExtras = {})
     circuit: analysis.circuit,
   };
   if (extras.subcircuits !== undefined) file.subcircuits = extras.subcircuits;
-  if (extras.panel !== undefined) file.panel = extras.panel;
+  if (extras.panel !== undefined) {
+    // A control whose component is gone (deleted, or renamed and then undone) would make an
+    // invalid file: it is left out.
+    const ids = new Set(s.components.map((c) => c.id));
+    file.panel = {
+      ...extras.panel,
+      controls: extras.panel.controls.filter((control) => ids.has(control.target.component)),
+    };
+  }
   file.layout = { ...extras.otherLayouts, [MAIN_LAYOUT_KEY]: layout };
   return file;
 }
