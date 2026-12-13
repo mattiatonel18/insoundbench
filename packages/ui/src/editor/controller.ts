@@ -22,8 +22,10 @@ import {
   moveItems,
   nextComponentId,
   removeItems,
+  renameComponent,
   rotateComponent,
   setParam,
+  EditorError,
 } from './schematic';
 import type { ParamValue, Schematic } from './schematic';
 
@@ -116,7 +118,7 @@ export class EditorController {
    */
   drag: { id: string; x: number; y: number; dx: number; dy: number } | null = null;
   /** The rubber band being drawn, as a rectangle. */
-  band: { x: number; y: number; width: number; height: number } | null = null;
+  band: { x: number; y: number; width: number; height: number; crossing: boolean } | null = null;
 
   private pointer: Point | null = null;
   private clipboard: Copied | null = null;
@@ -213,7 +215,7 @@ export class EditorController {
     const band = this.bandState;
     if (band !== null) {
       band.to = p;
-      this.band = normalizedRect(band.from, band.to);
+      this.band = { ...normalizedRect(band.from, band.to), crossing: band.to.x < band.from.x };
     }
     this.notify();
   }
@@ -264,7 +266,8 @@ export class EditorController {
       this.band = null;
       const rect = normalizedRect(band.from, band.to);
       if (rect.width >= MIN_BAND || rect.height >= MIN_BAND) {
-        const found = itemsInRect(this.editor.schematic, this.kinds, rect);
+        const crossing = band.to.x < band.from.x;
+        const found = itemsInRect(this.editor.schematic, this.kinds, rect, crossing);
         const kept = band.additive
           ? this.selected.filter((i) => !found.some((f) => sameItem(f, i)))
           : [];
@@ -420,6 +423,31 @@ export class EditorController {
     return true;
   }
 
+  /**
+   * Renames a component (one step of the history) and keeps it selected. Returns 'ok', or why it
+   * could not be done: 'invalid' (letters, digits and _ only, not starting with a digit) or
+   * 'duplicate' (another component has that name).
+   */
+  renameComponent(id: string, newId: string): 'ok' | 'invalid' | 'duplicate' {
+    const before = this.selected;
+    // The selection is moved first: the editor tells the controller of the change while it
+    // applies it, and a selection of an id that is gone is dropped.
+    this.setSelected(
+      before.map((i) => (i.kind === 'component' && i.id === id ? { ...i, id: newId } : i)),
+    );
+    try {
+      this.editor.apply((s) => renameComponent(s, id, newId));
+    } catch (error) {
+      this.setSelected(before);
+      this.notify();
+      if (error instanceof EditorError)
+        return error.code === 'duplicate-id' ? 'duplicate' : 'invalid';
+      throw error;
+    }
+    this.notify();
+    return 'ok';
+  }
+
   /** Changes a parameter of a component (one step of the history). */
   setParam(id: string, param: string, value: ParamValue): void {
     this.editor.apply((s) => setParam(s, id, param, value));
@@ -464,7 +492,7 @@ export class EditorController {
       // Empty space: a click clears the selection, a drag draws a rubber band.
       if (!additive) this.setSelected([]);
       this.bandState = { from: p, to: p, additive };
-      this.band = normalizedRect(p, p);
+      this.band = { ...normalizedRect(p, p), crossing: false };
       return;
     }
     if (additive) {
