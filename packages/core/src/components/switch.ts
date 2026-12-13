@@ -87,3 +87,54 @@ export const pushbutton: ComponentPlugin = {
   },
   model: contactModel('pressed'),
 };
+
+/** Model of a change-over contact: `c` joins `a`, or `b` when the parameter is true. */
+export function changeoverModel(param: string): DeviceModel {
+  return {
+    nonlinear: false,
+    stateSize: 0,
+    stampMatrix(ctx) {
+      const thrown = ctx.param(param) === true;
+      ctx.addConductance('c', 'a', 1 / (thrown ? CONTACT_OFF : CONTACT_ON));
+      ctx.addConductance('c', 'b', 1 / (thrown ? CONTACT_ON : CONTACT_OFF));
+    },
+    stampRhs() {
+      // Only constant conductances: nothing changes between samples.
+    },
+  };
+}
+
+/** Symbol of the change-over switch: the blade rests on pin `a` (up) or on pin `b` (down). */
+function changeoverSymbol(thrown: boolean): string {
+  const blade = thrown ? 'M10 20L30 30' : 'M10 20L30 10';
+  return (
+    '<g fill="none" stroke="currentColor" stroke-width="2">' +
+    `<path d="M0 20H10M30 10H40M30 30H40${blade}"/><circle cx="10" cy="20" r="2"/>` +
+    '<circle cx="30" cy="10" r="2"/><circle cx="30" cy="30" r="2"/></g>'
+  );
+}
+
+/**
+ * Single-pole change-over switch (SPDT). The common pin `c` is joined to `a` or, when `thrown`
+ * is true, to `b`. It is the switch of a true bypass: the signal goes through the pedal on one
+ * side and straight to the output on the other. `thrown` can change while the circuit runs.
+ */
+export const changeoverSwitch: ComponentPlugin = {
+  id: 'core/switch-spdt',
+  label: 'Change-over switch',
+  category: 'control',
+  pins: [
+    { id: 'c', label: 'C' },
+    { id: 'a', label: 'A' },
+    { id: 'b', label: 'B' },
+  ],
+  params: [{ id: 'thrown', label: 'Thrown', kind: 'boolean', default: false, live: true }],
+  symbol: {
+    width: 40,
+    height: 40,
+    pins: { c: { x: 0, y: 20 }, a: { x: 40, y: 10 }, b: { x: 40, y: 30 } },
+    svg: changeoverSymbol(false),
+    dynamic: (param) => changeoverSymbol(param('thrown') === true),
+  },
+  model: changeoverModel('thrown'),
+};

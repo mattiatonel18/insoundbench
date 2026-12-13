@@ -23,6 +23,19 @@ describe('panelControls', () => {
     ]);
   });
 
+  it('makes a switch of a change-over switch, driven by "thrown"', () => {
+    const s = addComponent(
+      emptySchematic,
+      coreKinds,
+      'core/switch-spdt',
+      { x: 0, y: 0 },
+      { params: { thrown: true } },
+    );
+    expect(panelControls(s)).toEqual([
+      { component: 'SW1', kind: 'switch', param: 'thrown', value: true },
+    ]);
+  });
+
   it('uses the default of the parameter when the value is not set', () => {
     const s = addComponent(emptySchematic, coreKinds, 'core/potentiometer', { x: 0, y: 0 });
     expect(panelControls(s)[0]!.value).toBe(0.5);

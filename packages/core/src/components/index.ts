@@ -7,13 +7,14 @@ import { opamp } from './opamp';
 import { potentiometer } from './potentiometer';
 import { resistor } from './resistor';
 import { sineSource } from './sine-source';
-import { pushbutton, toggleSwitch } from './switch';
+import { changeoverSwitch, pushbutton, toggleSwitch } from './switch';
 import { voltageSource } from './voltage-source';
 
 export {
   audioInput,
   audioOutput,
   capacitor,
+  changeoverSwitch,
   currentSource,
   diode,
   opamp,
@@ -36,6 +37,7 @@ export const corePlugins: readonly ComponentPlugin[] = [
   opamp,
   potentiometer,
   toggleSwitch,
+  changeoverSwitch,
   pushbutton,
   voltageSource,
   sineSource,
