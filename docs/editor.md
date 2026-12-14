@@ -114,3 +114,7 @@ A diode of type **led** has a light on the front panel, under the name of the pa
 ## True bypass
 
 The **Change-over switch** (`core/switch-spdt`, `SW`) joins its common pin `C` to `A`, or to `B` when thrown. Put it after the input to send the signal through the pedal or straight to the output, and use a second one (moved together with the first by hand, or one per pole) at the output. Its **Thrown** parameter is live and appears on the front panel as a switch.
+
+## Page layout
+
+The schematic is in the middle, with the components on the left and the properties on the right. The **Side panel** button (first in the toolbar) shows or hides a panel on the left with the controls, the sound settings, the checks and the DC operating point; the choice is remembered in the browser. The measuring instruments (oscilloscope, spectrum, frequency response) are below, side by side when the window is wide enough. The list of shortcuts is folded under the schematic: click **Shortcuts** to open it.

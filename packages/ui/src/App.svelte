@@ -586,10 +586,28 @@
     }
   }
 
+  // The side panel (controls, sound, checks): shown or hidden, and remembered in this browser.
+  let sidebarOpen = $state(true);
+  try {
+    sidebarOpen = window.localStorage.getItem('insoundbench.sidebar') !== 'closed';
+  } catch {
+    // No storage (private window, blocked): the panel is shown.
+  }
+  $effect(() => {
+    try {
+      window.localStorage.setItem('insoundbench.sidebar', sidebarOpen ? 'open' : 'closed');
+    } catch {
+      // Not saved: nothing else depends on it.
+    }
+    // The screens are drawn again when the space they have changes.
+    scopeDirty = true;
+  });
+
   let windowWidth = $state(0);
   $effect(() => {
     const canvas = spectrumCanvas;
     void windowWidth;
+    void sidebarOpen;
     if (canvas !== null) drawSpectrumScreen(canvas, spectrumResult);
   });
 
@@ -662,6 +680,7 @@
   $effect(() => {
     const canvas = responseCanvas;
     void windowWidth;
+    void sidebarOpen;
     if (canvas !== null) drawResponseScreen(canvas, responsePoints);
   });
 
@@ -888,7 +907,10 @@
 
 <main>
   <header>
-    <h1>{t('app.title')}</h1>
+    <div class="title">
+      <h1>{t('app.title')}</h1>
+      <span class="status">{t('app.status')}</span>
+    </div>
     <label>
       <span>{t('language.label')}</span>
       <select onchange={onLanguageChange}>
@@ -899,7 +921,6 @@
     </label>
   </header>
 
-  <p class="status">{t('app.status')}</p>
   {#if audioMessage}
     <p class="file-message {audioMessage.kind}" role="status">{audioMessage.text}</p>
   {:else if playing}
@@ -916,6 +937,15 @@
   {/if}
 
   <div class="toolbar">
+    <button
+      type="button"
+      class="sidebar-toggle"
+      aria-pressed={sidebarOpen}
+      aria-controls="sidebar"
+      title={sidebarOpen ? t('sidebar.hide') : t('sidebar.show')}
+      onclick={() => (sidebarOpen = !sidebarOpen)}>{t('sidebar.title')}</button
+    >
+    <span class="separator"></span>
     <button type="button" onclick={newCircuit}>{t('file.new')}</button>
     <button type="button" onclick={() => fileInput?.click()}>{t('file.open')}</button>
     <button type="button" onclick={saveCircuit}>{t('file.save')}</button>
@@ -996,180 +1026,9 @@
     {/if}
   </div>
 
-  <div class="workspace">
-    <nav class="palette" aria-label={t('palette.title')}>
-      <h2>{t('palette.title')}</h2>
-      {#each corePlugins as plugin (plugin.id)}
-        <button
-          type="button"
-          aria-pressed={state.tool.kind === 'place' && state.tool.type === plugin.id}
-          onclick={() => controller.setTool({ kind: 'place', type: plugin.id })}
-          >{componentName(locale, plugin.id, plugin.label)}</button
-        >
-      {/each}
-    </nav>
-
-    <div class="canvas-column">
-      <p class="hint">{t(`hint.${state.tool.kind}` as MessageKey)}</p>
-      <p class="hint shortcuts">{t('hint.shortcuts')}</p>
-      <div class="zoom" role="group" aria-label={t('zoom.label')}>
-        <button type="button" title={t('zoom.out')} aria-label={t('zoom.out')} onclick={() => zoomBy(1 / ZOOM_STEP)}
-          >−</button
-        >
-        <span class="zoom-value" aria-live="polite">{zoomPercent(viewport)}</span>
-        <button type="button" title={t('zoom.in')} aria-label={t('zoom.in')} onclick={() => zoomBy(ZOOM_STEP)}
-          >+</button
-        >
-        <button type="button" title={t('zoom.reset')} onclick={() => (viewport = HOME)}
-          >{t('zoom.reset')}</button
-        >
-        <button type="button" title={t('zoom.fit')} onclick={fitView}>{t('zoom.fit')}</button>
-      </div>
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <svg
-        bind:this={svgElement}
-        class="canvas"
-        class:pan={spaceHeld}
-        class:panning={panning !== null}
-        viewBox={viewBox(viewport)}
-        role="application"
-        aria-label={t('canvas.label')}
-        onpointerdown={onPointerDown}
-        onpointermove={onPointerMove}
-        onpointerup={onPointerUp}
-        onpointerleave={() => controller.pointerLeave()}
-        onauxclick={(event) => event.preventDefault()}
-        ondblclick={() => controller.doubleClick()}
-      >
-        <defs>
-          <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
-            <circle cx="0" cy="0" r={Math.max(0.8, 0.6 / viewport.zoom)} class="grid-dot" />
-          </pattern>
-        </defs>
-        <rect x={shown.x} y={shown.y} width={shown.width} height={shown.height} class="paper" />
-        <rect
-          x={shown.x}
-          y={shown.y}
-          width={shown.width}
-          height={shown.height}
-          fill="url(#grid)"
-        />
-
-        {#each drawn.wires as wire (wire.id)}
-          <line
-            x1={wire.a.x}
-            y1={wire.a.y}
-            x2={wire.b.x}
-            y2={wire.b.y}
-            class="wire"
-            class:selected={isSelected('wire', wire.id)}
-          />
-        {/each}
-
-        {#each drawn.components as c (c.id)}
-          {@const kind = coreKinds(c.type)}
-          {@const plugin = pluginByType.get(c.type)}
-          {#if kind && plugin}
-            {@const pos = c}
-            {@const bounds = componentBounds(kind, pos)}
-            <g class="component" class:selected={isSelected('component', c.id)}>
-              <g transform={symbolTransform(pos, kind.width, kind.height)}>
-                {@html symbolMarkup(plugin, c.params)}
-              </g>
-              <text x={bounds.x + bounds.width / 2} y={bounds.y - 4} text-anchor="middle" class="name"
-                >{c.id}</text
-              >
-              <text
-                x={bounds.x + bounds.width / 2}
-                y={bounds.y + bounds.height + 14}
-                text-anchor="middle"
-                class="name value">{summary(plugin.params, c.params)}</text
-              >
-              {#each kind.pins as pin (pin.id)}
-                {@const at = pinPosition(kind, pos, pin.id)}
-                <circle
-                  cx={at.x}
-                  cy={at.y}
-                  r="3"
-                  class="pin"
-                  class:unconnected={view.unconnected.has(`${c.id}.${pin.id}`)}
-                />
-              {/each}
-              {#if isSelected('component', c.id)}
-                <rect
-                  x={bounds.x - 4}
-                  y={bounds.y - 4}
-                  width={bounds.width + 8}
-                  height={bounds.height + 8}
-                  class="selection-box"
-                />
-              {/if}
-            </g>
-          {/if}
-        {/each}
-
-        {#if state.drag === null}
-          {#each view.junctions as at (`${at.x},${at.y}`)}
-            <circle cx={at.x} cy={at.y} r="3.5" class="junction" />
-          {/each}
-        {/if}
-
-        {#each drawn.labels as label (label.id)}
-          <g
-            transform="translate({label.at.x} {label.at.y})"
-            class="label"
-            class:selected={isSelected('label', label.id)}
-          >
-            {#if label.name === 'gnd'}
-              <path d="M0 0V8M-9 8H9M-6 12H6M-3 16H3" class="ground" />
-            {:else}
-              <circle r="3" class="label-dot" />
-              <text x="6" y="-6" class="name">{label.name}</text>
-            {/if}
-          </g>
-        {/each}
-
-        {#if state.band}
-          <rect
-            x={state.band.x}
-            y={state.band.y}
-            width={state.band.width}
-            height={state.band.height}
-            class="band"
-            class:crossing={state.band.crossing}
-          />
-        {/if}
-
-        {#if state.tool.kind === 'place' && state.cursor}
-          {@const ghostKind = coreKinds(state.tool.type)}
-          {@const ghostPlugin = pluginByType.get(state.tool.type)}
-          {#if ghostKind && ghostPlugin}
-            <g
-              class="ghost"
-              transform={symbolTransform(
-                { x: state.cursor.x, y: state.cursor.y, rotation: 0, mirrored: false },
-                ghostKind.width,
-                ghostKind.height,
-              )}
-            >
-              {@html symbolMarkup(ghostPlugin, {})}
-            </g>
-          {/if}
-        {/if}
-
-        {#if state.wireStart && state.cursor}
-          <polyline
-            class="wire preview"
-            fill="none"
-            points="{state.wireStart.x},{state.wireStart.y} {state.cursor.x},{state.wireStart.y} {state.cursor
-              .x},{state.cursor.y}"
-          />
-        {/if}
-        {#if state.cursor && (state.tool.kind === 'wire' || state.tool.kind === 'label')}
-          <circle cx={state.cursor.x} cy={state.cursor.y} r="4" class="cursor" />
-        {/if}
-      </svg>
-
+  <div class="shell">
+    {#if sidebarOpen}
+      <aside class="sidebar" id="sidebar" aria-label={t('sidebar.title')}>
       <section class="issues" aria-live="polite">
         <h2>{t('issues.title')}</h2>
         {#if view.issues.length === 0}
@@ -1339,6 +1198,286 @@
         {/if}
       </section>
 
+      </aside>
+    {/if}
+
+    <div class="workspace">
+    <nav class="palette" aria-label={t('palette.title')}>
+      <h2>{t('palette.title')}</h2>
+      {#each corePlugins as plugin (plugin.id)}
+        <button
+          type="button"
+          aria-pressed={state.tool.kind === 'place' && state.tool.type === plugin.id}
+          onclick={() => controller.setTool({ kind: 'place', type: plugin.id })}
+          >{componentName(locale, plugin.id, plugin.label)}</button
+        >
+      {/each}
+    </nav>
+
+    <div class="canvas-column">
+      <p class="hint">{t(`hint.${state.tool.kind}` as MessageKey)}</p>
+      <details class="shortcuts">
+        <summary>{t('shortcuts.title')}</summary>
+        <p class="hint">{t('hint.shortcuts')}</p>
+      </details>
+      <div class="zoom" role="group" aria-label={t('zoom.label')}>
+        <button type="button" title={t('zoom.out')} aria-label={t('zoom.out')} onclick={() => zoomBy(1 / ZOOM_STEP)}
+          >−</button
+        >
+        <span class="zoom-value" aria-live="polite">{zoomPercent(viewport)}</span>
+        <button type="button" title={t('zoom.in')} aria-label={t('zoom.in')} onclick={() => zoomBy(ZOOM_STEP)}
+          >+</button
+        >
+        <button type="button" title={t('zoom.reset')} onclick={() => (viewport = HOME)}
+          >{t('zoom.reset')}</button
+        >
+        <button type="button" title={t('zoom.fit')} onclick={fitView}>{t('zoom.fit')}</button>
+      </div>
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <svg
+        bind:this={svgElement}
+        class="canvas"
+        class:pan={spaceHeld}
+        class:panning={panning !== null}
+        viewBox={viewBox(viewport)}
+        role="application"
+        aria-label={t('canvas.label')}
+        onpointerdown={onPointerDown}
+        onpointermove={onPointerMove}
+        onpointerup={onPointerUp}
+        onpointerleave={() => controller.pointerLeave()}
+        onauxclick={(event) => event.preventDefault()}
+        ondblclick={() => controller.doubleClick()}
+      >
+        <defs>
+          <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
+            <circle cx="0" cy="0" r={Math.max(0.8, 0.6 / viewport.zoom)} class="grid-dot" />
+          </pattern>
+        </defs>
+        <rect x={shown.x} y={shown.y} width={shown.width} height={shown.height} class="paper" />
+        <rect
+          x={shown.x}
+          y={shown.y}
+          width={shown.width}
+          height={shown.height}
+          fill="url(#grid)"
+        />
+
+        {#each drawn.wires as wire (wire.id)}
+          <line
+            x1={wire.a.x}
+            y1={wire.a.y}
+            x2={wire.b.x}
+            y2={wire.b.y}
+            class="wire"
+            class:selected={isSelected('wire', wire.id)}
+          />
+        {/each}
+
+        {#each drawn.components as c (c.id)}
+          {@const kind = coreKinds(c.type)}
+          {@const plugin = pluginByType.get(c.type)}
+          {#if kind && plugin}
+            {@const pos = c}
+            {@const bounds = componentBounds(kind, pos)}
+            <g class="component" class:selected={isSelected('component', c.id)}>
+              <g transform={symbolTransform(pos, kind.width, kind.height)}>
+                {@html symbolMarkup(plugin, c.params)}
+              </g>
+              <text x={bounds.x + bounds.width / 2} y={bounds.y - 4} text-anchor="middle" class="name"
+                >{c.id}</text
+              >
+              <text
+                x={bounds.x + bounds.width / 2}
+                y={bounds.y + bounds.height + 14}
+                text-anchor="middle"
+                class="name value">{summary(plugin.params, c.params)}</text
+              >
+              {#each kind.pins as pin (pin.id)}
+                {@const at = pinPosition(kind, pos, pin.id)}
+                <circle
+                  cx={at.x}
+                  cy={at.y}
+                  r="3"
+                  class="pin"
+                  class:unconnected={view.unconnected.has(`${c.id}.${pin.id}`)}
+                />
+              {/each}
+              {#if isSelected('component', c.id)}
+                <rect
+                  x={bounds.x - 4}
+                  y={bounds.y - 4}
+                  width={bounds.width + 8}
+                  height={bounds.height + 8}
+                  class="selection-box"
+                />
+              {/if}
+            </g>
+          {/if}
+        {/each}
+
+        {#if state.drag === null}
+          {#each view.junctions as at (`${at.x},${at.y}`)}
+            <circle cx={at.x} cy={at.y} r="3.5" class="junction" />
+          {/each}
+        {/if}
+
+        {#each drawn.labels as label (label.id)}
+          <g
+            transform="translate({label.at.x} {label.at.y})"
+            class="label"
+            class:selected={isSelected('label', label.id)}
+          >
+            {#if label.name === 'gnd'}
+              <path d="M0 0V8M-9 8H9M-6 12H6M-3 16H3" class="ground" />
+            {:else}
+              <circle r="3" class="label-dot" />
+              <text x="6" y="-6" class="name">{label.name}</text>
+            {/if}
+          </g>
+        {/each}
+
+        {#if state.band}
+          <rect
+            x={state.band.x}
+            y={state.band.y}
+            width={state.band.width}
+            height={state.band.height}
+            class="band"
+            class:crossing={state.band.crossing}
+          />
+        {/if}
+
+        {#if state.tool.kind === 'place' && state.cursor}
+          {@const ghostKind = coreKinds(state.tool.type)}
+          {@const ghostPlugin = pluginByType.get(state.tool.type)}
+          {#if ghostKind && ghostPlugin}
+            <g
+              class="ghost"
+              transform={symbolTransform(
+                { x: state.cursor.x, y: state.cursor.y, rotation: 0, mirrored: false },
+                ghostKind.width,
+                ghostKind.height,
+              )}
+            >
+              {@html symbolMarkup(ghostPlugin, {})}
+            </g>
+          {/if}
+        {/if}
+
+        {#if state.wireStart && state.cursor}
+          <polyline
+            class="wire preview"
+            fill="none"
+            points="{state.wireStart.x},{state.wireStart.y} {state.cursor.x},{state.wireStart.y} {state.cursor
+              .x},{state.cursor.y}"
+          />
+        {/if}
+        {#if state.cursor && (state.tool.kind === 'wire' || state.tool.kind === 'label')}
+          <circle cx={state.cursor.x} cy={state.cursor.y} r="4" class="cursor" />
+        {/if}
+      </svg>
+    </div>
+
+    <aside class="properties" aria-label={t('properties.title')}>
+      <h2>{t('properties.title')}</h2>
+      {#if selected && selectedPlugin}
+        <p class="component-title">
+          {selected.id} · {componentName(locale, selectedPlugin.id, selectedPlugin.label)}
+        </p>
+        <label class="inline">
+          <span>{t('rename.label')}</span>
+          <input
+            type="text"
+            value={selected.id}
+            maxlength="24"
+            spellcheck="false"
+            autocomplete="off"
+            onchange={onRename}
+          />
+        </label>
+        {#if renameError}
+          <p class="note" role="alert">{t(renameError)}</p>
+        {/if}
+        {#each selectedPlugin.params.filter((p) => p.hidden !== true) as def (def.id)}
+          {@const value = paramValue(def, selected.params)}
+          {@const control = controlFor(def)}
+          {@const label = paramLabel(locale, def.id, def.label)}
+          {@const owner = selected.id}
+          <div class="param">
+            {#if control === 'toggle'}
+              <label class="inline">
+                <input
+                  type="checkbox"
+                  checked={value === true}
+                  onchange={(event) => controller.setParam(owner, def.id, event.currentTarget.checked)}
+                />
+                <span>{label}</span>
+              </label>
+            {:else if control === 'choice'}
+              <label class="stacked">
+                <span>{label}</span>
+                <select
+                  onchange={(event) => controller.setParam(owner, def.id, event.currentTarget.value)}
+                >
+                  {#each def.choices ?? [] as choice (choice)}
+                    <option value={choice} selected={choice === value}
+                      >{choiceLabel(locale, choice)}</option
+                    >
+                  {/each}
+                </select>
+              </label>
+            {:else if control === 'slider'}
+              <label class="stacked">
+                <span>{label}: {Math.round(Number(value) * 100)} %</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={Number(value)}
+                  onchange={(event) =>
+                    controller.setParam(owner, def.id, Number(event.currentTarget.value))}
+                />
+              </label>
+            {:else if typeof value === 'number'}
+              <label class="stacked">
+                <span>{label}</span>
+                <span class="param-row">
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    size="10"
+                    value={formatParam(def, value)}
+                    onchange={(event) => onValueChange(event, owner, def, value)}
+                  />
+                  {#if def.series}
+                    <button
+                      type="button"
+                      title={t('properties.stepDown')}
+                      aria-label={t('properties.stepDown')}
+                      onclick={() => stepValue(owner, def, value, -1)}>−</button
+                    >
+                    <button
+                      type="button"
+                      title={t('properties.stepUp')}
+                      aria-label={t('properties.stepUp')}
+                      onclick={() => stepValue(owner, def, value, 1)}>+</button
+                    >
+                  {/if}
+                </span>
+              </label>
+            {/if}
+          </div>
+        {/each}
+      {:else}
+        <p class="hint">{t('properties.none')}</p>
+      {/if}
+    </aside>
+    </div>
+  </div>
+
+  <div class="instruments">
       <section class="scope">
         <h2>{t('scope.title')}</h2>
         <p class="note">{t('scope.hint')}</p>
@@ -1618,103 +1757,6 @@
           {/if}
         {/if}
       </section>
-    </div>
-
-    <aside class="properties" aria-label={t('properties.title')}>
-      <h2>{t('properties.title')}</h2>
-      {#if selected && selectedPlugin}
-        <p class="component-title">
-          {selected.id} · {componentName(locale, selectedPlugin.id, selectedPlugin.label)}
-        </p>
-        <label class="inline">
-          <span>{t('rename.label')}</span>
-          <input
-            type="text"
-            value={selected.id}
-            maxlength="24"
-            spellcheck="false"
-            autocomplete="off"
-            onchange={onRename}
-          />
-        </label>
-        {#if renameError}
-          <p class="note" role="alert">{t(renameError)}</p>
-        {/if}
-        {#each selectedPlugin.params.filter((p) => p.hidden !== true) as def (def.id)}
-          {@const value = paramValue(def, selected.params)}
-          {@const control = controlFor(def)}
-          {@const label = paramLabel(locale, def.id, def.label)}
-          {@const owner = selected.id}
-          <div class="param">
-            {#if control === 'toggle'}
-              <label class="inline">
-                <input
-                  type="checkbox"
-                  checked={value === true}
-                  onchange={(event) => controller.setParam(owner, def.id, event.currentTarget.checked)}
-                />
-                <span>{label}</span>
-              </label>
-            {:else if control === 'choice'}
-              <label class="stacked">
-                <span>{label}</span>
-                <select
-                  onchange={(event) => controller.setParam(owner, def.id, event.currentTarget.value)}
-                >
-                  {#each def.choices ?? [] as choice (choice)}
-                    <option value={choice} selected={choice === value}
-                      >{choiceLabel(locale, choice)}</option
-                    >
-                  {/each}
-                </select>
-              </label>
-            {:else if control === 'slider'}
-              <label class="stacked">
-                <span>{label}: {Math.round(Number(value) * 100)} %</span>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  value={Number(value)}
-                  onchange={(event) =>
-                    controller.setParam(owner, def.id, Number(event.currentTarget.value))}
-                />
-              </label>
-            {:else if typeof value === 'number'}
-              <label class="stacked">
-                <span>{label}</span>
-                <span class="param-row">
-                  <input
-                    type="text"
-                    inputmode="decimal"
-                    size="10"
-                    value={formatParam(def, value)}
-                    onchange={(event) => onValueChange(event, owner, def, value)}
-                  />
-                  {#if def.series}
-                    <button
-                      type="button"
-                      title={t('properties.stepDown')}
-                      aria-label={t('properties.stepDown')}
-                      onclick={() => stepValue(owner, def, value, -1)}>−</button
-                    >
-                    <button
-                      type="button"
-                      title={t('properties.stepUp')}
-                      aria-label={t('properties.stepUp')}
-                      onclick={() => stepValue(owner, def, value, 1)}>+</button
-                    >
-                  {/if}
-                </span>
-              </label>
-            {/if}
-          </div>
-        {/each}
-      {:else}
-        <p class="hint">{t('properties.none')}</p>
-      {/if}
-    </aside>
   </div>
 
   <footer>
@@ -1756,7 +1798,7 @@
     flex-direction: column;
     gap: 0.75rem;
     min-height: 100vh;
-    max-width: 90rem;
+    max-width: 120rem;
     margin: 0 auto;
     padding: 1rem;
   }
@@ -1821,11 +1863,75 @@
     outline: 2px solid var(--accent);
   }
 
+  .shell {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+
+  .sidebar {
+    flex: none;
+    box-sizing: border-box;
+    width: 22rem;
+    max-width: 100%;
+    position: sticky;
+    top: 0.5rem;
+    max-height: calc(100vh - 1rem);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0.75rem;
+    border: 1px solid var(--grid);
+    border-radius: 6px;
+  }
+
+  .sidebar h2 {
+    margin-bottom: 0.35rem;
+  }
+
   .workspace {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
     gap: 1rem;
     align-items: flex-start;
+  }
+
+  .instruments {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1rem;
+  }
+
+  .shortcuts summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    opacity: 0.8;
+  }
+
+  .shortcuts .hint {
+    margin: 0.25rem 0 0;
+  }
+
+  @media (max-width: 60rem) {
+    .shell {
+      flex-direction: column;
+    }
+    .sidebar {
+      position: static;
+      width: 100%;
+      max-height: none;
+    }
   }
 
   .palette {
