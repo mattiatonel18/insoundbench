@@ -248,6 +248,7 @@ const en = {
   'component.resistor': 'Resistor',
   'component.capacitor': 'Capacitor',
   'component.diode': 'Diode',
+  'component.tip.diode': 'Diode, LED',
   'component.opamp': 'Op-amp',
   'component.potentiometer': 'Potentiometer',
   'component.switch': 'Switch',
@@ -514,6 +515,7 @@ const it: Record<MessageKey, string> = {
   'component.resistor': 'Resistenza',
   'component.capacitor': 'Condensatore',
   'component.diode': 'Diodo',
+  'component.tip.diode': 'Diodo, LED',
   'component.opamp': 'Amplificatore operazionale',
   'component.potentiometer': 'Potenziometro',
   'component.switch': 'Interruttore',
@@ -586,6 +588,12 @@ export function issueText(
 }
 
 /** Name of a component type for the palette, for example `core/resistor`; falls back to `fallback`. */
+/** The name shown as the tooltip of a component in the palette (a few say more than their name). */
+export function componentTip(locale: Locale, type: string, fallback: string): string {
+  const key = `component.tip.${type.slice(type.indexOf('/') + 1)}`;
+  return isMessageKey(key) ? translate(locale, key) : componentName(locale, type, fallback);
+}
+
 export function componentName(locale: Locale, type: string, fallback: string): string {
   const key = `component.${type.slice(type.indexOf('/') + 1)}`;
   return isMessageKey(key) ? translate(locale, key) : fallback;
