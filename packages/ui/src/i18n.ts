@@ -70,6 +70,10 @@ const en = {
   'audio.testTone': 'Test tone (440 Hz)',
   'panel.title': 'Controls',
   'panel.edit': 'Edit panel',
+  'panel.skin': 'Style',
+  'panel.skin.plain': 'Plain',
+  'panel.skin.stompbox': 'Stompbox',
+  'panel.skin.tweed': 'Tweed',
   'panel.done': 'Done',
   'panel.editHint':
     'Drag a control (or use the arrow keys) to place it, and type the name to show under it.',
@@ -329,6 +333,10 @@ const it: Record<MessageKey, string> = {
   'audio.testTone': 'Tono di prova (440 Hz)',
   'panel.title': 'Controlli',
   'panel.edit': 'Modifica pannello',
+  'panel.skin': 'Stile',
+  'panel.skin.plain': 'Semplice',
+  'panel.skin.stompbox': 'Scatola scura',
+  'panel.skin.tweed': 'Tweed',
   'panel.done': 'Fine',
   'panel.editHint':
     'Trascina un controllo (o usa le frecce) per posizionarlo e scrivi il nome da mostrare sotto.',

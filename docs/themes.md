@@ -65,5 +65,15 @@ whole file is, with the name of the token), so a theme cannot load a file or add
 ## Not in a theme (yet)
 
 The screens of the oscilloscope, the spectrum and the response keep their dark colors in every
-theme, like the screen of a real instrument. Styles of the front panel (a different drawing of
-the knobs and the box) will be a separate choice from the colors.
+theme, like the screen of a real instrument. The front panel has its own
+choice, the **skin** (below), separate from the colors of the page.
+
+## Front panel skins
+
+The `Style` list of the front panel has **Plain** (the colors of the theme), **Stompbox** (a dark
+enclosure with chrome knobs, scale marks, screws and a footswitch) and **Tweed** (a cream enclosure
+with dark knobs). A skin is data in `packages/ui/src/panelSkin.ts`: seven colors
+(`--p-box`, `--p-box-edge`, `--p-knob`, `--p-knob-high`, `--p-pointer`, `--p-text`, `--p-slot`) and
+`detailed`, which draws the screws, the scale marks and the metal. To add one, add an object to
+`SKINS` and its name `panel.skin.<id>` in both languages. The skin is chosen in this browser; it is
+not saved in the circuit file.
