@@ -126,3 +126,7 @@ The schematic is in the middle, with the components on the left and, on the righ
 ## Look
 
 The colors, the corner radius and the font come from a theme: see [themes](themes.md).
+
+## Icons
+
+The tools and actions of the toolbar and the parts of the palette are icons. Each has its name as a tooltip (and for screen readers); a part can have a longer tooltip than its name, such as "Diode, LED" (`component.tip.<type>` in `i18n.ts`).

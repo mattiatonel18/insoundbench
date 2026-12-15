@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 - New look of the page: cards, buttons and fields follow the theme.
+- The palette and the toolbar use icons (the symbol of each part), with the name as a tooltip ("Diode, LED" for the diode).
 
 ## [0.5.0] 2026-12-14
 Closes Phase 5 (front panel).

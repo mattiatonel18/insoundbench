@@ -23,6 +23,7 @@
   import { findPorts } from './ports';
   import Panel from './Panel.svelte';
   import Logo from './Logo.svelte';
+  import Icon from './Icon.svelte';
   import {
     BUILTIN_THEMES,
     applyTheme,
@@ -103,6 +104,7 @@
     LOCALES,
     choiceLabel,
     componentName,
+    componentTip,
     detectLocale,
     isLocale,
     issueText,
@@ -1105,17 +1107,26 @@
     <button
       type="button"
       aria-pressed={state.tool.kind === 'select'}
-      onclick={() => controller.setTool({ kind: 'select' })}>{t('tool.select')}</button
+      onclick={() => controller.setTool({ kind: 'select' })}
+      title={t('tool.select')}
+      aria-label={t('tool.select')}
+    ><Icon name="select" /></button
     >
     <button
       type="button"
       aria-pressed={state.tool.kind === 'wire'}
-      onclick={() => controller.setTool({ kind: 'wire' })}>{t('tool.wire')}</button
+      onclick={() => controller.setTool({ kind: 'wire' })}
+      title={t('tool.wire')}
+      aria-label={t('tool.wire')}
+    ><Icon name="wire" /></button
     >
     <button
       type="button"
       aria-pressed={state.tool.kind === 'label' && state.tool.name === 'gnd'}
-      onclick={() => controller.setTool({ kind: 'label', name: 'gnd' })}>{t('tool.ground')}</button
+      onclick={() => controller.setTool({ kind: 'label', name: 'gnd' })}
+      title={t('tool.ground')}
+      aria-label={t('tool.ground')}
+    ><Icon name="ground" /></button
     >
     <span class="group">
       <input
@@ -1130,25 +1141,37 @@
         disabled={!isValidNetName(labelName)}
         aria-pressed={state.tool.kind === 'label' && state.tool.name === labelName}
         onclick={() => controller.setTool({ kind: 'label', name: labelName })}
-        >{t('tool.label')}</button
-      >
+      title={t('tool.label')}
+      aria-label={t('tool.label')}
+    ><Icon name="label" /></button
+    >
     </span>
     <span class="separator"></span>
     <button type="button" disabled={state.count === 0} onclick={() => controller.rotateSelection()}
-      >{t('action.rotate')}</button
+      title={t('action.rotate')}
+      aria-label={t('action.rotate')}
+    ><Icon name="rotate" /></button
     >
     <button type="button" disabled={state.count === 0} onclick={() => controller.mirrorSelection()}
-      >{t('action.mirror')}</button
+      title={t('action.mirror')}
+      aria-label={t('action.mirror')}
+    ><Icon name="mirror" /></button
     >
     <button type="button" disabled={state.count === 0} onclick={() => controller.deleteSelection()}
-      >{t('action.delete')}</button
+      title={t('action.delete')}
+      aria-label={t('action.delete')}
+    ><Icon name="delete" /></button
     >
     <span class="separator"></span>
     <button type="button" disabled={!state.canUndo} onclick={() => editor.undo()}
-      >{t('action.undo')}</button
+      title={t('action.undo')}
+      aria-label={t('action.undo')}
+    ><Icon name="undo" /></button
     >
     <button type="button" disabled={!state.canRedo} onclick={() => editor.redo()}
-      >{t('action.redo')}</button
+      title={t('action.redo')}
+      aria-label={t('action.redo')}
+    ><Icon name="redo" /></button
     >
     <span class="separator"></span>
     {#if playing}
@@ -1287,14 +1310,26 @@
     <div class="workspace">
     <nav class="palette" aria-label={t('palette.title')}>
       <h2>{t('palette.title')}</h2>
-      {#each corePlugins as plugin (plugin.id)}
-        <button
-          type="button"
-          aria-pressed={state.tool.kind === 'place' && state.tool.type === plugin.id}
-          onclick={() => controller.setTool({ kind: 'place', type: plugin.id })}
-          >{componentName(locale, plugin.id, plugin.label)}</button
-        >
-      {/each}
+      <div class="palette-grid">
+        {#each corePlugins as plugin (plugin.id)}
+          {@const name = componentTip(locale, plugin.id, plugin.label)}
+          <button
+            type="button"
+            class="part"
+            title={name}
+            aria-label={name}
+            aria-pressed={state.tool.kind === 'place' && state.tool.type === plugin.id}
+            onclick={() => controller.setTool({ kind: 'place', type: plugin.id })}
+          >
+            <svg
+              viewBox="-6 -6 {plugin.symbol.width + 12} {plugin.symbol.height + 12}"
+              aria-hidden="true"
+            >
+              {@html symbolMarkup(plugin, {})}
+            </svg>
+          </button>
+        {/each}
+      </div>
     </nav>
 
     <div class="canvas-column">
@@ -2184,7 +2219,34 @@
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-    min-width: 11rem;
+    flex: none;
+    width: 9.5rem;
+  }
+
+  .palette-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.35rem;
+  }
+
+  .palette .part {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 3rem;
+    padding: 0.25rem;
+  }
+
+  .palette .part svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .toolbar button:has(.icon) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.35rem 0.5rem;
   }
 
 
