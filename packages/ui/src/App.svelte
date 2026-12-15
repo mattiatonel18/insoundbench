@@ -22,6 +22,22 @@
   } from './audioSession';
   import { findPorts } from './ports';
   import Panel from './Panel.svelte';
+  import Logo from './Logo.svelte';
+  import {
+    BUILTIN_THEMES,
+    applyTheme,
+    parseTheme,
+    resolveTheme,
+    themeFile,
+    type ThemeChoice,
+  } from './theme';
+  import {
+    readCustomThemes,
+    readThemeChoice,
+    storeCustomThemes,
+    storeThemeChoice,
+    withTheme,
+  } from './themeStore';
   import { panelControls, panelLights } from './panel';
   import { ledBrightness } from './led';
   import {
@@ -237,6 +253,65 @@
           : t('file.error.read');
       fileMessage = { kind: 'error', text };
     }
+  }
+
+  // Themes: the one chosen (or the system's), and the ones loaded from files in this browser.
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+  let systemIsDark = $state(systemDark.matches);
+  let themeChoice = $state<ThemeChoice>(readThemeChoice());
+  let customThemes = $state(readCustomThemes());
+  let themeInput = $state<HTMLInputElement | null>(null);
+  const theme = $derived(resolveTheme(themeChoice, systemIsDark, customThemes));
+
+  $effect(() => {
+    const listener = (event: MediaQueryListEvent) => {
+      systemIsDark = event.matches;
+    };
+    systemDark.addEventListener('change', listener);
+    return () => systemDark.removeEventListener('change', listener);
+  });
+
+  $effect(() => {
+    applyTheme(document.documentElement, theme);
+  });
+
+  const themeName = (id: string, name: string) =>
+    BUILTIN_THEMES.some((builtin) => builtin.id === id) ? t(`theme.${id}` as MessageKey) : name;
+
+  function onThemeChange(event: Event & { currentTarget: HTMLSelectElement }) {
+    themeChoice = event.currentTarget.value;
+    storeThemeChoice(themeChoice);
+  }
+
+  async function onThemeFileChosen(event: Event & { currentTarget: HTMLInputElement }) {
+    const input = event.currentTarget;
+    const chosen = input.files?.[0];
+    input.value = '';
+    if (!chosen) return;
+    const text = await chosen.text();
+    const parsed = parseTheme(text);
+    if (!parsed.ok) {
+      fileMessage = {
+        kind: 'error',
+        text: t(`theme.error.${parsed.reason}` as MessageKey, { token: parsed.token ?? '' }),
+      };
+      return;
+    }
+    customThemes = withTheme(customThemes, parsed.theme);
+    // The themes are stored as the text of their files (the new one replaces one with its id).
+    storeCustomThemes(customThemes.map((custom) => themeFile(custom)));
+    themeChoice = parsed.theme.id;
+    storeThemeChoice(themeChoice);
+    fileMessage = { kind: 'info', text: t('theme.loaded', { name: parsed.theme.name }) };
+  }
+
+  function exportTheme() {
+    const blob = new Blob([themeFile(theme)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${theme.id}.theme.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
   }
 
   // Sound. The circuit that plays is kept to see what changes while it plays.
@@ -945,17 +1020,43 @@
 <main>
   <header>
     <div class="title">
-      <h1>{t('app.title')}</h1>
+      <Logo size={36} />
+      <h1 class="wordmark" aria-label={t('app.title')}>
+        <span class="in">IN</span><span class="sound">sound</span><span class="bench">Bench</span>
+      </h1>
       <span class="status">{t('app.status')}</span>
     </div>
-    <label>
-      <span>{t('language.label')}</span>
-      <select onchange={onLanguageChange}>
-        {#each LOCALES as code (code)}
-          <option value={code} selected={code === locale}>{languageNames[code]}</option>
-        {/each}
-      </select>
-    </label>
+    <div class="header-controls">
+      <label>
+        <span>{t('theme.label')}</span>
+        <select value={themeChoice} onchange={onThemeChange}>
+          <option value="auto">{t('theme.auto')}</option>
+          {#each BUILTIN_THEMES as builtin (builtin.id)}
+            <option value={builtin.id}>{themeName(builtin.id, builtin.name)}</option>
+          {/each}
+          {#each customThemes as custom (custom.id)}
+            <option value={custom.id}>{custom.name}</option>
+          {/each}
+        </select>
+      </label>
+      <button type="button" onclick={() => themeInput?.click()}>{t('theme.load')}</button>
+      <button type="button" onclick={exportTheme}>{t('theme.export')}</button>
+      <input
+        bind:this={themeInput}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onchange={onThemeFileChosen}
+      />
+      <label>
+        <span>{t('language.label')}</span>
+        <select onchange={onLanguageChange}>
+          {#each LOCALES as code (code)}
+            <option value={code} selected={code === locale}>{languageNames[code]}</option>
+          {/each}
+        </select>
+      </label>
+    </div>
   </header>
 
   {#if audioMessage}
@@ -1822,23 +1923,38 @@
 </main>
 
 <style>
+  /* The values here are for the first paint: the theme (theme.ts) sets all of them. */
   :global(:root) {
     color-scheme: light dark;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --bg: #eef1f5;
+    --surface: #ffffff;
+    --surface-2: #e4e9f0;
+    --border: #c5ced9;
+    --ink: #1b2430;
+    --muted: #5b6778;
+    --accent: #0a6fa8;
+    --accent-ink: #ffffff;
     --paper: #ffffff;
-    --ink: #1b1f24;
-    --grid: #c4ccd6;
-    --accent: #1f6feb;
-    --error: #d1242f;
+    --grid: #d3dae3;
+    --error: #c62828;
     --warning: #9a6700;
+    --led: #e5383b;
+    --radius: 6px;
+    --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   }
 
   @media (prefers-color-scheme: dark) {
     :global(:root) {
-      --paper: #12161b;
+      --bg: #0d1117;
+      --surface: #151b23;
+      --surface-2: #232c38;
+      --border: #2f3a48;
       --ink: #e6edf3;
-      --grid: #39424e;
-      --accent: #58a6ff;
+      --muted: #8b98a9;
+      --accent: #4cc9f0;
+      --accent-ink: #06202b;
+      --paper: #10151c;
+      --grid: #2b3440;
       --error: #ff7b72;
       --warning: #e3b341;
     }
@@ -1846,6 +1962,9 @@
 
   :global(body) {
     margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
   }
 
   main {
@@ -1888,7 +2007,7 @@
   .hint {
     margin: 0;
     font-size: 0.875rem;
-    opacity: 0.8;
+    color: var(--muted);
   }
 
   .toolbar {
@@ -1906,17 +2025,79 @@
   .separator {
     width: 1px;
     align-self: stretch;
-    background: var(--grid);
+    background: var(--border);
+  }
+
+  button,
+  select,
+  input[type='text'],
+  input[type='number'] {
+    font: inherit;
+    color: var(--ink);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
   }
 
   button {
     padding: 0.4rem 0.75rem;
-    font: inherit;
     cursor: pointer;
   }
 
-  button[aria-pressed='true'] {
+  select,
+  input[type='text'],
+  input[type='number'] {
+    padding: 0.3rem 0.4rem;
+  }
+
+  button:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible {
     outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+
+  .header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    letter-spacing: 0.01em;
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+
+  .wordmark .in {
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .wordmark .sound {
+    font-weight: 300;
+  }
+
+  .wordmark .bench {
+    font-weight: 700;
   }
 
   .shell {
@@ -1938,8 +2119,17 @@
     flex-direction: column;
     gap: 1rem;
     padding: 0.75rem;
-    border: 1px solid var(--grid);
-    border-radius: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+  }
+
+  .properties,
+  .scope {
+    padding: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
   }
 
   .sidebar h2 {
@@ -1965,7 +2155,7 @@
   .title {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 0.25rem 1rem;
   }
 
@@ -2046,7 +2236,8 @@
   .canvas {
     width: 100%;
     height: auto;
-    border: 1px solid var(--grid);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
     touch-action: none;
     user-select: none;
     color: var(--ink);
@@ -2192,7 +2383,7 @@
   }
   .file-message.error,
   .dc .error {
-    color: #b3261e;
+    color: var(--error);
   }
   .dc h3 {
     margin: 0.6rem 0 0.2rem;

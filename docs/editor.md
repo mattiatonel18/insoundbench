@@ -122,3 +122,7 @@ The **Change-over switch** (`core/switch-spdt`, `SW`) joins its common pin `C` t
 ## Page layout
 
 The schematic is in the middle, with the components on the left and, on the right, the properties of the selected part and the **Controls** (the front panel). The **Side panel** button (first in the toolbar) shows or hides a panel on the left with the sound settings, the checks and the DC operating point; the choice is remembered in the browser. The measuring instruments (oscilloscope, spectrum, frequency response) are below, side by side when the window is wide enough. The help for the tool in use and the list of shortcuts are folded under the schematic: click **Help and shortcuts** to open them.
+
+## Look
+
+The colors, the corner radius and the font come from a theme: see [themes](themes.md).
