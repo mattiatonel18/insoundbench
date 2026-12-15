@@ -5,18 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+
+## [0.5.1] - 2026-12-16
+
+Graphics: a new look and a more realistic front panel. No change to the circuits or to the file format.
+
 ### Added
-- New page layout: a side panel (controls, sound, checks, DC operating point) that can be hidden, and the measuring instruments below, side by side.
-- Oscilloscope: Freeze and Single (freeze on the first trigger); the front panel moves under the properties.
-- Added: Example circuit clipper-thd-test.json to check the spectrum measurement against a calculation.
-- Fixed: Oscilloscope Single needs the trigger on.
-- Themes: a Theme list in the header (Automatic, Dark, Light, Blueprint), theme files to load, and a template to save (`docs/themes.md`).
+- Themes: a Theme list in the header (Automatic, Dark, Light, Blueprint), theme files to load and a template to save (`docs/themes.md`).
 - A logo and a favicon for Insoundbench.
 - Front panel styles (Plain, Stompbox, Tweed): chrome knobs with scale marks, screws, LED bezel and footswitch. The style is chosen in the browser.
+- Example `clipper-thd-test.json` to check the Spectrum and distortion measurement.
 
 ### Changed
-- New look of the page: cards, buttons and fields follow the theme.
-- The palette and the toolbar use icons (the symbol of each part), with the name as a tooltip ("Diode, LED" for the diode).
+- New look of the page: side panel, controls under the properties, instruments below the schematic, help and shortcuts folded away.
+- The palette and the toolbar use icons, with the name as a tooltip ("Diode, LED" for the diode).
+- Oscilloscope: Freeze/Resume, and Single (waits for the trigger, then freezes).
+
+### Fixed
+- Oscilloscope Single needs the trigger to be on.
+
 
 ## [0.5.0] 2026-12-14
 Closes Phase 5 (front panel).

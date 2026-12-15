@@ -4,7 +4,7 @@
 
 **[Insoundbench](https://mattiatonel18.github.io/insoundbench/)** is an open source, browser-based simulator for guitar and bass effect pedals. Draw a pedal schematic, play your instrument through it in real time, and hear the sound change as you turn the knobs.
 
-> **Status:** pre-alpha, version `0.5.0`. You can draw a circuit, save and open it, play a guitar, a file or a microphone through it in real time, use it from a graphical front panel, and measure it (oscilloscope, spectrum, frequency response). Phase 6 (subcircuits and SPICE import) is next. Not ready for general use yet.
+> **Status:** pre-alpha, version `0.5.1`. You can draw a circuit, save and open it, play a guitar, a file or a microphone through it in real time, and use a front panel with themes and styles. Subcircuits and SPICE import (Phase 6) are next. Not ready for general use yet.
 
 ## Vision
 
