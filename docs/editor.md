@@ -79,7 +79,7 @@ The **Oscilloscope** section shows the voltage of up to 8 nets, over time, while
 - **Coupling** AC takes the DC part of each trace away, to see a small signal on a biased node (an op-amp output at 4.5 V, say).
 - **Trigger** starts the screen at the latest rising or falling crossing of a level, measured on the first net, so a steady tone stands still. With nothing to cross, the latest samples are shown and a note says so. Turn it off to see them always.
 - **Freeze** keeps the screen as it is, and the other settings (time and volts per division, coupling, trigger level) still apply to the capture: the last half second of signal is kept, so it can be looked at again at another scale. **Resume** follows the signals again.
-- **Single** waits for the trigger and freezes the screen at the first crossing of the level that leaves a whole screen after it; with the trigger off it freezes as soon as the screen is full. It is what to press to catch a one-off event, such as the start of an oscillation or a pluck. Press it again to rearm.
+- **Single** needs the trigger on (a rising or falling edge; with the trigger off the button is disabled, and turning it off ends a wait). It waits for the first crossing of the level that leaves a whole screen after it, and freezes the screen there. If the signal never crosses the level, it keeps waiting and the screen does not change. It is what to press to catch a one-off event, such as the start of an oscillation or a pluck. Press it again to rearm.
 
 Choosing other nets to watch ends a freeze or a wait for the trigger. If you ask for a longer time per division than the capture holds, the screen is blank until you resume.
 

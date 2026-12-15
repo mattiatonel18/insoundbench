@@ -1,0 +1,203 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "Diode clipper for the spectrum test",
+    "description": "A resistor into a diode to ground (D1), and a second diode the other way round (D2) that the switch Second adds or takes away. With Second closed the clipper is symmetric and makes odd harmonics only; open, it is asymmetric and makes the even ones too. Measure it in the Spectrum and distortion section (input 1 V peak, 1 kHz). The result can be computed by hand: the circuit has no memory, see docs/validation.md.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "IN1",
+        "type": "core/audio-input"
+      },
+      {
+        "id": "R1",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 1000
+        }
+      },
+      {
+        "id": "D1",
+        "type": "core/diode"
+      },
+      {
+        "id": "D2",
+        "type": "core/diode"
+      },
+      {
+        "id": "Second",
+        "type": "core/switch",
+        "params": {
+          "closed": true
+        }
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      }
+    ],
+    "nets": [
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "plus"
+          },
+          {
+            "component": "R1",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "minus"
+          },
+          {
+            "component": "D1",
+            "pin": "cathode"
+          },
+          {
+            "component": "D2",
+            "pin": "anode"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "R1",
+            "pin": "b"
+          },
+          {
+            "component": "D1",
+            "pin": "anode"
+          },
+          {
+            "component": "Second",
+            "pin": "b"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      },
+      {
+        "id": "second",
+        "pins": [
+          {
+            "component": "D2",
+            "pin": "cathode"
+          },
+          {
+            "component": "Second",
+            "pin": "a"
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "IN1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "R1": {
+          "x": 240,
+          "y": 60,
+          "rotation": 0
+        },
+        "D1": {
+          "x": 440,
+          "y": 60,
+          "rotation": 0
+        },
+        "D2": {
+          "x": 640,
+          "y": 60,
+          "rotation": 0
+        },
+        "Second": {
+          "x": 840,
+          "y": 60,
+          "rotation": 0
+        },
+        "OUT1": {
+          "x": 40,
+          "y": 200,
+          "rotation": 0
+        }
+      },
+      "wires": [],
+      "labels": [
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "in",
+          "x": 240,
+          "y": 70
+        },
+        {
+          "name": "out",
+          "x": 300,
+          "y": 70
+        },
+        {
+          "name": "out",
+          "x": 440,
+          "y": 75
+        },
+        {
+          "name": "gnd",
+          "x": 480,
+          "y": 75
+        },
+        {
+          "name": "gnd",
+          "x": 640,
+          "y": 75
+        },
+        {
+          "name": "second",
+          "x": 680,
+          "y": 75
+        },
+        {
+          "name": "second",
+          "x": 840,
+          "y": 80
+        },
+        {
+          "name": "out",
+          "x": 880,
+          "y": 80
+        },
+        {
+          "name": "out",
+          "x": 40,
+          "y": 210
+        }
+      ]
+    }
+  }
+}
