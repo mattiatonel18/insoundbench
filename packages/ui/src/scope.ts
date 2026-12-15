@@ -263,3 +263,20 @@ export function computeScopeView(
     settings.voltsPerDiv === 'auto' ? suggestVoltsPerDiv(peak) : settings.voltsPerDiv;
   return { start, count: shown, triggered: found !== null, voltsPerDiv, traces };
 }
+
+/**
+ * True when the screen can be frozen on a trigger: there are enough samples for a whole screen
+ * and, if the trigger is on, a crossing of the level that leaves a whole screen after it. It is
+ * what "single" waits for.
+ */
+export function captureReady(
+  buffer: ScopeBuffer,
+  settings: ScopeSettings,
+  sampleRate: number,
+): boolean {
+  const count = windowSamples(settings.timePerDiv, sampleRate);
+  if (buffer.nets.length === 0 || buffer.length < Math.min(count, buffer.capacity)) return false;
+  if (settings.trigger.edge === 'off') return true;
+  const shown = Math.min(count, buffer.length);
+  return findTriggerStart(buffer.trace(buffer.nets[0]!)!, shown, settings.trigger) !== null;
+}

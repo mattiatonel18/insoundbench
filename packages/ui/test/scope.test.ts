@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ScopeBuffer,
+  captureReady,
   computeScopeView,
   findTriggerStart,
   measure,
@@ -211,5 +212,47 @@ describe('drawScope', () => {
     drawScope(ctx, 500, 320, view, settings.trigger);
     expect(calls.filter((c) => c === 'stroke').length).toBe(4);
     expect(calls).toContain('fill');
+  });
+});
+
+describe('captureReady (what "single" waits for)', () => {
+  const rate = 48000;
+  const settings = (edge: 'off' | 'rising' | 'falling', level = 0): ScopeSettings => ({
+    timePerDiv: 0.001,
+    voltsPerDiv: 'auto',
+    coupling: 'dc',
+    trigger: { edge, level },
+  });
+  // A screen is 10 ms / 100 = 480 samples at 1 ms per division.
+  const fill = (samples: Float32Array): ScopeBuffer => {
+    const buffer = new ScopeBuffer(24000);
+    buffer.push(['out'], 0, [samples]);
+    return buffer;
+  };
+
+  it('is not ready without nets or without a whole screen', () => {
+    expect(captureReady(new ScopeBuffer(100), settings('off'), rate)).toBe(false);
+    expect(captureReady(fill(sine(300, 100)), settings('off'), rate)).toBe(false);
+  });
+
+  it('with the trigger off, is ready as soon as the screen is full', () => {
+    expect(captureReady(fill(sine(480, 100)), settings('off'), rate)).toBe(true);
+  });
+
+  it('with the trigger on, waits for a crossing that leaves a whole screen after it', () => {
+    // Always below the level: no crossing, however long.
+    expect(captureReady(fill(new Float32Array(2000).fill(-1)), settings('rising', 0), rate)).toBe(
+      false,
+    );
+    // A step up at sample 100, and 480 samples after it: ready.
+    const step = new Float32Array(600).fill(-1);
+    step.fill(1, 100);
+    expect(captureReady(fill(step), settings('rising', 0), rate)).toBe(true);
+    // The same step, but the wrong edge.
+    expect(captureReady(fill(step), settings('falling', 0), rate)).toBe(false);
+    // The step is too late to leave a whole screen after it.
+    const late = new Float32Array(560).fill(-1);
+    late.fill(1, 500);
+    expect(captureReady(fill(late), settings('rising', 0), rate)).toBe(false);
   });
 });

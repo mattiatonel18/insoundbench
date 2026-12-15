@@ -78,6 +78,10 @@ The **Oscilloscope** section shows the voltage of up to 8 nets, over time, while
 - **Volts per division** goes from 1 mV to 10 V, or **Auto** to fit the largest trace. Zero volts is the middle line.
 - **Coupling** AC takes the DC part of each trace away, to see a small signal on a biased node (an op-amp output at 4.5 V, say).
 - **Trigger** starts the screen at the latest rising or falling crossing of a level, measured on the first net, so a steady tone stands still. With nothing to cross, the latest samples are shown and a note says so. Turn it off to see them always.
+- **Freeze** keeps the screen as it is, and the other settings (time and volts per division, coupling, trigger level) still apply to the capture: the last half second of signal is kept, so it can be looked at again at another scale. **Resume** follows the signals again.
+- **Single** waits for the trigger and freezes the screen at the first crossing of the level that leaves a whole screen after it; with the trigger off it freezes as soon as the screen is full. It is what to press to catch a one-off event, such as the start of an oscillation or a pluck. Press it again to rearm.
+
+Choosing other nets to watch ends a freeze or a wait for the trigger. If you ask for a longer time per division than the capture holds, the screen is blank until you resume.
 
 The probes read the raw voltage of the net inside the engine: they do not go through the output limiter or the oversampling filter, and they have no latency. They can be changed while the sound plays; a net or a circuit change that stops the sound clears the screen.
 
@@ -117,4 +121,4 @@ The **Change-over switch** (`core/switch-spdt`, `SW`) joins its common pin `C` t
 
 ## Page layout
 
-The schematic is in the middle, with the components on the left and the properties on the right. The **Side panel** button (first in the toolbar) shows or hides a panel on the left with the controls, the sound settings, the checks and the DC operating point; the choice is remembered in the browser. The measuring instruments (oscilloscope, spectrum, frequency response) are below, side by side when the window is wide enough. The list of shortcuts is folded under the schematic: click **Shortcuts** to open it.
+The schematic is in the middle, with the components on the left and, on the right, the properties of the selected part and the **Controls** (the front panel). The **Side panel** button (first in the toolbar) shows or hides a panel on the left with the sound settings, the checks and the DC operating point; the choice is remembered in the browser. The measuring instruments (oscilloscope, spectrum, frequency response) are below, side by side when the window is wide enough. The help for the tool in use and the list of shortcuts are folded under the schematic: click **Help and shortcuts** to open them.

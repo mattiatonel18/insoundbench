@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 - New page layout: a side panel (controls, sound, checks, DC operating point) that can be hidden, and the measuring instruments below, side by side.
+- Oscilloscope: Freeze and Single (freeze on the first trigger); the front panel moves under the properties.
 
 ## [0.5.0] 2026-12-14
 Closes Phase 5 (front panel).

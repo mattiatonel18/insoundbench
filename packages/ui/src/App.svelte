@@ -39,6 +39,7 @@
     ScopeBuffer,
     TIME_PER_DIV,
     VOLTS_PER_DIV,
+    captureReady,
     computeScopeView,
     type ScopeSettings,
   } from './scope';
@@ -382,7 +383,15 @@
             audioMessage = { kind: 'error', text: audioErrorText(code, message) };
           },
           onScope(nets, startSample, data) {
+            if (scopeMode === 'frozen') return;
             scopeBuffer?.push(nets, startSample, data);
+            if (
+              scopeMode === 'single' &&
+              scopeBuffer !== null &&
+              captureReady(scopeBuffer, scopeSettings(), scopeRate)
+            ) {
+              scopeMode = 'frozen';
+            }
             scopeDirty = true;
           },
         },
@@ -410,6 +419,7 @@
     playedCircuit = null;
     playing = false;
     scopeBuffer = null;
+    scopeMode = 'run';
     scopeDirty = true;
     audioMessage = message === null ? null : { kind: 'info', text: message };
     await current?.stop();
@@ -450,6 +460,33 @@
   let scopeBuffer: ScopeBuffer | null = null;
   let scopeRate = 48000;
   let scopeDirty = true;
+  // `run`: the screen follows the signals. `single`: waiting for the trigger to freeze it.
+  // `frozen`: the screen keeps the last capture (the settings still apply to it).
+  let scopeMode = $state<'run' | 'single' | 'frozen'>('run');
+
+  const scopeSettings = (): ScopeSettings => ({
+    timePerDiv,
+    voltsPerDiv,
+    coupling,
+    trigger: { edge: triggerEdge, level: triggerLevel },
+  });
+
+  function toggleFreeze() {
+    scopeMode = scopeMode === 'frozen' ? 'run' : 'frozen';
+    scopeDirty = true;
+  }
+
+  function armSingle() {
+    scopeBuffer?.clear();
+    scopeMode = 'single';
+    scopeDirty = true;
+  }
+
+  // New nets to watch: the capture is not of them any more.
+  $effect(() => {
+    void probeKey;
+    scopeMode = 'run';
+  });
 
   // Only the nets the circuit has now; a joined text, so that a knob turned while playing (which
   // makes a new list each time) does not send the same probes again.
@@ -498,12 +535,7 @@
       canvas.height = Math.round(height * ratio);
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const settings: ScopeSettings = {
-      timePerDiv,
-      voltsPerDiv,
-      coupling,
-      trigger: { edge: triggerEdge, level: triggerLevel },
-    };
+    const settings = scopeSettings();
     const screen =
       scopeBuffer === null ? null : computeScopeView(scopeBuffer, settings, scopeRate, width);
     drawScope(context, width, height, screen, settings.trigger);
@@ -1071,61 +1103,6 @@
         {/if}
       </section>
 
-      {#if view.controls.length > 0}
-        <section class="panel">
-          <h2>{t('panel.title')}</h2>
-          <Panel
-            controls={panelView}
-            editing={editingPanel}
-            moveLabel={(name) => t('panel.move', { name })}
-            onmove={(component, position) =>
-              (panelSettings = setPosition(panelSettings, component, position))}
-            levels={playing ? ledLevels : {}}
-            onchange={(component, param, value) => controller.setLiveParam(component, param, value)}
-            labels={{
-              title: t('panel.title'),
-              on: t('panel.on'),
-              off: t('panel.off'),
-              press: t('panel.press'),
-            }}
-          />
-          <button
-            type="button"
-            class="panel-edit"
-            aria-pressed={editingPanel}
-            onclick={() => (editingPanel = !editingPanel)}
-          >
-            {editingPanel ? t('panel.done') : t('panel.edit')}
-          </button>
-          {#if editingPanel}
-            <p class="note">{t('panel.editHint')}</p>
-            <ul class="panel-labels">
-              {#each view.controls as control (control.component)}
-                <li>
-                  <label>
-                    <span>{control.component}</span>
-                    <input
-                      type="text"
-                      maxlength="24"
-                      placeholder={control.component}
-                      value={panelSettings[control.component]?.label ?? ''}
-                      oninput={(event) =>
-                        (panelSettings = setLabel(
-                          panelSettings,
-                          control.component,
-                          event.currentTarget.value,
-                        ))}
-                    />
-                  </label>
-                </li>
-              {/each}
-            </ul>
-            <button type="button" onclick={() => (panelSettings = resetPositions(panelSettings))}>
-              {t('panel.resetPositions')}
-            </button>
-          {/if}
-        </section>
-      {/if}
 
       <section class="audio">
         <h2>{t('audio.title')}</h2>
@@ -1215,9 +1192,9 @@
     </nav>
 
     <div class="canvas-column">
-      <p class="hint">{t(`hint.${state.tool.kind}` as MessageKey)}</p>
       <details class="shortcuts">
         <summary>{t('shortcuts.title')}</summary>
+        <p class="hint">{t(`hint.${state.tool.kind}` as MessageKey)}</p>
         <p class="hint">{t('hint.shortcuts')}</p>
       </details>
       <div class="zoom" role="group" aria-label={t('zoom.label')}>
@@ -1473,6 +1450,62 @@
       {:else}
         <p class="hint">{t('properties.none')}</p>
       {/if}
+
+      {#if view.controls.length > 0}
+        <section class="panel">
+          <h2>{t('panel.title')}</h2>
+          <Panel
+            controls={panelView}
+            editing={editingPanel}
+            moveLabel={(name) => t('panel.move', { name })}
+            onmove={(component, position) =>
+              (panelSettings = setPosition(panelSettings, component, position))}
+            levels={playing ? ledLevels : {}}
+            onchange={(component, param, value) => controller.setLiveParam(component, param, value)}
+            labels={{
+              title: t('panel.title'),
+              on: t('panel.on'),
+              off: t('panel.off'),
+              press: t('panel.press'),
+            }}
+          />
+          <button
+            type="button"
+            class="panel-edit"
+            aria-pressed={editingPanel}
+            onclick={() => (editingPanel = !editingPanel)}
+          >
+            {editingPanel ? t('panel.done') : t('panel.edit')}
+          </button>
+          {#if editingPanel}
+            <p class="note">{t('panel.editHint')}</p>
+            <ul class="panel-labels">
+              {#each view.controls as control (control.component)}
+                <li>
+                  <label>
+                    <span>{control.component}</span>
+                    <input
+                      type="text"
+                      maxlength="24"
+                      placeholder={control.component}
+                      value={panelSettings[control.component]?.label ?? ''}
+                      oninput={(event) =>
+                        (panelSettings = setLabel(
+                          panelSettings,
+                          control.component,
+                          event.currentTarget.value,
+                        ))}
+                    />
+                  </label>
+                </li>
+              {/each}
+            </ul>
+            <button type="button" onclick={() => (panelSettings = resetPositions(panelSettings))}>
+              {t('panel.resetPositions')}
+            </button>
+          {/if}
+        </section>
+      {/if}
     </aside>
     </div>
   </div>
@@ -1513,6 +1546,20 @@
               scopeNets = [];
             }}>{t('scope.clear')}</button
           >
+          <button
+            type="button"
+            aria-pressed={scopeMode === 'frozen'}
+            disabled={!playing || activeNets.length === 0}
+            onclick={toggleFreeze}
+            >{scopeMode === 'frozen' ? t('scope.run') : t('scope.freeze')}</button
+          >
+          <button
+            type="button"
+            aria-pressed={scopeMode === 'single'}
+            disabled={!playing || activeNets.length === 0}
+            title={t('scope.singleHint')}
+            onclick={armSingle}>{t('scope.single')}</button
+          >
         </div>
         {#if scopeNote}
           <p class="note" role="status">{t(scopeNote)}</p>
@@ -1523,6 +1570,10 @@
           <p class="note">{t('scope.waiting')}</p>
         {:else if activeNets.length === 0}
           <p class="note">{t('scope.pickNet')}</p>
+        {:else if scopeMode === 'single'}
+          <p class="note" role="status">{t('scope.armed')}</p>
+        {:else if scopeMode === 'frozen'}
+          <p class="note" role="status">{t('scope.frozen')}</p>
         {:else if !scopeTriggered && triggerEdge !== 'off'}
           <p class="note">{t('scope.untriggered')}</p>
         {/if}
@@ -1946,7 +1997,10 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    min-width: 15rem;
+    flex: none;
+    box-sizing: border-box;
+    width: 21rem;
+    max-width: 100%;
   }
 
   .component-title {
