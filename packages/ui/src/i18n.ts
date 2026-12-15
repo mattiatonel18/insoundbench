@@ -146,8 +146,8 @@ const en = {
   'scope.run': 'Resume',
   'scope.single': 'Single',
   'scope.singleHint': 'Wait for the trigger, then freeze the screen on the first capture',
-  'scope.armed':
-    'Waiting for the trigger: the screen freezes at the first crossing of the level (with the trigger off, as soon as the screen is full).',
+  'scope.singleNeedsTrigger': 'Turn the trigger on (rising or falling edge) to use Single',
+  'scope.armed': 'Waiting for the trigger: the screen freezes at the first crossing of the level.',
   'scope.frozen':
     'Frozen: the screen shows the last capture, and the settings still apply to it. Press Resume to follow the signals again.',
   'scope.tooMany': 'At most 8 nets can be watched at once.',
@@ -396,8 +396,9 @@ const it: Record<MessageKey, string> = {
   'scope.run': 'Riprendi',
   'scope.single': 'Singolo',
   'scope.singleHint': 'Aspetta il trigger e blocca lo schermo alla prima cattura',
+  'scope.singleNeedsTrigger': 'Attiva il trigger (fronte di salita o discesa) per usare Singolo',
   'scope.armed':
-    'In attesa del trigger: lo schermo si blocca al primo attraversamento del livello (con il trigger spento, appena lo schermo è pieno).',
+    'In attesa del trigger: lo schermo si blocca al primo attraversamento del livello.',
   'scope.frozen':
     "Bloccato: lo schermo mostra l'ultima cattura e le impostazioni valgono ancora per essa. Premi Riprendi per seguire di nuovo i segnali.",
   'scope.tooMany': 'Si possono osservare al massimo 8 nodi alla volta.',

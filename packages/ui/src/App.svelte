@@ -482,6 +482,11 @@
     scopeDirty = true;
   }
 
+  // With the trigger off there is nothing to wait for: a wait for it ends.
+  $effect(() => {
+    if (triggerEdge === 'off' && scopeMode === 'single') scopeMode = 'run';
+  });
+
   // New nets to watch: the capture is not of them any more.
   $effect(() => {
     void probeKey;
@@ -1556,8 +1561,8 @@
           <button
             type="button"
             aria-pressed={scopeMode === 'single'}
-            disabled={!playing || activeNets.length === 0}
-            title={t('scope.singleHint')}
+            disabled={!playing || activeNets.length === 0 || triggerEdge === 'off'}
+            title={triggerEdge === 'off' ? t('scope.singleNeedsTrigger') : t('scope.singleHint')}
             onclick={armSingle}>{t('scope.single')}</button
           >
         </div>
