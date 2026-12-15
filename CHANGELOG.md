@@ -5,10 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
 - New page layout: a side panel (controls, sound, checks, DC operating point) that can be hidden, and the measuring instruments below, side by side.
 - Oscilloscope: Freeze and Single (freeze on the first trigger); the front panel moves under the properties.
 - Added: Example circuit clipper-thd-test.json to check the spectrum measurement against a calculation.
 - Fixed: Oscilloscope Single needs the trigger on.
+- Themes: a Theme list in the header (Automatic, Dark, Light, Blueprint), theme files to load, and a template to save (`docs/themes.md`).
+- A logo and a favicon for Insoundbench.
+
+### Changed
+- New look of the page: cards, buttons and fields follow the theme.
 
 ## [0.5.0] 2026-12-14
 Closes Phase 5 (front panel).
