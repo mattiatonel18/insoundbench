@@ -5,6 +5,7 @@
    * `layoutPanel`; the values are the live parameters of the parts, changed through `onchange`.
    */
   import type { PanelControl } from './panel';
+  import { PLAIN, skinStyle, type PanelSkin } from './panelSkin';
   import { layoutPanel, snapPosition } from './panelLayout';
   import {
     KNOB_MAX_ANGLE,
@@ -29,6 +30,8 @@
     onmove?: (component: string, position: { x: number; y: number }) => void;
     /** Text for the handles of the controls in editing mode: `Move {name}`. */
     moveLabel?: (name: string) => string;
+    /** How the panel is drawn (colors and details). */
+    skin?: PanelSkin;
   }
 
   let {
@@ -39,6 +42,7 @@
     editing = false,
     onmove,
     moveLabel = (name: string) => name,
+    skin = PLAIN,
   }: Props = $props();
 
   const nameOf = (control: PanelControl): string => control.label ?? control.component;
@@ -88,6 +92,9 @@
   }
 
   const layout = $derived(layoutPanel(controls));
+  const detailed = $derived(skin.detailed);
+  /** The marks of the scale around a knob: from the minimum to the maximum. */
+  const TICKS = Array.from({ length: 11 }, (_, i) => KNOB_MIN_ANGLE + (i * 270) / 10);
 
   /** The knob being dragged, with where the drag started. */
   let dragging = $state<{ component: string; startY: number; startValue: number } | null>(null);
@@ -132,11 +139,27 @@
   bind:this={svg}
   class="panel-box"
   class:editing
+  class:detailed
+  style={skinStyle(skin)}
   viewBox="0 0 {layout.width} {layout.height}"
   role="group"
   aria-label={labels.title}
 >
+  <defs>
+    <radialGradient id="panel-metal" cx="35%" cy="30%" r="80%">
+      <stop offset="0" class="metal-high" />
+      <stop offset="1" class="metal-low" />
+    </radialGradient>
+  </defs>
   <rect x="1" y="1" width={layout.width - 2} height={layout.height - 2} rx="12" class="box" />
+  {#if detailed}
+    {#each [[12, 12], [layout.width - 12, 12], [12, layout.height - 12], [layout.width - 12, layout.height - 12]] as [sx, sy], index (index)}
+      <g transform="translate({sx} {sy}) rotate({index * 50 + 20})" class="screw">
+        <circle r="5" class="screw-head" />
+        <path d="M-3.5 0H3.5" class="screw-slot" />
+      </g>
+    {/each}
+  {/if}
   {#each layout.items as item (item.control.component)}
     {@const control = item.control}
     <g transform="translate({item.x} {item.y - 12})">
@@ -161,11 +184,22 @@
           onkeydown={(event) => knobKey(event, control)}
         >
           <circle r="40" class="hit" />
-          <path d={arcPath(0, 0, 34, KNOB_MIN_ANGLE, KNOB_MAX_ANGLE)} class="track" />
-          {#if value > 0}
-            <path d={arcPath(0, 0, 34, KNOB_MIN_ANGLE, angle)} class="level" />
+          {#if detailed}
+            {#each TICKS as tick (tick)}
+              {@const a = polar(0, 0, 33, tick)}
+              {@const b = polar(0, 0, 38, tick)}
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} class="tick" />
+            {/each}
+          {:else}
+            <path d={arcPath(0, 0, 34, KNOB_MIN_ANGLE, KNOB_MAX_ANGLE)} class="track" />
+            {#if value > 0}
+              <path d={arcPath(0, 0, 34, KNOB_MIN_ANGLE, angle)} class="level" />
+            {/if}
           {/if}
           <circle r="27" class="body" />
+          {#if detailed}
+            <circle r="19" class="cap-top" />
+          {/if}
           <line x1={root.x} y1={root.y} x2={tip.x} y2={tip.y} class="pointer" />
         </g>
         <text y="44" class="name">{nameOf(control)}</text>
@@ -191,6 +225,9 @@
         {@const level = levels[control.component] ?? 0}
         <g role="img" aria-label="{nameOf(control)}: {level > 0.05 ? labels.on : labels.off}">
           <circle r="22" class="led-halo" style:opacity={level * 0.6} />
+          {#if detailed}
+            <circle r="16" class="bezel" />
+          {/if}
           <circle r="12" class="led-lens" />
           <circle r="12" class="led-glow" style:opacity={level} />
         </g>
@@ -211,6 +248,9 @@
           onkeyup={(event) => buttonKey(event, control, false)}
         >
           <circle r="30" class="hit" />
+          {#if detailed}
+            <circle r="26" class="nut" />
+          {/if}
           <circle r="18" class="cap" class:pressed />
         </g>
         <text y="44" class="name">{nameOf(control)}</text>
@@ -249,9 +289,56 @@
     color: var(--ink);
   }
   .box {
-    fill: color-mix(in srgb, var(--ink) 6%, var(--paper));
-    stroke: var(--grid);
+    fill: var(--p-box);
+    stroke: var(--p-box-edge);
     stroke-width: 2;
+  }
+  .metal-high {
+    stop-color: var(--p-knob-high);
+  }
+  .metal-low {
+    stop-color: var(--p-knob);
+  }
+  .screw-head {
+    fill: var(--p-knob);
+    stroke: var(--p-box-edge);
+    stroke-width: 1;
+  }
+  .screw-slot {
+    stroke: var(--p-box-edge);
+    stroke-width: 1.5;
+  }
+  .tick {
+    stroke: var(--p-pointer);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .detailed .body {
+    fill: url(#panel-metal);
+    stroke: var(--p-box-edge);
+  }
+  .cap-top {
+    fill: none;
+    stroke: var(--p-box-edge);
+    stroke-opacity: 0.35;
+    stroke-width: 1.5;
+  }
+  .bezel {
+    fill: none;
+    stroke: var(--p-knob);
+    stroke-width: 4;
+  }
+  .nut {
+    fill: var(--p-knob);
+    stroke: var(--p-box-edge);
+    stroke-width: 1.5;
+  }
+  .detailed .cap {
+    fill: url(#panel-metal);
+    stroke: var(--p-box-edge);
+  }
+  .detailed .cap.pressed {
+    fill: var(--p-knob);
   }
   .mover {
     fill: transparent;
@@ -287,7 +374,7 @@
   }
   .led-lens {
     fill: color-mix(in srgb, var(--led, #e5484d) 25%, var(--paper));
-    stroke: var(--ink);
+    stroke: var(--p-pointer);
     stroke-width: 1.5;
   }
   .led-glow {
@@ -312,44 +399,44 @@
     stroke-linecap: round;
   }
   .body {
-    fill: color-mix(in srgb, var(--ink) 14%, var(--paper));
-    stroke: var(--ink);
+    fill: var(--p-knob);
+    stroke: var(--p-pointer);
     stroke-width: 1.5;
   }
   .pointer {
-    stroke: var(--ink);
+    stroke: var(--p-pointer);
     stroke-width: 3.5;
     stroke-linecap: round;
   }
   .slot {
-    fill: var(--grid);
-    stroke: var(--ink);
+    fill: var(--p-slot);
+    stroke: var(--p-pointer);
     stroke-width: 1.5;
   }
   .slot.on {
     fill: var(--accent);
   }
   .thumb {
-    fill: var(--paper);
-    stroke: var(--ink);
+    fill: var(--p-knob-high);
+    stroke: var(--p-pointer);
     stroke-width: 1.5;
   }
   .cap {
-    fill: color-mix(in srgb, var(--ink) 14%, var(--paper));
-    stroke: var(--ink);
+    fill: var(--p-knob);
+    stroke: var(--p-pointer);
     stroke-width: 1.5;
   }
   .cap.pressed {
     fill: var(--accent);
   }
   .name {
-    fill: var(--ink);
+    fill: var(--p-text);
     font-size: 13px;
     font-weight: 600;
     text-anchor: middle;
   }
   .value {
-    fill: var(--ink);
+    fill: var(--p-text);
     opacity: 0.7;
     font-size: 11px;
     text-anchor: middle;

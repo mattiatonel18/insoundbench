@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Fixed: Oscilloscope Single needs the trigger on.
 - Themes: a Theme list in the header (Automatic, Dark, Light, Blueprint), theme files to load, and a template to save (`docs/themes.md`).
 - A logo and a favicon for Insoundbench.
+- Front panel styles (Plain, Stompbox, Tweed): chrome knobs with scale marks, screws, LED bezel and footswitch. The style is chosen in the browser.
 
 ### Changed
 - New look of the page: cards, buttons and fields follow the theme.

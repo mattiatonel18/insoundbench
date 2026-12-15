@@ -24,6 +24,7 @@
   import Panel from './Panel.svelte';
   import Logo from './Logo.svelte';
   import Icon from './Icon.svelte';
+  import { SKINS, readSkin, resolveSkin, storeSkin } from './panelSkin';
   import {
     BUILTIN_THEMES,
     applyTheme,
@@ -192,6 +193,9 @@
   // What the panel keeps in the file: the label and the place of each control.
   let panelSettings = $state<PanelSettings>({});
   let editingPanel = $state(false);
+  // How the panel is drawn: chosen in this browser, not saved in the circuit file.
+  let skinId = $state(readSkin());
+  const skin = $derived(resolveSkin(skinId));
   const panelView = $derived(applySettings(view.controls, panelSettings));
   let fileInput = $state<HTMLInputElement | null>(null);
   let fileMessage = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
@@ -1598,6 +1602,7 @@
           <Panel
             controls={panelView}
             editing={editingPanel}
+            {skin}
             moveLabel={(name) => t('panel.move', { name })}
             onmove={(component, position) =>
               (panelSettings = setPosition(panelSettings, component, position))}
@@ -1610,6 +1615,20 @@
               press: t('panel.press'),
             }}
           />
+          <label class="skin">
+            <span>{t('panel.skin')}</span>
+            <select
+              value={skinId}
+              onchange={(event) => {
+                skinId = event.currentTarget.value;
+                storeSkin(skinId);
+              }}
+            >
+              {#each SKINS as option (option.id)}
+                <option value={option.id}>{t(`panel.skin.${option.id}` as MessageKey)}</option>
+              {/each}
+            </select>
+          </label>
           <button
             type="button"
             class="panel-edit"
