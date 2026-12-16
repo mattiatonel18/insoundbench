@@ -440,6 +440,27 @@ export class EditorController {
     return true;
   }
 
+  /**
+   * Replaces the selected parts with the drawing that `make` gives for them, as one edit, and selects
+   * the parts it names. Returns false if nothing is selected or `make` gives nothing.
+   */
+  replaceSelection(
+    make: (
+      s: Schematic,
+      items: readonly Selection[],
+    ) => { schematic: Schematic; select?: Selection[] } | null,
+  ): boolean {
+    const items = this.selected;
+    if (items.length === 0) return false;
+    const made = make(this.editor.schematic, items);
+    if (made === null) return false;
+    this.setSelected([]);
+    this.editor.apply(() => made.schematic);
+    this.setSelected(made.select ?? []);
+    this.notify();
+    return true;
+  }
+
   /** Moves the selected parts one step (an arrow key). Returns false if nothing is selected. */
   nudge(dx: number, dy: number): boolean {
     const items = this.selected;
