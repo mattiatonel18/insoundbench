@@ -6,7 +6,7 @@
  */
 import type { FilePanelControl as FileControl, PanelDefinition } from './core';
 import type { Point } from './editor';
-import type { PanelControl } from './panel';
+import { controlKey, type PanelControl } from './panel';
 
 export interface PanelSetting {
   label?: string;
@@ -26,8 +26,11 @@ const isPoint = (value: unknown): value is Point =>
 export function settingsFromPanel(panel: PanelDefinition | undefined): PanelSettings {
   const settings: Record<string, PanelSetting> = {};
   for (const control of panel?.controls ?? []) {
-    const component = control?.target?.component;
-    if (typeof component !== 'string') continue;
+    const target = control?.target;
+    if (typeof target?.component !== 'string') continue;
+    // A parameter a subcircuit exposes is kept under `X1.gain`; any other control, under its component.
+    const component =
+      control.id === `${target.component}.${String(target.param)}` ? control.id : target.component;
     const setting: PanelSetting = {};
     if (typeof control.label === 'string' && control.label.trim() !== '') {
       setting.label = control.label;
@@ -46,10 +49,10 @@ export function applySettings(
   settings: PanelSettings,
 ): PanelControl[] {
   return controls.map((control) => {
-    const setting = settings[control.component];
+    const setting = settings[controlKey(control)];
     return {
       ...control,
-      label: setting?.label ?? control.component,
+      label: setting?.label ?? control.name ?? controlKey(control),
       ...(setting?.position === undefined ? {} : { position: setting.position }),
     };
   });
@@ -65,16 +68,19 @@ export function panelForFile(
   settings: PanelSettings,
   previous?: PanelDefinition,
 ): PanelDefinition | undefined {
-  const drawn = new Set(controls.map((c) => c.component));
-  const kept = (previous?.controls ?? []).filter((c) => !drawn.has(c.target.component));
+  const drawn = new Set(controls.map((c) => controlKey(c)));
+  const entryKey = (c: FileControl) =>
+    c.id === `${c.target.component}.${c.target.param}` ? c.id : c.target.component;
+  const kept = (previous?.controls ?? []).filter((c) => !drawn.has(entryKey(c)));
   const own: FileControl[] = controls.flatMap((control) => {
-    const setting = settings[control.component];
+    const key = controlKey(control);
+    const setting = settings[key];
     if (setting === undefined) return [];
     return [
       {
-        id: control.component,
+        id: key,
         kind: control.kind,
-        label: setting.label ?? control.component,
+        label: setting.label ?? control.name ?? key,
         target: { component: control.component, param: control.param },
         ...(setting.position === undefined ? {} : { position: { ...setting.position } }),
       } as FileControl,
@@ -132,6 +138,18 @@ export function resetPositions(settings: PanelSettings): PanelSettings {
 
 /** A component was renamed: its setting follows. A label that was its old name is dropped. */
 export function renameSetting(settings: PanelSettings, from: string, to: string): PanelSettings {
+  if (from === to) return settings;
+  // The parameters a subcircuit exposes (`X1.gain`) follow their instance.
+  let next = settings;
+  for (const key of Object.keys(settings)) {
+    if (key.startsWith(`${from}.`)) {
+      next = renameKey(next, key, `${to}${key.slice(from.length)}`);
+    }
+  }
+  return renameKey(next, from, to);
+}
+
+function renameKey(settings: PanelSettings, from: string, to: string): PanelSettings {
   const setting = settings[from];
   if (setting === undefined || from === to) return settings;
   const rest = without(settings, from);

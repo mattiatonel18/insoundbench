@@ -174,3 +174,36 @@ describe('the panel in a file', () => {
     expect(settingsFromPanel(opened.extras.panel)).toEqual(settings);
   });
 });
+
+describe('keys of the parameters a subcircuit exposes', () => {
+  const exposed: PanelControl = {
+    component: 'X1',
+    key: 'X1.level',
+    name: 'X1 Level',
+    kind: 'knob',
+    param: 'level',
+    value: 0.5,
+  };
+
+  it('keeps a label and a place under the key, and writes it back with the key as the id', () => {
+    let settings = setLabel({}, 'X1.level', 'Gain');
+    settings = setPosition(settings, 'X1.level', { x: 48, y: 56 });
+    expect(applySettings([exposed], settings)[0]?.label).toBe('Gain');
+    const panel = panelForFile([exposed], settings);
+    expect(panel?.controls[0]?.id).toBe('X1.level');
+    expect(panel?.controls[0]?.target).toEqual({ component: 'X1', param: 'level' });
+    expect(settingsFromPanel(panel)['X1.level']?.label).toBe('Gain');
+  });
+
+  it('is named after the instance and the parameter when it has no label', () => {
+    expect(applySettings([exposed], {})[0]?.label).toBe('X1 Level');
+  });
+
+  it('follows the instance when it is renamed', () => {
+    const settings = setLabel(setLabel({}, 'X1.level', 'Gain'), 'X1', 'Mine');
+    const renamed = renameSetting(settings, 'X1', 'Y2');
+    expect(renamed['Y2.level']?.label).toBe('Gain');
+    expect(renamed['Y2']?.label).toBe('Mine');
+    expect(renamed['X1.level']).toBeUndefined();
+  });
+});

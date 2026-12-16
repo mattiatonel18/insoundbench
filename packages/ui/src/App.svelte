@@ -4,6 +4,8 @@
   import {
     kindsWithSubcircuits,
     simulationCircuit,
+    exposedControls,
+    instanceParams,
     subcircuitId,
     subcircuitSymbol,
   } from './subcircuit';
@@ -47,7 +49,7 @@
     storeThemeChoice,
     withTheme,
   } from './themeStore';
-  import { panelControls, panelLights } from './panel';
+  import { controlKey, panelControls, panelLights } from './panel';
   import { ledBrightness } from './led';
   import {
     applySettings,
@@ -161,8 +163,19 @@
     revision++;
   });
 
+  const paramsOf = (type: string) => pluginByType.get(type)?.params;
+  /** The definition of the subcircuit an instance type refers to, if there is one. */
+  const definitionOf = (type: string) => {
+    const id = subcircuitId(type);
+    return id === null ? undefined : subcircuits[id];
+  };
+
   const paramInfo = (type: string, param: string) => {
-    const def = pluginByType.get(type)?.params.find((p) => p.id === param);
+    const sub = definitionOf(type);
+    const def =
+      sub === undefined
+        ? pluginByType.get(type)?.params.find((p) => p.id === param)
+        : instanceParams(sub, paramsOf).find((p) => p.id === param);
     return def === undefined ? undefined : { live: def.live === true, default: def.default };
   };
 
@@ -178,7 +191,14 @@
     return {
       schematic,
       ports: findPorts(analysis.circuit),
-      controls: panelControls(schematic, (type, param) => paramInfo(type, param)?.default),
+      controls: panelControls(
+        schematic,
+        (type, param) => paramInfo(type, param)?.default,
+        (type) => {
+          const sub = definitionOf(type);
+          return sub === undefined ? [] : exposedControls(sub);
+        },
+      ),
       issues: analysis.issues,
       nets: analysis.circuit.nets.map((net) => net.id).filter((id) => id !== 'gnd'),
       wireNet: analysis.wireNet,
@@ -999,7 +1019,17 @@
     if (state.count !== 1 || selection?.kind !== 'component') return null;
     return view.schematic.components.find((c) => c.id === selection.id) ?? null;
   });
-  const selectedPlugin = $derived(selected ? (pluginByType.get(selected.type) ?? null) : null);
+  // What the properties panel shows for the selected part: a plugin, or the exposed parameters of a
+  // subcircuit.
+  const selectedPlugin = $derived.by(() => {
+    if (!selected) return null;
+    const plugin = pluginByType.get(selected.type);
+    if (plugin !== undefined) return plugin;
+    const sub = definitionOf(selected.type);
+    return sub === undefined
+      ? null
+      : { id: selected.type, label: sub.name, params: instanceParams(sub, paramsOf) };
+  });
 
   let renameError = $state<MessageKey | null>(null);
   $effect(() => {
@@ -1672,19 +1702,19 @@
           {#if editingPanel}
             <p class="note">{t('panel.editHint')}</p>
             <ul class="panel-labels">
-              {#each view.controls as control (control.component)}
+              {#each view.controls as control (controlKey(control))}
                 <li>
                   <label>
-                    <span>{control.component}</span>
+                    <span>{control.name ?? control.component}</span>
                     <input
                       type="text"
                       maxlength="24"
-                      placeholder={control.component}
-                      value={panelSettings[control.component]?.label ?? ''}
+                      placeholder={control.name ?? control.component}
+                      value={panelSettings[controlKey(control)]?.label ?? ''}
                       oninput={(event) =>
                         (panelSettings = setLabel(
                           panelSettings,
-                          control.component,
+                          controlKey(control),
                           event.currentTarget.value,
                         ))}
                     />

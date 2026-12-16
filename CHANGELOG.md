@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Subcircuits in the core: `flattenCircuit` replaces the instances with their parts (`S1.R1`), joins the ports to the nets, and passes exposed parameters; `resolveParamTarget` maps a panel target to the flat circuit.
 - Files with subcircuits open, play and measure: an instance is drawn as a box with its ports and the circuit is flattened before each simulation. Example `clipper-subcircuit.json`.
+- Subcircuits: the properties of an instance are the parameters its subcircuit exposes, and the front panel has a control for each exposed potentiometer, switch or pushbutton.
 
 ## [0.5.1] - 2026-12-16
 
