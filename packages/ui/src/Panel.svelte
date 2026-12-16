@@ -216,8 +216,15 @@
           onkeydown={(event) => toggleKey(event, control)}
         >
           <rect x="-34" y="-30" width="68" height="60" class="hit" />
-          <rect x="-22" y="-11" width="44" height="22" rx="11" class="slot" class:on />
-          <circle cx={on ? 11 : -11} cy="0" r="8" class="thumb" />
+          {#if detailed}
+            <polygon points="-15,-9 0,-18 15,-9 15,9 0,18 -15,9" class="nut" />
+            <circle r="9" class="collar" />
+            <line x1="0" y1="0" x2="0" y2={on ? -24 : 24} class="lever" />
+            <circle cx="0" cy={on ? -24 : 24} r="5" class="lever-tip" />
+          {:else}
+            <rect x="-22" y="-11" width="44" height="22" rx="11" class="slot" class:on />
+            <circle cx={on ? 11 : -11} cy="0" r="8" class="thumb" />
+          {/if}
         </g>
         <text y="44" class="name">{nameOf(control)}</text>
         <text y="58" class="value">{on ? labels.on : labels.off}</text>
@@ -333,6 +340,22 @@
     stroke: var(--p-box-edge);
     stroke-width: 1.5;
   }
+  .collar {
+    fill: url(#panel-metal);
+    stroke: var(--p-box-edge);
+    stroke-width: 1.5;
+  }
+  .lever {
+    stroke: var(--p-knob-high);
+    stroke-width: 7;
+    stroke-linecap: round;
+    transition: all 0.08s linear;
+  }
+  .lever-tip {
+    fill: url(#panel-metal);
+    stroke: var(--p-box-edge);
+    stroke-width: 1.5;
+  }
   .detailed .cap {
     fill: url(#panel-metal);
     stroke: var(--p-box-edge);
@@ -362,6 +385,7 @@
   }
   .control:focus-visible .body,
   .control:focus-visible .slot,
+  .control:focus-visible .collar,
   .control:focus-visible .cap {
     stroke: var(--accent);
     stroke-width: 3;
