@@ -18,8 +18,34 @@ const PANEL_PARAMS: Readonly<
   'core/pushbutton': { kind: 'button', param: 'pressed', fallback: false },
 };
 
+/** The control a component type has, and the parameter it drives (none for most types). */
+export function panelSpec(
+  type: string,
+): { kind: PanelKind; param: string; fallback: ParamValue } | undefined {
+  return PANEL_PARAMS[type];
+}
+
+/** A parameter that a subcircuit exposes, and that has a control on the panel. */
+export interface ExposedControl {
+  /** The name of the parameter on the instance. */
+  param: string;
+  label: string;
+  kind: PanelKind;
+  fallback: ParamValue;
+}
+
+/** The controls an instance of a subcircuit type has (none if it is not a subcircuit). */
+export type ExposedLookup = (type: string) => readonly ExposedControl[];
+
 export interface PanelControl {
   component: string;
+  /**
+   * What names the control in the settings of the panel. It is the component, except for a
+   * parameter a subcircuit exposes: `X1.gain`, because an instance can have several.
+   */
+  key?: string;
+  /** The name shown when the person has not given one. Default: the key. */
+  name?: string;
   kind: PanelKind;
   param: string;
   /** Position 0 to 1 for a knob; on/off for a switch or a button. */
@@ -28,6 +54,11 @@ export interface PanelControl {
   label?: string;
   /** Where the control is on the panel, if a person placed it. Default: automatic. */
   position?: { x: number; y: number };
+}
+
+/** The key of a control (see `PanelControl.key`). */
+export function controlKey(control: Pick<PanelControl, 'component' | 'key'>): string {
+  return control.key ?? control.component;
 }
 
 /** The components that have a light on the panel: their currents are what the engine reports. */
@@ -39,9 +70,21 @@ export function panelLights(controls: readonly PanelControl[]): string[] {
 export function panelControls(
   schematic: Schematic,
   defaultOf: (type: string, param: string) => ParamValue | undefined = () => undefined,
+  exposed: ExposedLookup = () => [],
 ): PanelControl[] {
   const controls: PanelControl[] = [];
   for (const c of schematic.components) {
+    for (const e of exposed(c.type)) {
+      const raw = c.params[e.param] ?? defaultOf(c.type, e.param) ?? e.fallback;
+      controls.push({
+        component: c.id,
+        key: `${c.id}.${e.param}`,
+        name: `${c.id} ${e.label}`,
+        kind: e.kind,
+        param: e.param,
+        value: e.kind === 'knob' ? Number(raw) : raw === true,
+      });
+    }
     if (c.type === 'core/diode') {
       // An LED has a light on the panel unless its "Show on panel" property is off.
       const model = c.params['model'] ?? defaultOf(c.type, 'model');

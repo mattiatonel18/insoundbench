@@ -91,8 +91,10 @@ How the flattening names things:
   panel, such as `D1` / `top` → `D1.R1` / `resistance`.
 - In the editor (so far) a file with subcircuits opens, plays and measures: an instance is drawn as a
   box with its ports, and the circuit is flattened (`simulationCircuit`) before every simulation.
-  The editor cannot yet create a subcircuit or draw its inside, and the panel does not yet show the
-  parameters that a subcircuit exposes. See `circuits/clipper-subcircuit.json`.
+  The properties of an instance are the parameters its subcircuit exposes, and the front panel has
+  a knob, a switch or a button for each exposed parameter of a potentiometer, a switch or a
+  pushbutton (named `X1 Level`; in the settings of the panel its key is `X1.level`, and the `id` of
+  its entry in the file is the same). The editor cannot yet create a subcircuit or draw its inside. See `circuits/clipper-subcircuit.json`.
 - Errors: `unknown-subcircuit`, `subcircuit-cycle` (a definition that contains itself, or nesting
   deeper than 16), `unknown-pin` (not a port), `unknown-net` (a port bound to a net that does not
   exist), `unknown-component`, `invalid-param`.

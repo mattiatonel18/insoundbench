@@ -3,9 +3,10 @@
  * the left and the right, and is flattened before a circuit is simulated.
  */
 import { SUBCIRCUIT_TYPE_PREFIX, flattenCircuit } from './core';
-import type { CircuitDefinition, SubcircuitDefinition } from './core';
+import type { CircuitDefinition, ParamDefinition, ParamValue, SubcircuitDefinition } from './core';
 import { analyze } from './editor';
 import type { KindInfo, KindLookup, Schematic } from './editor';
+import { panelSpec, type ExposedControl } from './panel';
 
 export type SubcircuitTable = Readonly<Record<string, SubcircuitDefinition>>;
 
@@ -91,3 +92,48 @@ export function simulationCircuit(
     return circuit;
   }
 }
+
+/** The parameters of a plugin type, or nothing for a type that is not known. */
+export type ParamsOf = (type: string) => readonly ParamDefinition[] | undefined;
+
+/**
+ * The parameters an instance of the subcircuit has (the ones it exposes), as the definitions of
+ * the parts they go to, with the name the subcircuit gives them. The properties panel shows these.
+ */
+export function instanceParams(def: SubcircuitDefinition, paramsOf: ParamsOf): ParamDefinition[] {
+  const out: ParamDefinition[] = [];
+  for (const exposed of def.params ?? []) {
+    const inner = def.components.find((c) => c.id === exposed.component);
+    const base =
+      inner === undefined ? undefined : paramsOf(inner.type)?.find((p) => p.id === exposed.param);
+    if (base === undefined) continue;
+    const value = inner?.params?.[exposed.param];
+    out.push({
+      ...base,
+      id: exposed.id,
+      label: exposed.label ?? base.label,
+      // What the definition sets for the part is the starting value of the instance.
+      default: value ?? base.default,
+    });
+  }
+  return out;
+}
+
+/** The controls of the front panel for an instance of the subcircuit: its knobs, switches, buttons. */
+export function exposedControls(def: SubcircuitDefinition): ExposedControl[] {
+  const out: ExposedControl[] = [];
+  for (const exposed of def.params ?? []) {
+    const inner = def.components.find((c) => c.id === exposed.component);
+    const spec = inner === undefined ? undefined : panelSpec(inner.type);
+    if (inner === undefined || spec === undefined || spec.param !== exposed.param) continue;
+    out.push({
+      param: exposed.id,
+      label: exposed.label ?? exposed.id,
+      kind: spec.kind,
+      fallback: inner.params?.[exposed.param] ?? spec.fallback,
+    });
+  }
+  return out;
+}
+
+export type { ParamValue };

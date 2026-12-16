@@ -4,7 +4,7 @@
    * button for each pushbutton and a light for each LED, each with its name under it. The controls are placed by
    * `layoutPanel`; the values are the live parameters of the parts, changed through `onchange`.
    */
-  import type { PanelControl } from './panel';
+  import { controlKey, type PanelControl } from './panel';
   import { PLAIN, skinStyle, type PanelSkin } from './panelSkin';
   import { layoutPanel, snapPosition } from './panelLayout';
   import {
@@ -45,7 +45,7 @@
     skin = PLAIN,
   }: Props = $props();
 
-  const nameOf = (control: PanelControl): string => control.label ?? control.component;
+  const nameOf = (control: PanelControl): string => control.label ?? control.name ?? controlKey(control);
 
   let svg = $state<SVGSVGElement | null>(null);
   /** The control being moved, with the gap between the pointer and its centre. */
@@ -102,14 +102,14 @@
   function knobDown(event: PointerEvent, control: PanelControl) {
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
     dragging = {
-      component: control.component,
+      component: controlKey(control),
       startY: event.clientY,
       startValue: Number(control.value),
     };
   }
 
   function knobMove(event: PointerEvent, control: PanelControl) {
-    if (dragging === null || dragging.component !== control.component) return;
+    if (dragging === null || dragging.component !== controlKey(control)) return;
     const dy = event.clientY - dragging.startY;
     onchange(control.component, control.param, dragValue(dragging.startValue, dy));
   }
@@ -160,7 +160,7 @@
       </g>
     {/each}
   {/if}
-  {#each layout.items as item (item.control.component)}
+  {#each layout.items as item (controlKey(item.control))}
     {@const control = item.control}
     <g transform="translate({item.x} {item.y - 12})">
       {#if control.kind === 'knob'}
@@ -271,15 +271,15 @@
           height="112"
           rx="8"
           class="mover"
-          class:dragging={moving?.component === control.component}
+          class:dragging={moving?.component === controlKey(control)}
           role="button"
           tabindex="0"
           aria-label={moveLabel(nameOf(control))}
-          onpointerdown={(event) => moveDown(event, control.component, item)}
-          onpointermove={(event) => moveMove(event, control.component)}
+          onpointerdown={(event) => moveDown(event, controlKey(control), item)}
+          onpointermove={(event) => moveMove(event, controlKey(control))}
           onpointerup={() => (moving = null)}
           onpointercancel={() => (moving = null)}
-          onkeydown={(event) => moveKey(event, control.component, item)}
+          onkeydown={(event) => moveKey(event, controlKey(control), item)}
         />
       {/if}
     </g>

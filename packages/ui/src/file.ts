@@ -57,7 +57,14 @@ export function renamePanelTarget(
     ...panel,
     controls: panel.controls.map((control) =>
       control.target.component === from
-        ? { ...control, target: { ...control.target, component: to } }
+        ? {
+            ...control,
+            // The id of a parameter a subcircuit exposes is `X1.gain`: it follows the component.
+            ...(control.id === `${from}.${control.target.param}`
+              ? { id: `${to}.${control.target.param}` }
+              : {}),
+            target: { ...control.target, component: to },
+          }
         : control,
     ),
   };
