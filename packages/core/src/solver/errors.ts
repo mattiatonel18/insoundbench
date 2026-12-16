@@ -9,6 +9,8 @@ export type CircuitErrorCode =
   | 'pin-not-connected'
   | 'invalid-param'
   | 'subcircuit-not-flattened'
+  | 'unknown-subcircuit'
+  | 'subcircuit-cycle'
   | 'unsupported-model'
   | 'no-ground'
   | 'empty-circuit'

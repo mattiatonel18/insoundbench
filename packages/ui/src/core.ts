@@ -11,8 +11,10 @@ import {
   FORMAT_VERSION,
   MAIN_LAYOUT_KEY,
   SingularMatrixError,
+  SUBCIRCUIT_TYPE_PREFIX,
   corePlugins,
   createPluginRegistry,
+  flattenCircuit,
   registerCorePlugins,
 } from '../../core/src/index';
 import type { ComponentPlugin } from '../../core/src/index';
@@ -25,8 +27,10 @@ export {
   FORMAT_VERSION,
   MAIN_LAYOUT_KEY,
   SingularMatrixError,
+  SUBCIRCUIT_TYPE_PREFIX,
   corePlugins,
   createPluginRegistry,
+  flattenCircuit,
   registerCorePlugins,
 };
 export type {
@@ -39,6 +43,7 @@ export type {
   DefinitionLayout,
   PanelDefinition,
   PanelControl as FilePanelControl,
+  SubcircuitDefinition,
 } from '../../core/src/index';
 
 /** What the editor knows about each core component (pins, symbol size, id prefix). */

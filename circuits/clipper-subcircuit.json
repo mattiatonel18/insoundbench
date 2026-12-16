@@ -1,0 +1,199 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "Clipper as a subcircuit",
+    "description": "The diode clipper of clipper-thd-test.json (symmetric), written once as the subcircuit \"clip\" and used by the instance X1. The simulator flattens it to the parts X1.R1, X1.D1 and X1.D2, so it sounds and measures exactly like the same circuit drawn without the subcircuit. The definition has no drawing yet: the editor cannot open it.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "IN1",
+        "type": "core/audio-input"
+      },
+      {
+        "id": "X1",
+        "type": "sub:clip"
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      }
+    ],
+    "nets": [
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "plus"
+          },
+          {
+            "component": "X1",
+            "pin": "in"
+          }
+        ]
+      },
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "minus"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "X1",
+            "pin": "out"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      }
+    ]
+  },
+  "subcircuits": {
+    "clip": {
+      "name": "Diode clipper",
+      "description": "A resistor into two silicon diodes in opposite directions to ground.",
+      "components": [
+        {
+          "id": "R1",
+          "type": "core/resistor",
+          "params": {
+            "resistance": 1000
+          }
+        },
+        {
+          "id": "D1",
+          "type": "core/diode",
+          "params": {
+            "panel": false
+          }
+        },
+        {
+          "id": "D2",
+          "type": "core/diode",
+          "params": {
+            "panel": false
+          }
+        }
+      ],
+      "nets": [
+        {
+          "id": "in",
+          "pins": [
+            {
+              "component": "R1",
+              "pin": "a"
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "pins": [
+            {
+              "component": "R1",
+              "pin": "b"
+            },
+            {
+              "component": "D1",
+              "pin": "anode"
+            },
+            {
+              "component": "D2",
+              "pin": "cathode"
+            }
+          ]
+        },
+        {
+          "id": "gnd",
+          "pins": [
+            {
+              "component": "D1",
+              "pin": "cathode"
+            },
+            {
+              "component": "D2",
+              "pin": "anode"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "id": "in",
+          "net": "in"
+        },
+        {
+          "id": "out",
+          "net": "out"
+        }
+      ],
+      "params": [
+        {
+          "id": "resistance",
+          "label": "Resistor",
+          "component": "R1",
+          "param": "resistance"
+        }
+      ]
+    }
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "IN1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "X1": {
+          "x": 240,
+          "y": 40,
+          "rotation": 0
+        },
+        "OUT1": {
+          "x": 440,
+          "y": 60,
+          "rotation": 0
+        }
+      },
+      "wires": [],
+      "labels": [
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "in",
+          "x": 240,
+          "y": 60
+        },
+        {
+          "name": "out",
+          "x": 320,
+          "y": 60
+        },
+        {
+          "name": "out",
+          "x": 440,
+          "y": 70
+        }
+      ]
+    }
+  }
+}

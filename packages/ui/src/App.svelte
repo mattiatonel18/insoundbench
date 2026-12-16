@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { coreKinds, corePlugins, symbolMarkup } from './core';
+  import { coreKinds as coreOnlyKinds, corePlugins, symbolMarkup } from './core';
+  import type { SubcircuitDefinition } from './core';
+  import {
+    kindsWithSubcircuits,
+    simulationCircuit,
+    subcircuitId,
+    subcircuitSymbol,
+  } from './subcircuit';
   import {
     FileError,
     fromFile,
@@ -131,6 +138,19 @@
 
   const t = (key: MessageKey, params?: Record<string, string>) => translate(locale, key, params);
 
+  // The subcircuits of the open file (they come with it; the editor does not make them yet).
+  let subcircuits: Record<string, SubcircuitDefinition> = {};
+  const coreKinds = kindsWithSubcircuits(coreOnlyKinds, () => subcircuits);
+  const simulated = () => simulationCircuit(editor.schematic, coreKinds, subcircuits);
+  /** The SVG of a part: its plugin's symbol, or the box of a subcircuit. */
+  function symbolOf(type: string, params: Record<string, number | string | boolean>): string {
+    const plugin = pluginByType.get(type);
+    if (plugin !== undefined) return symbolMarkup(plugin, params);
+    const id = subcircuitId(type);
+    const def = id === null ? undefined : subcircuits[id];
+    return def === undefined ? '' : subcircuitSymbol(def);
+  }
+
   const editor = new Editor();
   const controller = new EditorController(editor, coreKinds);
 
@@ -211,6 +231,7 @@
     if (!confirmDiscard('file.confirmNew')) return;
     void stopSound();
     editor.load(emptySchematic);
+    subcircuits = {};
     extras = {};
     panelSettings = {};
     editingPanel = false;
@@ -242,8 +263,20 @@
     if (!chosen) return;
     try {
       const file = parseFile(await chosen.text());
-      const opened = fromFile(file, coreKinds);
-      if (!confirmDiscard('file.confirmOpen')) return;
+      // The subcircuits are needed to read the file; the old ones come back if it is not opened.
+      const previous = subcircuits;
+      subcircuits = { ...file.subcircuits };
+      let opened: ReturnType<typeof fromFile>;
+      try {
+        opened = fromFile(file, coreKinds);
+      } catch (error) {
+        subcircuits = previous;
+        throw error;
+      }
+      if (!confirmDiscard('file.confirmOpen')) {
+        subcircuits = previous;
+        return;
+      }
       void stopSound();
       editor.load(opened.schematic);
       extras = opened.extras;
@@ -418,7 +451,7 @@
 
   async function play() {
     if (starting || playing) return;
-    const circuit = analyze(editor.schematic, coreKinds).circuit;
+    const circuit = simulated();
     const ports = findPorts(circuit);
     if (ports.output === null) {
       audioMessage = { kind: 'error', text: t('audio.noOutput') };
@@ -512,7 +545,7 @@
     const current = session;
     const before = playedCircuit;
     if (!playing || current === null || before === null) return;
-    const next = analyze(editor.schematic, coreKinds).circuit;
+    const next = simulated();
     const change = diffCircuits(before, next, paramInfo);
     if (change.kind === 'same') return;
     if (change.kind === 'params') {
@@ -667,7 +700,7 @@
     // Let the page show "Measuring…" before the calculation holds it.
     await new Promise((resolve) => setTimeout(resolve, 20));
     try {
-      spectrumResult = measureTone(analyze(editor.schematic, coreKinds).circuit, {
+      spectrumResult = measureTone(simulated(), {
         frequency: spectrumFrequency,
         amplitude: spectrumAmplitude,
         oversampling,
@@ -759,7 +792,7 @@
     responsePoints = [];
     responseDone = 0;
     try {
-      const circuit = analyze(editor.schematic, coreKinds).circuit;
+      const circuit = simulated();
       const frequencies = logSweep(responseStart, responseEnd, responseDensity);
       responseTotal = frequencies.length;
       const points: ResponsePoint[] = [];
@@ -803,7 +836,7 @@
   });
 
   function calculateDc() {
-    result = solveOperatingPoint(analyze(editor.schematic, coreKinds).circuit);
+    result = solveOperatingPoint(simulated());
   }
 
   function dcErrorText(failure: Extract<OperatingPoint, { ok: false }>): string {
@@ -1398,13 +1431,13 @@
 
         {#each drawn.components as c (c.id)}
           {@const kind = coreKinds(c.type)}
-          {@const plugin = pluginByType.get(c.type)}
-          {#if kind && plugin}
+          {#if kind}
+            {@const params = pluginByType.get(c.type)?.params ?? []}
             {@const pos = c}
             {@const bounds = componentBounds(kind, pos)}
             <g class="component" class:selected={isSelected('component', c.id)}>
               <g transform={symbolTransform(pos, kind.width, kind.height)}>
-                {@html symbolMarkup(plugin, c.params)}
+                {@html symbolOf(c.type, c.params)}
               </g>
               <text x={bounds.x + bounds.width / 2} y={bounds.y - 4} text-anchor="middle" class="name"
                 >{c.id}</text
@@ -1413,7 +1446,7 @@
                 x={bounds.x + bounds.width / 2}
                 y={bounds.y + bounds.height + 14}
                 text-anchor="middle"
-                class="name value">{summary(plugin.params, c.params)}</text
+                class="name value">{summary(params, c.params)}</text
               >
               {#each kind.pins as pin (pin.id)}
                 {@const at = pinPosition(kind, pos, pin.id)}
@@ -1472,8 +1505,7 @@
 
         {#if state.tool.kind === 'place' && state.cursor}
           {@const ghostKind = coreKinds(state.tool.type)}
-          {@const ghostPlugin = pluginByType.get(state.tool.type)}
-          {#if ghostKind && ghostPlugin}
+          {#if ghostKind}
             <g
               class="ghost"
               transform={symbolTransform(
@@ -1482,7 +1514,7 @@
                 ghostKind.height,
               )}
             >
-              {@html symbolMarkup(ghostPlugin, {})}
+              {@html symbolOf(state.tool.type, {})}
             </g>
           {/if}
         {/if}
