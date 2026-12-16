@@ -278,3 +278,30 @@ describe('with several parts selected', () => {
     expect(c.selected.map((i) => i.id)).toEqual(['R1', 'w1', 'l2']);
   });
 });
+
+describe('replaceSelection', () => {
+  it('replaces the selected parts in one edit, selects what is named, and undoes at once', () => {
+    const { editor, c } = setup();
+    c.setSelected([{ kind: 'component', id: 'R1' }]);
+    const done = c.replaceSelection((s, items) => {
+      expect(items.length).toBe(1);
+      return {
+        schematic: removeItems(s, items),
+        select: [{ kind: 'component', id: 'R2' }],
+      };
+    });
+    expect(done).toBe(true);
+    expect(editor.schematic.components.map((k) => k.id)).toEqual(['R2']);
+    expect(c.selected.map((i) => i.id)).toEqual(['R2']);
+    editor.undo();
+    expect(editor.schematic.components.length).toBe(2);
+  });
+
+  it('does nothing without a selection, or when it gives nothing', () => {
+    const { editor, c } = setup();
+    expect(c.replaceSelection(() => null)).toBe(false);
+    c.setSelected([{ kind: 'component', id: 'R1' }]);
+    expect(c.replaceSelection(() => null)).toBe(false);
+    expect(editor.schematic.components.length).toBe(2);
+  });
+});

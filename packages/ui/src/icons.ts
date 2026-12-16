@@ -13,6 +13,7 @@ export const ICON_NAMES = [
   'delete',
   'undo',
   'redo',
+  'subcircuit',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -26,5 +27,7 @@ export const ICONS: Readonly<Record<IconName, string>> = {
   mirror: '<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7L3 17h6zM15 7l6 10h-6z"/>',
   delete: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>',
   undo: '<path d="M9 8L4 13l5 5M4 13h10a6 6 0 0 1 0 6"/>',
+  subcircuit:
+    '<rect x="6" y="5" width="12" height="14" rx="2"/><path d="M2 9h4M2 15h4M18 9h4M18 15h4"/>',
   redo: '<path d="M15 8l5 5-5 5M20 13H10a6 6 0 0 0 0 6"/>',
 };

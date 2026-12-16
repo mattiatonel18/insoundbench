@@ -137,3 +137,25 @@ export function exposedControls(def: SubcircuitDefinition): ExposedControl[] {
 }
 
 export type { ParamValue };
+
+/**
+ * The definitions that a circuit uses, directly or through other definitions. A file keeps only
+ * these: a definition that nothing uses (after an undo, say) is not saved.
+ */
+export function usedSubcircuits(
+  components: readonly { type: string }[],
+  table: SubcircuitTable,
+): Record<string, SubcircuitDefinition> {
+  const used: Record<string, SubcircuitDefinition> = {};
+  const visit = (list: readonly { type: string }[]) => {
+    for (const c of list) {
+      const id = subcircuitId(c.type);
+      const def = id === null ? undefined : table[id];
+      if (id === null || def === undefined || id in used) continue;
+      used[id] = def;
+      visit(def.components);
+    }
+  };
+  visit(components);
+  return used;
+}

@@ -8,7 +8,9 @@
     instanceParams,
     subcircuitId,
     subcircuitSymbol,
+    usedSubcircuits,
   } from './subcircuit';
+  import { createSubcircuit, freshSubcircuitId } from './subcircuitEdit';
   import {
     FileError,
     fromFile,
@@ -141,7 +143,7 @@
   const t = (key: MessageKey, params?: Record<string, string>) => translate(locale, key, params);
 
   // The subcircuits of the open file (they come with it; the editor does not make them yet).
-  let subcircuits: Record<string, SubcircuitDefinition> = {};
+  let subcircuits = $state.raw<Record<string, SubcircuitDefinition>>({});
   const coreKinds = kindsWithSubcircuits(coreOnlyKinds, () => subcircuits);
   const simulated = () => simulationCircuit(editor.schematic, coreKinds, subcircuits);
   /** The SVG of a part: its plugin's symbol, or the box of a subcircuit. */
@@ -214,6 +216,7 @@
       selection: controller.selection,
       selected: new Set(controller.selected.map((i) => `${i.kind}:${i.id}`)),
       count: controller.selected.length,
+      selectedComponents: controller.selected.some((i) => i.kind === 'component'),
       band: controller.band,
       wireStart: controller.wireStart,
       cursor: controller.cursor,
@@ -260,10 +263,36 @@
     result = null;
   }
 
+  /** Makes a subcircuit of the selected parts: asks its name, and an instance takes their place. */
+  function onMakeSubcircuit() {
+    const name = window.prompt(t('subcircuit.namePrompt'), t('subcircuit.defaultName'))?.trim();
+    if (name === undefined || name === '') return;
+    const id = freshSubcircuitId(name, subcircuits);
+    let instance = '';
+    const done = controller.replaceSelection((s, items) => {
+      const made = createSubcircuit(s, coreKinds, items, { id, name });
+      if (made === null) return null;
+      subcircuits = { ...subcircuits, [id]: made.definition };
+      extras = { ...extras, otherLayouts: { ...extras.otherLayouts, [id]: made.layout } };
+      instance = made.instance;
+      return { schematic: made.schematic, select: [{ kind: 'component', id: made.instance }] };
+    });
+    if (done) fileMessage = { kind: 'info', text: t('subcircuit.made', { name, instance }) };
+  }
+
   function saveCircuit() {
     const panel = panelForFile(view.controls, panelSettings, extras.panel);
+    const used = usedSubcircuits(editor.schematic.components, subcircuits);
+    const kept = { ...extras };
+    delete kept.subcircuits;
+    if (kept.otherLayouts !== undefined) {
+      kept.otherLayouts = Object.fromEntries(
+        Object.entries(kept.otherLayouts).filter(([id]) => id in used),
+      );
+    }
     const file = toFile(editor.schematic, coreKinds, {
-      ...extras,
+      ...kept,
+      ...(Object.keys(used).length === 0 ? {} : { subcircuits: used }),
       ...(panel === undefined ? {} : { panel }),
       meta: { ...extras.meta, name: circuitName.trim() || 'Untitled' },
     });
@@ -1224,6 +1253,14 @@
       aria-label={t('action.mirror')}
     ><Icon name="mirror" /></button
     >
+    <button
+      type="button"
+      disabled={!state.selectedComponents}
+      onclick={onMakeSubcircuit}
+      title={t('action.makeSubcircuit')}
+      aria-label={t('action.makeSubcircuit')}
+    ><Icon name="subcircuit" /></button
+    >
     <button type="button" disabled={state.count === 0} onclick={() => controller.deleteSelection()}
       title={t('action.delete')}
       aria-label={t('action.delete')}
@@ -1397,6 +1434,29 @@
           </button>
         {/each}
       </div>
+      {#if Object.keys(subcircuits).length > 0}
+        <h3 class="palette-title">{t('subcircuit.palette')}</h3>
+        <div class="palette-grid">
+          {#each Object.entries(subcircuits) as [id, def] (id)}
+            {@const type = `sub:${id}`}
+            {@const box = coreKinds(type)}
+            {#if box}
+              <button
+                type="button"
+                class="part"
+                title={def.name}
+                aria-label={def.name}
+                aria-pressed={state.tool.kind === 'place' && state.tool.type === type}
+                onclick={() => controller.setTool({ kind: 'place', type })}
+              >
+                <svg viewBox="-6 -6 {box.width + 12} {box.height + 12}" aria-hidden="true">
+                  {@html subcircuitSymbol(def)}
+                </svg>
+              </button>
+            {/if}
+          {/each}
+        </div>
+      {/if}
     </nav>
 
     <div class="canvas-column">
@@ -2302,6 +2362,12 @@
     gap: 0.35rem;
     flex: none;
     width: 9.5rem;
+  }
+
+  .palette-title {
+    margin: 0.5rem 0 0;
+    font-size: 0.85rem;
+    color: var(--muted);
   }
 
   .palette-grid {

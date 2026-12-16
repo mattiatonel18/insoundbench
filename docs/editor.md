@@ -130,3 +130,17 @@ The colors, the corner radius and the font come from a theme: see [themes](theme
 ## Icons
 
 The tools and actions of the toolbar and the parts of the palette are icons. Each has its name as a tooltip (and for screen readers); a part can have a longer tooltip than its name, such as "Diode, LED" (`component.tip.<type>` in `i18n.ts`).
+
+## Subcircuits
+
+Select some parts and press **Make a subcircuit of the selection** (the box icon in the toolbar).
+The editor asks for a name, moves the selected parts into a definition and puts one instance
+(`X1`) where they were. Every net that goes from the selection to a part outside it becomes a
+**port** named like the net (the ground stays the ground), and the instance is connected to the
+outside by net labels with those names. The circuit sounds and measures as before. One undo gives
+the parts back.
+
+The subcircuits of the file are in the palette, under **Subcircuits**: pick one to place another
+instance. The file keeps only the definitions that the circuit uses. Not yet: opening a subcircuit
+to change what is inside it, and adding or renaming its ports and exposed parameters (the file can
+already have them: see [file format](file-format.md)).
