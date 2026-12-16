@@ -75,7 +75,23 @@ and optional **exposed parameters** (inner component parameters that instances c
 
 An instance is a normal component: `{ "id": "S1", "type": "sub:gain-stage", "params": { "gain": 0.5 } }`.
 Its pins are the ports of the definition. Subcircuits can contain other subcircuit instances; the
-hierarchy is flattened before simulation.
+hierarchy is flattened before simulation, by `flattenCircuit(circuit, subcircuits)` in
+`@insoundbench/core` (the solver refuses a circuit that still has instances).
+
+How the flattening names things:
+
+- A part inside the instance `S1` is `S1.R1`, and an inner net is `S1.n1` (inside `S1` inside `S2`:
+  `S2.S1.R1`). `gnd` is the same ground everywhere.
+- A port joins the net that is connected to the pin of the instance with the net the port is bound
+  to. A joined net keeps the name of the outermost net (or `gnd`). A port can be bound to `gnd`: the
+  net that is connected to it becomes the ground.
+- An instance sets only the parameters that the definition exposes (`params`); another name is an
+  error (`invalid-param`). An exposed parameter can point to another instance, and goes down to the
+  part. `resolveParamTarget` gives the part and parameter of the flat circuit for a target of the
+  panel, such as `D1` / `top` → `D1.R1` / `resistance`.
+- Errors: `unknown-subcircuit`, `subcircuit-cycle` (a definition that contains itself, or nesting
+  deeper than 16), `unknown-pin` (not a port), `unknown-net` (a port bound to a net that does not
+  exist), `unknown-component`, `invalid-param`.
 
 ## Front panel
 
