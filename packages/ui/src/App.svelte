@@ -1,6 +1,7 @@
 <script lang="ts">
   import { coreKinds as coreOnlyKinds, corePlugins, symbolMarkup } from './core';
   import type { SubcircuitDefinition } from './core';
+  import type { Schematic } from './editor';
   import {
     kindsWithSubcircuits,
     simulationCircuit,
@@ -10,7 +11,17 @@
     subcircuitSymbol,
     usedSubcircuits,
   } from './subcircuit';
-  import { createSubcircuit, freshSubcircuitId } from './subcircuitEdit';
+  import {
+    closeDefinition,
+    createSubcircuit,
+    editOf,
+    freshSubcircuitId,
+    openDefinition,
+    portCandidates,
+    refitInstances,
+    setExposed,
+  } from './subcircuitEdit';
+  import type { DefinitionEdit } from './subcircuitEdit';
   import {
     FileError,
     fromFile,
@@ -145,7 +156,36 @@
   // The subcircuits of the open file (they come with it; the editor does not make them yet).
   let subcircuits = $state.raw<Record<string, SubcircuitDefinition>>({});
   const coreKinds = kindsWithSubcircuits(coreOnlyKinds, () => subcircuits);
-  const simulated = () => simulationCircuit(editor.schematic, coreKinds, subcircuits);
+  const simulated = () => {
+    if (frames.length === 0) return simulationCircuit(editor.schematic, coreKinds, subcircuits);
+    const top = topLevel();
+    return simulationCircuit(top.schematic, kindsWithSubcircuits(coreOnlyKinds, () => top.table), top.table);
+  };
+
+  // The subcircuits that are open for editing, the outermost first: the drawing that was shown
+  // before each was opened (`parent`), and what is edited of its definition.
+  interface Frame {
+    id: string;
+    parent: Schematic;
+    before: SubcircuitDefinition;
+    edit: DefinitionEdit;
+  }
+  let frames = $state.raw<Frame[]>([]);
+  const frame = $derived(frames.length === 0 ? null : (frames[frames.length - 1] ?? null));
+
+  /** Closes the open subcircuits on a copy: the circuit of the top level as it would be now. */
+  function topLevel(): { schematic: Schematic; table: Record<string, SubcircuitDefinition> } {
+    const table: Record<string, SubcircuitDefinition> = { ...subcircuits };
+    const kindsNow = kindsWithSubcircuits(coreOnlyKinds, () => table);
+    let current = editor.schematic;
+    for (let i = frames.length - 1; i >= 0; i -= 1) {
+      const f = frames[i]!;
+      const { definition } = closeDefinition(current, kindsNow, f.edit);
+      current = refitInstances(f.parent, kindsNow, f.id, f.before, definition);
+      table[f.id] = definition;
+    }
+    return { schematic: current, table };
+  }
   /** The SVG of a part: its plugin's symbol, or the box of a subcircuit. */
   function symbolOf(type: string, params: Record<string, number | string | boolean>): string {
     const plugin = pluginByType.get(type);
@@ -253,6 +293,7 @@
   function newCircuit() {
     if (!confirmDiscard('file.confirmNew')) return;
     void stopSound();
+    frames = [];
     editor.load(emptySchematic);
     subcircuits = {};
     extras = {};
@@ -261,6 +302,61 @@
     circuitName = 'Untitled';
     fileMessage = null;
     result = null;
+  }
+
+  /** Opens the subcircuit of the selected instance: its inside is drawn, to edit. */
+  function openSubcircuit() {
+    const instance = selected;
+    const def = instance === null || instance === undefined ? undefined : definitionOf(instance.type);
+    const id = instance === null || instance === undefined ? null : subcircuitId(instance.type);
+    if (def === undefined || id === null) return;
+    void stopSound();
+    const inner = openDefinition(def, extras.otherLayouts?.[id], coreKinds);
+    frames = [...frames, { id, parent: editor.schematic, before: def, edit: editOf(def) }];
+    controller.setSelected([]);
+    editingPanel = false;
+    renameError = null;
+    editor.load(inner);
+  }
+
+  /** Closes the open subcircuit: its definition takes what was drawn, and the drawing before it comes back. */
+  function closeSubcircuit() {
+    const open = frame;
+    if (open === null) return;
+    const { definition, layout } = closeDefinition(editor.schematic, coreKinds, open.edit);
+    const fitted = refitInstances(open.parent, coreKinds, open.id, open.before, definition);
+    subcircuits = { ...subcircuits, [open.id]: definition };
+    extras = { ...extras, otherLayouts: { ...extras.otherLayouts, [open.id]: layout } };
+    frames = frames.slice(0, -1);
+    controller.setSelected([]);
+    renameError = null;
+    editor.load(fitted);
+  }
+
+  /** Closes all the open subcircuits (before the file is saved, for example). */
+  function closeAllSubcircuits() {
+    while (frames.length > 0) closeSubcircuit();
+  }
+
+  function editFrame(change: (edit: DefinitionEdit) => DefinitionEdit) {
+    if (frames.length === 0) return;
+    frames = frames.map((f, i) => (i === frames.length - 1 ? { ...f, edit: change(f.edit) } : f));
+  }
+
+  const candidates = $derived.by(() => {
+    void revision;
+    return frame === null ? [] : portCandidates(editor.schematic, coreKinds, frame.edit.ports);
+  });
+
+  const isExposed = (component: string, param: string) =>
+    frame?.edit.params.some((p) => p.component === component && p.param === param) === true;
+
+  /** Makes the parameter of a part of the open subcircuit visible, or not, on its instances. */
+  function onExpose(component: string, param: string, label: string, on: boolean) {
+    editFrame((edit) => ({
+      ...edit,
+      params: setExposed(edit.params, component, param, on, `${component} ${label}`),
+    }));
   }
 
   /** Makes a subcircuit of the selected parts: asks its name, and an instance takes their place. */
@@ -281,6 +377,7 @@
   }
 
   function saveCircuit() {
+    closeAllSubcircuits();
     const panel = panelForFile(view.controls, panelSettings, extras.panel);
     const used = usedSubcircuits(editor.schematic.components, subcircuits);
     const kept = { ...extras };
@@ -327,6 +424,7 @@
         return;
       }
       void stopSound();
+      frames = [];
       editor.load(opened.schematic);
       extras = opened.extras;
       panelSettings = settingsFromPanel(opened.extras.panel);
@@ -1074,6 +1172,10 @@
     const result = controller.renameComponent(id, name);
     if (result === 'ok') {
       panelSettings = renameSetting(panelSettings, id, name);
+      editFrame((edit) => ({
+        ...edit,
+        params: edit.params.map((p) => (p.component === id ? { ...p, component: name } : p)),
+      }));
       if (extras.panel !== undefined) extras = { ...extras, panel: renamePanelTarget(extras.panel, id, name) };
       renameError = null;
     } else {
@@ -1260,6 +1362,14 @@
       title={t('action.makeSubcircuit')}
       aria-label={t('action.makeSubcircuit')}
     ><Icon name="subcircuit" /></button
+    >
+    <button
+      type="button"
+      disabled={!selected || definitionOf(selected.type) === undefined}
+      onclick={openSubcircuit}
+      title={t('action.openSubcircuit')}
+      aria-label={t('action.openSubcircuit')}
+    ><Icon name="enter" /></button
     >
     <button type="button" disabled={state.count === 0} onclick={() => controller.deleteSelection()}
       title={t('action.delete')}
@@ -1460,6 +1570,12 @@
     </nav>
 
     <div class="canvas-column">
+      {#if frame}
+        <div class="editing-sub" role="status">
+          <span>{t('subcircuit.editing', { name: frame.edit.name })}</span>
+          <button type="button" onclick={closeSubcircuit}>{t('subcircuit.back')}</button>
+        </div>
+      {/if}
       <details class="shortcuts">
         <summary>{t('shortcuts.title')}</summary>
         <p class="hint">{t(`hint.${state.tool.kind}` as MessageKey)}</p>
@@ -1625,6 +1741,61 @@
 
     <aside class="properties" aria-label={t('properties.title')}>
       <h2>{t('properties.title')}</h2>
+      {#if frame}
+        <section class="sub-edit">
+          <label class="inline">
+            <span>{t('subcircuit.name')}</span>
+            <input
+              type="text"
+              value={frame.edit.name}
+              maxlength="40"
+              onchange={(event) =>
+                editFrame((edit) => ({
+                  ...edit,
+                  name: event.currentTarget.value.trim() || edit.name,
+                }))}
+            />
+          </label>
+          <h3>{t('subcircuit.ports')}</h3>
+          {#if frame.edit.ports.length === 0}
+            <p class="note">{t('subcircuit.noPorts')}</p>
+          {/if}
+          <ul class="ports">
+            {#each frame.edit.ports as port (port.id)}
+              <li>
+                <span>{port.id}</span>
+                <button
+                  type="button"
+                  title={t('subcircuit.removePort', { name: port.id })}
+                  aria-label={t('subcircuit.removePort', { name: port.id })}
+                  onclick={() =>
+                    editFrame((edit) => ({
+                      ...edit,
+                      ports: edit.ports.filter((p) => p.id !== port.id),
+                    }))}>×</button
+                >
+              </li>
+            {/each}
+          </ul>
+          {#if candidates.length > 0}
+            <select
+              aria-label={t('subcircuit.addPort')}
+              onchange={(event) => {
+                const net = event.currentTarget.value;
+                event.currentTarget.value = '';
+                if (net !== '') {
+                  editFrame((edit) => ({ ...edit, ports: [...edit.ports, { id: net, net }] }));
+                }
+              }}
+            >
+              <option value="">{t('subcircuit.addPort')}</option>
+              {#each candidates as net (net)}
+                <option value={net}>{net}</option>
+              {/each}
+            </select>
+          {/if}
+        </section>
+      {/if}
       {#if selected && selectedPlugin}
         <p class="component-title">
           {selected.id} · {componentName(locale, selectedPlugin.id, selectedPlugin.label)}
@@ -1712,13 +1883,23 @@
                 </span>
               </label>
             {/if}
+            {#if frame && pluginByType.has(selected.type)}
+              <label class="inline expose">
+                <input
+                  type="checkbox"
+                  checked={isExposed(owner, def.id)}
+                  onchange={(event) => onExpose(owner, def.id, label, event.currentTarget.checked)}
+                />
+                <span>{t('subcircuit.expose')}</span>
+              </label>
+            {/if}
           </div>
         {/each}
       {:else}
         <p class="hint">{t('properties.none')}</p>
       {/if}
 
-      {#if view.controls.length > 0}
+      {#if view.controls.length > 0 && !frame}
         <section class="panel">
           <h2>{t('panel.title')}</h2>
           <Panel
@@ -2362,6 +2543,48 @@
     gap: 0.35rem;
     flex: none;
     width: 9.5rem;
+  }
+
+  .editing-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-radius: var(--radius);
+  }
+
+  .sub-edit {
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sub-edit h3 {
+    margin: 0.5rem 0 0.25rem;
+    font-size: 0.85rem;
+  }
+
+  .ports {
+    margin: 0 0 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ports li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.15rem 0;
+  }
+
+  .expose {
+    margin-top: 0.15rem;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
 
   .palette-title {

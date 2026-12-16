@@ -2,12 +2,27 @@ import { describe, expect, it } from 'vitest';
 import example from '../../../circuits/clipper-thd-test.json';
 import type { CircuitDefinition } from '../src/core';
 import { coreKinds } from '../src/core';
-import { analyze, hasErrors } from '../src/editor';
+import { analyze, hasErrors, pinPosition } from '../src/editor';
 import type { ItemRef } from '../src/editor';
 import { fromFile, parseFile } from '../src/file';
 import { measureTone } from '../src/measure';
-import { kindsWithSubcircuits, simulationCircuit, usedSubcircuits } from '../src/subcircuit';
-import { createSubcircuit, freshSubcircuitId, isValidSubcircuitId } from '../src/subcircuitEdit';
+import {
+  kindsWithSubcircuits,
+  simulationCircuit,
+  subcircuitKind,
+  usedSubcircuits,
+} from '../src/subcircuit';
+import {
+  closeDefinition,
+  createSubcircuit,
+  editOf,
+  freshSubcircuitId,
+  isValidSubcircuitId,
+  openDefinition,
+  portCandidates,
+  refitInstances,
+  setExposed,
+} from '../src/subcircuitEdit';
 
 const opened = fromFile(parseFile(JSON.stringify(example)), coreKinds);
 const drawing = opened.schematic;
@@ -144,5 +159,119 @@ describe('usedSubcircuits', () => {
     expect(Object.keys(usedSubcircuits([{ type: 'core/resistor' }], table))).toEqual([]);
     // A definition that contains itself is not followed for ever.
     expect(Object.keys(usedSubcircuits([{ type: 'sub:x' }], { x: def(['sub:x']) }))).toEqual(['x']);
+  });
+});
+
+describe('opening and closing a definition', () => {
+  const made = createSubcircuit(drawing, coreKinds, inside, { id: 'clip', name: 'Clipper' });
+  if (made === null) throw new Error('made');
+  const known = kindsWithSubcircuits(coreKinds, () => ({ clip: made.definition }));
+
+  it('gives back the same definition (parts, nets and ports)', () => {
+    const inner = openDefinition(made.definition, made.layout, known);
+    const back = closeDefinition(inner, known, editOf(made.definition)).definition;
+    expect(back.components.map((c) => c.id).sort()).toEqual(
+      made.definition.components.map((c) => c.id).sort(),
+    );
+    expect(back.ports).toEqual(made.definition.ports);
+    const pins = (d: typeof back) =>
+      d.nets
+        .map((n) =>
+          n.pins
+            .map((p) => `${p.component}.${p.pin}`)
+            .sort()
+            .join(','),
+        )
+        .sort();
+    expect(pins(back)).toEqual(pins(made.definition));
+  });
+
+  it('opens a definition that has no drawing, with its ports named', () => {
+    const bare = { ...made.definition };
+    const inner = openDefinition(bare, undefined, known);
+    const names = new Set(inner.labels.map((l) => l.name));
+    for (const port of bare.ports) expect(names.has(port.net)).toBe(true);
+  });
+
+  it('drops a port or an exposed parameter that is gone from the drawing', () => {
+    const inner = openDefinition(made.definition, made.layout, known);
+    const edit = {
+      ...editOf(made.definition),
+      ports: [...made.definition.ports, { id: 'nowhere', net: 'nowhere' }],
+      params: [{ id: 'x', component: 'GONE', param: 'p' }],
+    };
+    const back = closeDefinition(inner, known, edit).definition;
+    expect(back.ports).toEqual(made.definition.ports);
+    expect(back.params).toBeUndefined();
+  });
+
+  it('offers the named nets that are not ports yet', () => {
+    const inner = openDefinition(made.definition, made.layout, known);
+    const names = portCandidates(inner, known, made.definition.ports);
+    for (const port of made.definition.ports) expect(names.includes(port.net)).toBe(false);
+    expect(portCandidates(inner, known, []).includes('out')).toBe(true);
+    expect(portCandidates(inner, known, []).includes('gnd')).toBe(false);
+  });
+});
+
+describe('setExposed', () => {
+  it('adds a parameter once, names it, and takes it away', () => {
+    let params = setExposed([], 'RV1', 'position', true, 'Level');
+    params = setExposed(params, 'RV1', 'position', true, 'Level');
+    expect(params).toEqual([
+      { id: 'RV1_position', label: 'Level', component: 'RV1', param: 'position' },
+    ]);
+    expect(setExposed(params, 'RV1', 'position', false)).toEqual([]);
+  });
+});
+
+describe('refitInstances', () => {
+  const made = createSubcircuit(drawing, coreKinds, inside, { id: 'clip', name: 'Clipper' });
+  if (made === null) throw new Error('made');
+  const before = kindsWithSubcircuits(coreKinds, () => ({ clip: made.definition }));
+
+  it('keeps the net of the ports that stay when another port goes', () => {
+    const keep = made.definition.ports.find((p) => p.id === 'out');
+    if (keep === undefined) throw new Error('port');
+    const after = { ...made.definition, ports: [keep] };
+    const fitted = refitInstances(made.schematic, before, 'clip', made.definition, after);
+    const known = kindsWithSubcircuits(coreKinds, () => ({ clip: after }));
+    const analysis = analyze(fitted, known);
+    const net = analyze(made.schematic, before).pinNet.get(`${made.instance}.out`);
+    expect(analysis.pinNet.get(`${made.instance}.out`)).toBe(net);
+    expect(net !== undefined).toBe(true);
+  });
+
+  it('keeps the nets when a port is added in front of the others', () => {
+    const extra = { id: 'extra', net: made.definition.nets[0]?.id ?? 'x' };
+    const after = { ...made.definition, ports: [extra, ...made.definition.ports] };
+    const fitted = refitInstances(made.schematic, before, 'clip', made.definition, after);
+    const known = kindsWithSubcircuits(coreKinds, () => ({ clip: after }));
+    const was = analyze(made.schematic, before);
+    const now = analyze(fitted, known);
+    for (const port of made.definition.ports) {
+      expect(now.pinNet.get(`${made.instance}.${port.id}`)).toBe(
+        was.pinNet.get(`${made.instance}.${port.id}`),
+      );
+    }
+    expect(subcircuitKind('sub:clip', after).pins.length).toBe(3);
+    expect(
+      pinPosition(subcircuitKind('sub:clip', after), made.schematic.components[0]!, 'extra').x,
+    ).toBe(made.schematic.components[0]!.x);
+  });
+
+  it('takes away the values of parameters that are not exposed any more', () => {
+    const withValue = {
+      ...made.schematic,
+      components: made.schematic.components.map((c) =>
+        c.id === made.instance ? { ...c, params: { gone: 1, kept: 2 } } : c,
+      ),
+    };
+    const after = {
+      ...made.definition,
+      params: [{ id: 'kept', component: 'R1', param: 'resistance' }],
+    };
+    const fitted = refitInstances(withValue, before, 'clip', made.definition, after);
+    expect(fitted.components.find((c) => c.id === made.instance)?.params).toEqual({ kept: 2 });
   });
 });
