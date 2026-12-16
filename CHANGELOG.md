@@ -13,7 +13,7 @@ Graphics: a new look and a more realistic front panel. No change to the circuits
 ### Added
 - Themes: a Theme list in the header (Automatic, Dark, Light, Blueprint), theme files to load and a template to save (`docs/themes.md`).
 - A logo and a favicon for Insoundbench.
-- Front panel styles (Plain, Stompbox, Tweed): chrome knobs with scale marks, screws, LED bezel and footswitch. The style is chosen in the browser.
+- Front panel styles (Plain, Stompbox, Tweed): chrome knobs with scale marks, screws, LED bezel, footswitch and buttons. The style is chosen in the browser.
 - Example `clipper-thd-test.json` to check the Spectrum and distortion measurement.
 
 ### Changed
