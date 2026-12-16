@@ -46,6 +46,8 @@ export type {
   PanelDefinition,
   PanelControl as FilePanelControl,
   SubcircuitDefinition,
+  SubcircuitParam,
+  SubcircuitPort,
 } from '../../core/src/index';
 
 /** What the editor knows about each core component (pins, symbol size, id prefix). */

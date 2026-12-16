@@ -14,6 +14,7 @@ export const ICON_NAMES = [
   'undo',
   'redo',
   'subcircuit',
+  'enter',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -29,5 +30,6 @@ export const ICONS: Readonly<Record<IconName, string>> = {
   undo: '<path d="M9 8L4 13l5 5M4 13h10a6 6 0 0 1 0 6"/>',
   subcircuit:
     '<rect x="6" y="5" width="12" height="14" rx="2"/><path d="M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  enter: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 12h8M13 8l4 4-4 4"/>',
   redo: '<path d="M15 8l5 5-5 5M20 13H10a6 6 0 0 0 0 6"/>',
 };

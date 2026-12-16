@@ -141,6 +141,21 @@ outside by net labels with those names. The circuit sounds and measures as befor
 the parts back.
 
 The subcircuits of the file are in the palette, under **Subcircuits**: pick one to place another
-instance. The file keeps only the definitions that the circuit uses. Not yet: opening a subcircuit
-to change what is inside it, and adding or renaming its ports and exposed parameters (the file can
-already have them: see [file format](file-format.md)).
+instance. The file keeps only the definitions that the circuit uses.
+
+### Opening a subcircuit
+
+Select an instance and press **Open the subcircuit** (the arrow icon). The inside is drawn like a
+circuit, with a bar at the top and **Back to the circuit** to leave it (subcircuits can be opened
+inside subcircuits). While it is open:
+
+- **Ports** (in the properties): the nets that go out. Name a net with a label, then add it from
+  the list; remove a port with ×. When you go back, every instance of the subcircuit keeps the
+  nets its ports were on (labels at the new pins); the nets of a port that was removed are left
+  unconnected. Instances inside other subcircuits are not refitted.
+- **Expose on the instance** (under each parameter of a part): the parameter becomes a property of
+  the instance and, for a potentiometer, a switch or a pushbutton, a control on the front panel.
+  When it stops being exposed, the instances lose the value they had for it.
+- The circuit plays, measures and updates as if the subcircuit was already closed. The undo
+  history of a drawing starts again when a subcircuit is opened or closed. Saving closes all.
+  The panel of the circuit is hidden while a subcircuit is open.
