@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Subcircuits: the properties of an instance are the parameters its subcircuit exposes, and the front panel has a control for each exposed potentiometer, switch or pushbutton.
 - Make a subcircuit of the selection: the parts go into a definition, nets that leave the selection become ports, and an instance takes their place; the subcircuits of the file are in the palette.
 - Open a subcircuit to edit its inside: add and remove ports, expose parameters of its parts (as properties of the instance and controls of the front panel), and go back; instances keep their connections.
+- SPICE netlist reader in the core (`parseSpice`): elements, `.subckt`, `.model`, `.param`, with a list of what is not understood (`docs/spice.md`).
 
 ## [0.5.1] - 2026-12-16
 
