@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { coreKinds as coreOnlyKinds, corePlugins, symbolMarkup } from './core';
-  import type { SubcircuitDefinition } from './core';
+  import { coreKinds as coreOnlyKinds, corePlugins, importSpice, symbolMarkup } from './core';
+  import type { CircuitFile, SubcircuitDefinition } from './core';
   import type { Schematic } from './editor';
   import {
     kindsWithSubcircuits,
@@ -402,42 +402,78 @@
     URL.revokeObjectURL(link.href);
   }
 
+  /** Opens a circuit file: the circuit, its subcircuits and its panel replace what is shown. */
+  function openCircuitFile(file: CircuitFile, message?: { kind: 'error' | 'info'; text: string }) {
+    // The subcircuits are needed to read the file; the old ones come back if it is not opened.
+    const previous = subcircuits;
+    subcircuits = { ...file.subcircuits };
+    let opened: ReturnType<typeof fromFile>;
+    try {
+      opened = fromFile(file, coreKinds);
+    } catch (error) {
+      subcircuits = previous;
+      throw error;
+    }
+    if (!confirmDiscard('file.confirmOpen')) {
+      subcircuits = previous;
+      return;
+    }
+    void stopSound();
+    frames = [];
+    editor.load(opened.schematic);
+    extras = opened.extras;
+    panelSettings = settingsFromPanel(opened.extras.panel);
+    editingPanel = false;
+    circuitName = file.meta.name;
+    result = null;
+    fileMessage = message ?? (opened.redrawn ? { kind: 'info', text: t('file.redrawn') } : null);
+  }
+
   async function onFileChosen(event: Event & { currentTarget: HTMLInputElement }) {
     const input = event.currentTarget;
     const chosen = input.files?.[0];
     input.value = ''; // so the same file can be chosen again
     if (!chosen) return;
     try {
-      const file = parseFile(await chosen.text());
-      // The subcircuits are needed to read the file; the old ones come back if it is not opened.
-      const previous = subcircuits;
-      subcircuits = { ...file.subcircuits };
-      let opened: ReturnType<typeof fromFile>;
-      try {
-        opened = fromFile(file, coreKinds);
-      } catch (error) {
-        subcircuits = previous;
-        throw error;
-      }
-      if (!confirmDiscard('file.confirmOpen')) {
-        subcircuits = previous;
-        return;
-      }
-      void stopSound();
-      frames = [];
-      editor.load(opened.schematic);
-      extras = opened.extras;
-      panelSettings = settingsFromPanel(opened.extras.panel);
-      editingPanel = false;
-      circuitName = file.meta.name;
-      result = null;
-      fileMessage = opened.redrawn ? { kind: 'info', text: t('file.redrawn') } : null;
+      openCircuitFile(parseFile(await chosen.text()));
     } catch (error) {
       const text =
         error instanceof FileError
           ? t(`file.error.${error.code}` as MessageKey, { detail: error.detail })
           : t('file.error.read');
       fileMessage = { kind: 'error', text };
+    }
+  }
+
+  let spiceInput = $state<HTMLInputElement | null>(null);
+
+  /** Imports a SPICE netlist: the circuit it describes is opened, or what is the matter is said. */
+  async function onSpiceChosen(event: Event & { currentTarget: HTMLInputElement }) {
+    const input = event.currentTarget;
+    const chosen = input.files?.[0];
+    input.value = '';
+    if (!chosen) return;
+    const imported = importSpice(await chosen.text());
+    const lines = (list: { line: number; message: string }[], max: number) =>
+      list
+        .slice(0, max)
+        .map((i) => `${t('spice.line', { line: String(i.line) })}: ${i.message}`)
+        .join(' · ') + (list.length > max ? ` (+${list.length - max})` : '');
+    if (!imported.ok) {
+      fileMessage = {
+        kind: 'error',
+        text: t('spice.failed', { problems: lines(imported.issues, 3) }),
+      };
+      return;
+    }
+    const text =
+      imported.warnings.length === 0
+        ? t('spice.imported')
+        : t('spice.importedWarnings', { warnings: lines(imported.warnings, 3) });
+    try {
+      openCircuitFile(imported.file, { kind: 'info', text });
+    } catch {
+      fileMessage = { kind: 'error', text: t('file.error.read') };
     }
   }
 
@@ -1286,6 +1322,14 @@
     <span class="separator"></span>
     <button type="button" onclick={newCircuit}>{t('file.new')}</button>
     <button type="button" onclick={() => fileInput?.click()}>{t('file.open')}</button>
+    <button type="button" onclick={() => spiceInput?.click()}>{t('file.importSpice')}</button>
+    <input
+      bind:this={spiceInput}
+      type="file"
+      accept=".cir,.net,.sp,.spi,.spice,.lib,.sub,.txt,text/plain"
+      hidden
+      onchange={onSpiceChosen}
+    />
     <button type="button" onclick={saveCircuit}>{t('file.save')}</button>
     <input
       bind:this={fileInput}

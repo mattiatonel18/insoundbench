@@ -16,6 +16,7 @@ import {
   corePlugins,
   createPluginRegistry,
   flattenCircuit,
+  importSpice,
   registerCorePlugins,
 } from '../../core/src/index';
 import type { ComponentPlugin } from '../../core/src/index';
@@ -33,6 +34,7 @@ export {
   corePlugins,
   createPluginRegistry,
   flattenCircuit,
+  importSpice,
   registerCorePlugins,
 };
 export type {
