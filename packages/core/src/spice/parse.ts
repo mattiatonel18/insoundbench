@@ -21,6 +21,13 @@ export interface SpiceIssue {
     | 'unsupported-element'
     | 'unsupported-directive'
     | 'unknown-parameter'
+    | 'unknown-model'
+    | 'unknown-subckt'
+    | 'bad-value'
+    | 'unsupported-source'
+    | 'shared-parameter'
+    | 'duplicate-name'
+    | 'not-flattenable'
     | 'unterminated-subckt'
     | 'unexpected-ends'
     | 'ignored';

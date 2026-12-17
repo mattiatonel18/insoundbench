@@ -3,7 +3,8 @@
 Insoundbench reads SPICE netlists (the text format of LTspice, ngspice and others), so a circuit
 that is already described that way does not have to be drawn again. This is done in two steps:
 the **reader** (`packages/core/src/spice/parse.ts`), which turns the text into a description of the
-cards, and the **import** that turns the description into a circuit file (not yet written).
+cards, and the **import** (`packages/core/src/spice/import.ts`) that turns the description into a
+circuit file. In the editor: **Import SPICE…** in the toolbar.
 
 ## What the reader understands
 
@@ -25,3 +26,21 @@ It does not throw: everything that is not understood is in the list of issues, w
 `unsupported-element`, `unsupported-directive` (for example `.include`, `.lib`, `.func`),
 `bad-syntax`, `bad-number`, `unterminated-subckt`. Expressions (`{2*r}`), a `.subckt` inside a
 `.subckt` and behavioural sources are not supported.
+
+## What the import does
+
+| SPICE                      | Insoundbench                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| `R`, `C`                   | resistor, capacitor                                                                           |
+| `D` + `.model D`           | diode with a custom model (`IS`, `N`; default `1e-14`, `1`)                                   |
+| `V` DC / `SIN(vo va freq)` | voltage source / sine source                                                                  |
+| `I` DC                     | current source (SPICE direction, plus to minus)                                               |
+| `X` + `.subckt`            | subcircuit instance; a `.subckt` parameter used as a whole value becomes an exposed parameter |
+| node `0`                   | `gnd`                                                                                         |
+
+`.param` values are substituted. Ignored with a note: AC analysis values, diode `RS`/`CJO`/... when not zero.
+
+**Anything else is refused**, and every refused line is listed with its number: inductors, transistors,
+E/G/F/H sources, unknown models or subcircuits, pulse sources, bad values (checked against the limits
+of the component), duplicate names, a parameter shared by several values, and a netlist whose
+subcircuits cannot be flattened. Nothing is imported partially.
