@@ -402,6 +402,128 @@ function jfetParams(
   return { type, params: { model: 'custom', vto, beta, lambda } };
 }
 
+/** Level 1 MOSFET model parameters the simulator has no use for. */
+const MOSFET_IGNORED = [
+  'gamma',
+  'phi',
+  'rd',
+  'rs',
+  'rg',
+  'rb',
+  'rsh',
+  'cbd',
+  'cbs',
+  'cgso',
+  'cgdo',
+  'cgbo',
+  'cj',
+  'mj',
+  'cjsw',
+  'mjsw',
+  'pb',
+  'fc',
+  'is',
+  'js',
+  'jssw',
+  'tox',
+  'uo',
+  'nsub',
+  'nss',
+  'ld',
+  'kf',
+  'af',
+  'tpg',
+  'xj',
+  'delta',
+  'theta',
+  'eta',
+  'kappa',
+  'vmax',
+  'xqc',
+  'nfs',
+];
+
+/** The plugin and the parameters of a MOSFET from its `.model` and the `W` and `L` of its card. */
+function mosfetParams(
+  el: SpiceElement,
+  model: SpiceModel | undefined,
+  add: AddFn,
+): { type: string; params: Record<string, ParamValue> } | null {
+  if (model === undefined) {
+    add(
+      el.line,
+      'unknown-model',
+      `${el.name}: the model "${el.model ?? ''}" is not defined (.model)`,
+    );
+    return null;
+  }
+  if (model.type !== 'nmos' && model.type !== 'pmos') {
+    add(
+      model.line,
+      'unknown-model',
+      `${model.name}: a MOSFET needs a model of type NMOS or PMOS, not ${model.type.toUpperCase()}`,
+    );
+    return null;
+  }
+  if (el.nodes[3] !== el.nodes[2]) {
+    add(
+      el.line,
+      'unsupported-element',
+      `${el.name}: the bulk has to be connected to the source (the simulator has three pins)`,
+    );
+    return null;
+  }
+  const n = model.type === 'nmos';
+  const read = (key: string, fallback: number): number => {
+    const text = el.params[key] ?? model.params[key];
+    return text === undefined ? fallback : parseSpiceNumber(text);
+  };
+  const level = read('level', 1);
+  if (level !== 1) {
+    add(model.line, 'unknown-model', `${model.name}: only LEVEL=1 is supported (LEVEL=${level})`);
+    return null;
+  }
+  const vto = read('vto', 0);
+  const kp = read('kp', 2e-5);
+  const lambda = read('lambda', 0);
+  const w = read('w', 1e-4);
+  const l = read('l', 1e-4);
+  if ([vto, kp, lambda, w, l].some((x) => Number.isNaN(x)) || w <= 0 || l <= 0) {
+    add(
+      model.line,
+      'bad-number',
+      `${el.name}: VTO, KP, LAMBDA, W and L have to be numbers (W, L > 0)`,
+    );
+    return null;
+  }
+  if (n ? vto <= 0 : vto >= 0) {
+    add(
+      model.line,
+      'bad-value',
+      `${model.name}: VTO ${vto} V is not an enhancement ${n ? 'N' : 'P'}-channel threshold (depletion parts are not supported)`,
+    );
+    return null;
+  }
+  for (const key of Object.keys(model.params)) {
+    if (['vto', 'kp', 'lambda', 'w', 'l', 'level'].includes(key)) continue;
+    add(
+      model.line,
+      MOSFET_IGNORED.includes(key) ? 'ignored' : 'unknown-parameter',
+      `${model.name}: ${key.toUpperCase()} is not used by the simulator`,
+      'warning',
+    );
+  }
+  const type = n ? 'core/nmos' : 'core/pmos';
+  const params = { model: 'custom', vto: Math.abs(vto), kp: (kp * w) / l, lambda };
+  if (
+    !inRange(el, type, 'vto', params.vto, add) ||
+    !inRange(el, type, 'kp', params.kp, add) ||
+    !inRange(el, type, 'lambda', lambda, add)
+  )
+    return null;
+  return { type, params };
+}
+
 /** The type and parameters of a source from the words after its nodes. */
 function sourceParams(
   el: SpiceElement,
@@ -529,6 +651,15 @@ function build(
         connect(el.nodes[0] ?? '', el.name, 'c');
         connect(el.nodes[1] ?? '', el.name, 'b');
         connect(el.nodes[2] ?? '', el.name, 'e');
+        break;
+      }
+      case 'M': {
+        const mos = mosfetParams(el, net.models[el.model ?? ''], add);
+        if (mos === null) break;
+        components.push({ id: el.name, type: mos.type, params: mos.params });
+        connect(el.nodes[0] ?? '', el.name, 'd');
+        connect(el.nodes[1] ?? '', el.name, 'g');
+        connect(el.nodes[2] ?? '', el.name, 's');
         break;
       }
       case 'J': {

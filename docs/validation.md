@@ -17,6 +17,8 @@ and `packages/audio/test`.
 | Inductor, high-pass   | `\|H\| = (f / fc) / sqrt(1 + (f / fc)^2)`, `fc = R / (2 pi L)`                | within 1 % (fc / 10, fc, 1.5 fc)                           |
 | Transistor, bias      | base current by bisection, transport equations                                | 0.1 mV base, 5 mV collector (NPN, PNP, silicon, germanium) |
 | Transistor, Early     | bias with the factor `1 - vbc / vaf`; stage gain `-(gm - 1/Rf) / (go + 1/Rf)` | 2 mV; within 3 %                                           |
+| MOSFET, bias          | scalar equation of the saturation current; triode equation                    | within 0.1 mV (N, P)                                       |
+| MOSFET, amplifier     | small-signal gain `-gm Rd / (1 + gm Rs)`                                      | within 3 %                                                 |
 | JFET, bias            | scalar equation of the saturation current; triode equation                    | within 0.2 mV (N, P, two presets)                          |
 | JFET, amplifier       | small-signal gain `-gm Rd / (1 + gm Rs)`                                      | within 3 %                                                 |
 | Transistor, amplifier | small-signal gain `-gm Rc`, `gm = Ic / Vt`                                    | within 3 %                                                 |

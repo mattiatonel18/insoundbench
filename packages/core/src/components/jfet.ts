@@ -1,4 +1,5 @@
 import type { ComponentPlugin, ModelContext } from '../plugin';
+import { channel } from './square-law';
 
 /**
  * Typical parameters of two small-signal N-channel JFETs: threshold (pinch-off) voltage `vto` in
@@ -18,39 +19,6 @@ function value(ctx: ModelContext, field: Field): number {
   return model === 'custom'
     ? ctx.numberParam(field)
     : JFET_MODELS[model as keyof typeof JFET_MODELS][field];
-}
-
-/**
- * Drain current and its slopes for the N-channel square law (Shichman-Hodges) with `vds >= 0`:
- * cut-off below `vto`, triode `beta vds (2 (vgs - vto) - vds) (1 + lambda vds)` and saturation
- * `beta (vgs - vto)^2 (1 + lambda vds)`.
- */
-function channel(
-  vgs: number,
-  vds: number,
-  vto: number,
-  beta: number,
-  lambda: number,
-  out: Float64Array,
-): void {
-  const vov = vgs - vto;
-  if (vov <= 0) {
-    out[0] = 0;
-    out[1] = 0;
-    out[2] = 0;
-    return;
-  }
-  const clm = 1 + lambda * vds;
-  if (vds < vov) {
-    const core = vds * (2 * vov - vds);
-    out[0] = beta * core * clm;
-    out[1] = 2 * beta * vds * clm; // d/dvgs
-    out[2] = beta * (2 * (vov - vds) * clm + core * lambda); // d/dvds
-  } else {
-    out[0] = beta * vov * vov * clm;
-    out[1] = 2 * beta * vov * clm;
-    out[2] = beta * vov * vov * lambda;
-  }
 }
 
 type Polarity = 'n' | 'p';
