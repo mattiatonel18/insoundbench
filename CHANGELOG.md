@@ -5,10 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-19
 ### Added
 - Early effect for the bipolar transistors (`vaf`, custom model only; 0 = none). The SPICE import reads `VAF`.
 - MOSFET transistors (`core/nmos`, `core/pmos`): enhancement, bulk on the source, square-law model (SPICE level 1), 2N7000 and BS250 presets or custom `vto`/`kp`/`lambda`. Accepted by the SPICE import (`M` with `.model NMOS/PMOS`, `K = KP W / L`).
 - Example circuit `mosfet-overdrive.json` (2N7000 gain stage with clipping diodes, Drive and Level), with tests of its bias point and distortion.
+
+### Changed
+- The SPICE import no longer ignores `VAF` on a transistor model; the remaining unsupported elements are the controlled sources (`E`, `F`, `G`, `H`).
+
+### Known limitations
+- MOSFETs have three pins (bulk on the source), no body diode, no gate current, no capacitances and no temperature; the 2N7000 and BS250 presets are rounded data sheet values, not measured ones. The SPICE import refuses a bulk that is not on the source, depletion parts and models other than level 1.
+- The transistor presets (`silicon`, `germanium`) have no Early effect; it is available with the custom model only.
 
 ## [0.7.0] - 2026-12-19
 ### Added
