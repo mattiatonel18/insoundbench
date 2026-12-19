@@ -201,6 +201,8 @@ class MatrixCtx implements MatrixContext {
 class RhsCtx implements RhsContext {
   dt = Infinity;
   time = 0;
+  /** Factor applied to the independent sources: 1, except while source stepping finds the DC point. */
+  sourceScale = 1;
   private current: Instance | undefined;
   private readonly ws: Workspace;
 
@@ -240,6 +242,7 @@ class RhsCtx implements RhsContext {
   addCurrent(fromPin: string, toPin: string, amps: number): void {
     const from = pinNode(this.inst, fromPin);
     const to = pinNode(this.inst, toPin);
+    amps *= this.sourceScale;
     if (from >= 0) this.ws.z[from] = this.ws.z[from]! - amps;
     if (to >= 0) this.ws.z[to] = this.ws.z[to]! + amps;
   }
@@ -249,7 +252,7 @@ class RhsCtx implements RhsContext {
     if (!Number.isInteger(index) || index < 0 || index >= inst.vsCount) {
       throw new RangeError(`Component ${inst.id} has no voltage source with index ${index}`);
     }
-    this.ws.z[this.ws.n + inst.vsBase + index] = volts;
+    this.ws.z[this.ws.n + inst.vsBase + index] = volts * this.sourceScale;
   }
 }
 
@@ -308,6 +311,10 @@ export function checkParam(owner: string, def: ParamDefinition, value: ParamValu
  * nodes; it throws `CircuitError` for any problem it finds. Changing a parameter with `setParam`
  * does not recompile: the matrix is rebuilt and factorized again at the next solve.
  */
+/** Limits of the source stepping: solves, and the smallest step of the sources (a fraction of them). */
+const SOURCE_STEPPING_SOLVES = 400;
+const SOURCE_STEPPING_MIN_STEP = 1e-4;
+
 export class CircuitSolver {
   private readonly instances = new Map<string, Instance>();
   private readonly netIndex = new Map<string, number>();
@@ -627,6 +634,7 @@ export class CircuitSolver {
     this.stepSolves = 1;
     this.stepIterations = 0;
     this.solve(0, Infinity);
+    if (this.network !== null && !this.network.converged) this.sourceStepping();
     this.ok = this.network === null || this.network.converged;
     // Let components start their state from the operating point (dt is infinite here).
     this.commitAll();
@@ -636,6 +644,44 @@ export class CircuitSolver {
         'no-convergence',
         `The nonlinear solver did not converge in ${this.newton.maxIterations} iterations`,
       );
+    }
+  }
+
+  /**
+   * Second try at the DC point when Newton's method does not converge from zero volts: the independent
+   * sources are turned up from nothing to their value, and every solve starts from the one before.
+   * With the sources at zero the circuit is dead (the solution is zero), and a small step of the
+   * sources moves the solution a little, so each solve is an easy one. A step that does not converge
+   * is made smaller. The result is a converged solution at full sources, or not converged at all.
+   */
+  private sourceStepping(): void {
+    const network = this.network!;
+    const ctx = this.rhsCtx;
+    const saved = new Float64Array(network.controlCount);
+    network.reset();
+    let reached = 0;
+    let step = 0.1;
+    try {
+      for (let attempt = 0; attempt < SOURCE_STEPPING_SOLVES && reached < 1; attempt++) {
+        network.saveControls(saved);
+        const target = Math.min(1, reached + step);
+        ctx.sourceScale = target;
+        this.solve(0, Infinity);
+        if (network.converged) {
+          reached = target;
+          step = Math.min(0.25, step * 1.5);
+        } else {
+          network.restoreControls(saved);
+          step /= 2;
+          if (step < SOURCE_STEPPING_MIN_STEP) break;
+        }
+      }
+    } finally {
+      ctx.sourceScale = 1;
+    }
+    if (reached < 1) {
+      // Not found: leave a plain failure at full sources, as if stepping had not been tried.
+      this.solve(0, Infinity);
     }
   }
 

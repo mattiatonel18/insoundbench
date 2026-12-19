@@ -261,6 +261,7 @@ export class NonlinearNetwork {
       if (norm > lastNorm && backtracks < MAX_BACKTRACKS) {
         backtracks++;
         for (let p = 0; p < P; p++) {
+          if (this.damped[p] === 0) continue; // a junction keeps its full step
           const base = this.vAccepted[p]!;
           this.v[p] = base + 0.5 * (this.v[p]! - base);
         }

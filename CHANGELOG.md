@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- `core/footswitch`: 3PDT true-bypass block (`engaged`, live) with a lamp pole, for building the bypass inside a pedal's own schematic.
+- Pedalboard engine in core (`pedalOf`, `assembleBoard`): pedals chained in one circuit with the guitar and the output, each with its own controls (`docs/pedalboard.md`).
+
+### Changed
+- DC solve falls back to source stepping when the first Newton solve does not converge.
+- Junction models (diode, BJT) keep their full Newton step when the residual check halves a step.
+
 ## [0.7.1] - 2026-12-19
 ### Added
 - Early effect for the bipolar transistors (`vaf`, custom model only; 0 = none). The SPICE import reads `VAF`.

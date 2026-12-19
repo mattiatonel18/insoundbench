@@ -16,6 +16,7 @@ const PANEL_PARAMS: Readonly<
   'core/switch': { kind: 'switch', param: 'closed', fallback: false },
   'core/switch-spdt': { kind: 'switch', param: 'thrown', fallback: false },
   'core/pushbutton': { kind: 'button', param: 'pressed', fallback: false },
+  'core/footswitch': { kind: 'switch', param: 'engaged', fallback: true },
 };
 
 /** The control a component type has, and the parameter it drives (none for most types). */
