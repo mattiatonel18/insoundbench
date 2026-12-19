@@ -1,0 +1,489 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "Two-transistor fuzz",
+    "description": "Two germanium PNP transistors, direct coupled, with a feedback resistor from the emitter of the second to the base of the first that sets the bias (the collector of Q2 rests near -4.7 V). Fuzz is a level control in front of the first stage: low, the sound stays clean; high, the stage clips and makes both even and odd harmonics. Volume is a log pot on the output. Try it with the guitar sound or measure it in the Spectrum and distortion section (1 kHz, 100 mV peak). See docs/validation.md for the transistor model and its limits.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "IN1",
+        "type": "core/audio-input"
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      },
+      {
+        "id": "V1",
+        "type": "core/voltage-source",
+        "params": {
+          "voltage": 9
+        }
+      },
+      {
+        "id": "Fuzz",
+        "type": "core/potentiometer",
+        "params": {
+          "resistance": 10000,
+          "position": 0.7,
+          "taper": "log"
+        }
+      },
+      {
+        "id": "C1",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 0.0000022
+        }
+      },
+      {
+        "id": "Q1",
+        "type": "core/pnp",
+        "params": {
+          "model": "germanium"
+        }
+      },
+      {
+        "id": "Q2",
+        "type": "core/pnp",
+        "params": {
+          "model": "germanium"
+        }
+      },
+      {
+        "id": "R3",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 200000
+        }
+      },
+      {
+        "id": "R4",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 1000
+        }
+      },
+      {
+        "id": "R1",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 33000
+        }
+      },
+      {
+        "id": "R2",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 5600
+        }
+      },
+      {
+        "id": "C2",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 1e-7
+        }
+      },
+      {
+        "id": "Volume",
+        "type": "core/potentiometer",
+        "params": {
+          "resistance": 500000,
+          "position": 0.5,
+          "taper": "log"
+        }
+      }
+    ],
+    "nets": [
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "minus"
+          },
+          {
+            "component": "V1",
+            "pin": "plus"
+          },
+          {
+            "component": "Q1",
+            "pin": "e"
+          },
+          {
+            "component": "R4",
+            "pin": "b"
+          },
+          {
+            "component": "Fuzz",
+            "pin": "a"
+          },
+          {
+            "component": "Volume",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "neg",
+        "pins": [
+          {
+            "component": "V1",
+            "pin": "minus"
+          },
+          {
+            "component": "R1",
+            "pin": "b"
+          },
+          {
+            "component": "R2",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "plus"
+          },
+          {
+            "component": "Fuzz",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "tap",
+        "pins": [
+          {
+            "component": "Fuzz",
+            "pin": "w"
+          },
+          {
+            "component": "C1",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "b1",
+        "pins": [
+          {
+            "component": "C1",
+            "pin": "b"
+          },
+          {
+            "component": "Q1",
+            "pin": "b"
+          },
+          {
+            "component": "R3",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "e2",
+        "pins": [
+          {
+            "component": "Q2",
+            "pin": "e"
+          },
+          {
+            "component": "R4",
+            "pin": "a"
+          },
+          {
+            "component": "R3",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "c1",
+        "pins": [
+          {
+            "component": "Q1",
+            "pin": "c"
+          },
+          {
+            "component": "R1",
+            "pin": "a"
+          },
+          {
+            "component": "Q2",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "c2",
+        "pins": [
+          {
+            "component": "Q2",
+            "pin": "c"
+          },
+          {
+            "component": "R2",
+            "pin": "a"
+          },
+          {
+            "component": "C2",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "vol",
+        "pins": [
+          {
+            "component": "C2",
+            "pin": "b"
+          },
+          {
+            "component": "Volume",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "Volume",
+            "pin": "w"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "IN1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "Fuzz": {
+          "x": 280,
+          "y": 60,
+          "rotation": 0
+        },
+        "C1": {
+          "x": 520,
+          "y": 60,
+          "rotation": 0
+        },
+        "Q1": {
+          "x": 760,
+          "y": 60,
+          "rotation": 0
+        },
+        "Q2": {
+          "x": 1000,
+          "y": 60,
+          "rotation": 0
+        },
+        "R1": {
+          "x": 40,
+          "y": 260,
+          "rotation": 0
+        },
+        "R2": {
+          "x": 280,
+          "y": 260,
+          "rotation": 0
+        },
+        "R3": {
+          "x": 520,
+          "y": 260,
+          "rotation": 0
+        },
+        "R4": {
+          "x": 760,
+          "y": 260,
+          "rotation": 0
+        },
+        "C2": {
+          "x": 1000,
+          "y": 260,
+          "rotation": 0
+        },
+        "Volume": {
+          "x": 40,
+          "y": 460,
+          "rotation": 0
+        },
+        "OUT1": {
+          "x": 280,
+          "y": 460,
+          "rotation": 0
+        },
+        "V1": {
+          "x": 520,
+          "y": 460,
+          "rotation": 0
+        }
+      },
+      "wires": [],
+      "labels": [
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "gnd",
+          "x": 540,
+          "y": 460
+        },
+        {
+          "name": "gnd",
+          "x": 800,
+          "y": 70
+        },
+        {
+          "name": "gnd",
+          "x": 820,
+          "y": 270
+        },
+        {
+          "name": "gnd",
+          "x": 280,
+          "y": 90
+        },
+        {
+          "name": "gnd",
+          "x": 40,
+          "y": 490
+        },
+        {
+          "name": "neg",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "name": "neg",
+          "x": 100,
+          "y": 270
+        },
+        {
+          "name": "neg",
+          "x": 340,
+          "y": 270
+        },
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "in",
+          "x": 340,
+          "y": 90
+        },
+        {
+          "name": "tap",
+          "x": 310,
+          "y": 60
+        },
+        {
+          "name": "tap",
+          "x": 520,
+          "y": 75
+        },
+        {
+          "name": "b1",
+          "x": 560,
+          "y": 75
+        },
+        {
+          "name": "b1",
+          "x": 760,
+          "y": 90
+        },
+        {
+          "name": "b1",
+          "x": 580,
+          "y": 270
+        },
+        {
+          "name": "e2",
+          "x": 1040,
+          "y": 70
+        },
+        {
+          "name": "e2",
+          "x": 760,
+          "y": 270
+        },
+        {
+          "name": "e2",
+          "x": 520,
+          "y": 270
+        },
+        {
+          "name": "c1",
+          "x": 800,
+          "y": 110
+        },
+        {
+          "name": "c1",
+          "x": 40,
+          "y": 270
+        },
+        {
+          "name": "c1",
+          "x": 1000,
+          "y": 90
+        },
+        {
+          "name": "c2",
+          "x": 1040,
+          "y": 110
+        },
+        {
+          "name": "c2",
+          "x": 280,
+          "y": 270
+        },
+        {
+          "name": "c2",
+          "x": 1000,
+          "y": 275
+        },
+        {
+          "name": "vol",
+          "x": 1040,
+          "y": 275
+        },
+        {
+          "name": "vol",
+          "x": 100,
+          "y": 490
+        },
+        {
+          "name": "out",
+          "x": 70,
+          "y": 460
+        },
+        {
+          "name": "out",
+          "x": 280,
+          "y": 470
+        }
+      ]
+    }
+  }
+}

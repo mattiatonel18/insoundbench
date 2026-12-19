@@ -7,13 +7,16 @@ and `packages/audio/test`.
 
 ## Checked against formulas
 
-| Circuit               | Formula                                                          | Result                         |
-| --------------------- | ---------------------------------------------------------------- | ------------------------------ |
-| Op-amp, closed loop   | one pole at `gbw / gain`                                         | within 2 % at 10, 100, 300 kHz |
-| Op-amp, DC            | scalar equation of the feedback loop                             | within 1 µV (10 cases)         |
-| Op-amp, follower step | slope equal to `slew`                                            | within 3 %                     |
-| Op-amp, comparator    | switching time set by the swing and `slew`, not by the overdrive | within 10 % (0.2 V and 5 V)    |
-| Relaxation oscillator | `T = 2 R C ln((1 + b) / (1 - b))`                                | see below                      |
+| Circuit               | Formula                                                          | Result                                                     |
+| --------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- |
+| Op-amp, closed loop   | one pole at `gbw / gain`                                         | within 2 % at 10, 100, 300 kHz                             |
+| Op-amp, DC            | scalar equation of the feedback loop                             | within 1 µV (10 cases)                                     |
+| Op-amp, follower step | slope equal to `slew`                                            | within 3 %                                                 |
+| Op-amp, comparator    | switching time set by the swing and `slew`, not by the overdrive | within 10 % (0.2 V and 5 V)                                |
+| Relaxation oscillator | `T = 2 R C ln((1 + b) / (1 - b))`                                | see below                                                  |
+| Inductor, high-pass   | `\|H\| = (f / fc) / sqrt(1 + (f / fc)^2)`, `fc = R / (2 pi L)`   | within 1 % (fc / 10, fc, 1.5 fc)                           |
+| Transistor, bias      | base current by bisection, transport equations                   | 0.1 mV base, 5 mV collector (NPN, PNP, silicon, germanium) |
+| Transistor, amplifier | small-signal gain `-gm Rc`, `gm = Ic / Vt`                       | within 3 %                                                 |
 
 ## Relaxation oscillator
 
@@ -76,7 +79,10 @@ slew rate set the period.
 ## What is not checked
 
 - Models of real components: diode (series resistance, capacitance, temperature), op-amp offset,
-  noise and input currents, capacitor ESR, transistors.
+  noise and input currents, capacitor ESR. Transistors are checked against their own equations
+  (Ebers-Moll, see above), not against the real part: there is no Early effect, no capacitance, no
+  temperature, and the germanium preset is typical, not measured. `circuits/fuzz-two-transistor.json`
+  is a test of that model, not a copy of a particular pedal.
 - Tolerances: a real pedal differs from the nominal values by 5 to 20 % of each part.
 - Comparison with measurements of a real circuit (a frequency response or a distortion
   measurement with an audio interface). Planned with the measurement bench (Phase 5.1).
