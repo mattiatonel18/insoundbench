@@ -278,21 +278,7 @@ function diodeParams(
 }
 
 /** Transistor model parameters the simulator has no use for (a warning unless they are zero). */
-const BJT_IGNORED = [
-  'vaf',
-  'var',
-  'ikf',
-  'ikr',
-  'rb',
-  're',
-  'rc',
-  'cje',
-  'cjc',
-  'tf',
-  'tr',
-  'nf',
-  'nr',
-];
+const BJT_IGNORED = ['var', 'ikf', 'ikr', 'rb', 're', 'rc', 'cje', 'cjc', 'tf', 'tr', 'nf', 'nr'];
 
 /** The plugin and the parameters of a bipolar transistor from its `.model`. */
 function bjtParams(
@@ -322,12 +308,13 @@ function bjtParams(
   const is = read('is', 1e-16);
   const bf = read('bf', 100);
   const br = read('br', 1);
-  if (Number.isNaN(is) || Number.isNaN(bf) || Number.isNaN(br)) {
-    add(model.line, 'bad-number', `${model.name}: IS, BF and BR have to be numbers`);
+  const vaf = read('vaf', 0);
+  if (Number.isNaN(is) || Number.isNaN(bf) || Number.isNaN(br) || Number.isNaN(vaf)) {
+    add(model.line, 'bad-number', `${model.name}: IS, BF, BR and VAF have to be numbers`);
     return null;
   }
   for (const key of Object.keys(model.params)) {
-    if (key === 'is' || key === 'bf' || key === 'br') continue;
+    if (key === 'is' || key === 'bf' || key === 'br' || key === 'vaf') continue;
     const given = parseSpiceNumber(model.params[key] ?? '');
     if (BJT_IGNORED.includes(key) && given === 0) continue;
     add(
@@ -340,10 +327,12 @@ function bjtParams(
   if (
     !inRange(el, type, 'is', is, add) ||
     !inRange(el, type, 'bf', bf, add) ||
-    !inRange(el, type, 'br', br, add)
+    !inRange(el, type, 'br', br, add) ||
+    (vaf > 0 && !inRange(el, type, 'vaf', vaf, add))
   )
     return null;
-  return { type, params: { model: 'custom', is, bf, br } };
+  // VAF = 0 (or missing) means no Early effect, which is the default of the part.
+  return { type, params: { model: 'custom', is, bf, br, ...(vaf > 0 ? { vaf } : {}) } };
 }
 
 /** Junction transistor model parameters the simulator has no use for. */

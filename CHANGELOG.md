@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Early effect for the bipolar transistors (`vaf`, custom model only; 0 = none). The SPICE import reads `VAF`.
+
 ## [0.7.0] - 2026-12-19
 ### Added
 - Inductor (`core/inductor`, 1 nH to 100 H): short circuit in DC, trapezoidal integration. Shortcut Shift+L. Accepted by the SPICE import (`L`).

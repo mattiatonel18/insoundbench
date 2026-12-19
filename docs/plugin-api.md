@@ -108,7 +108,7 @@ Available now (Phase 2):
 | `core/capacitor`           | `a`, `b`                          | `capacitance` (1 fF to 1 F, E12)                                    |
 | `core/inductor`            | `a`, `b`                          | `inductance` (1 nH to 100 H, E12)                                   |
 | `core/diode`               | `anode`, `cathode`                | `model` (silicon, germanium, led, custom), `is`, `n`, `panel`       |
-| `core/npn`, `core/pnp`     | `c`, `b`, `e`                     | `model` (silicon, germanium, custom), `is`, `bf`, `br`              |
+| `core/npn`, `core/pnp`     | `c`, `b`, `e`                     | `model` (silicon, germanium, custom), `is`, `bf`, `br`, `vaf`       |
 | `core/njfet`, `core/pjfet` | `d`, `g`, `s`                     | `model` (j201, 2n5457, custom), `vto`, `beta`, `lambda`             |
 | `core/opamp`               | `inp`, `inn`, `out`, `vcc`, `vee` | `gain` (1e5), `gbw` (1 MHz), `slew` (0.5 V/µs), `rout` (75 Ω)       |
 | `core/potentiometer`       | `a`, `w`, `b`                     | `resistance`, `position` (0-1, live), `taper` (linear, log, revlog) |

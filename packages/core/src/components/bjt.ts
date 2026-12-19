@@ -5,17 +5,18 @@ import { THERMAL_VOLTAGE, pnjlim } from './diode';
  * Typical parameters of a silicon and a germanium transistor: saturation current `is` (A), forward
  * and reverse current gain `bf` and `br`. They are approximate (a general purpose small-signal
  * silicon transistor, and a germanium audio transistor of the AC128 kind, as in the first fuzz
- * pedals). Use `custom` for others.
+ * pedals). Use `custom` for others. The presets have no Early effect (`vaf` 0 means none); set it
+ * with `custom`.
  */
 export const BJT_MODELS = {
-  silicon: { is: 1e-14, bf: 200, br: 2 },
-  germanium: { is: 1e-7, bf: 80, br: 5 },
+  silicon: { is: 1e-14, bf: 200, br: 2, vaf: 0 },
+  germanium: { is: 1e-7, bf: 80, br: 5, vaf: 0 },
 } as const;
 
 /** Above this exponent the exponential is continued by its tangent, to avoid overflow. */
 const X_MAX = 40;
 
-type Field = 'is' | 'bf' | 'br';
+type Field = 'is' | 'bf' | 'br' | 'vaf';
 
 function value(ctx: ModelContext, field: Field): number {
   const model = ctx.param('model');
@@ -31,13 +32,18 @@ const junctionSlope = (x: number): number => Math.exp(Math.min(x, X_MAX));
 type Polarity = 'npn' | 'pnp';
 
 /**
- * Bipolar transistor, Ebers-Moll model in its transport form (no Early effect, no capacitances).
+ * Bipolar transistor, Ebers-Moll model in its transport form, with the Early effect as an option
+ * (no capacitances).
  *
  * Two junction voltages are the control voltages: base-emitter and base-collector for the NPN, with
  * the signs turned round for the PNP. With `If = is (exp(vbe / Vt) - 1)` and
  * `Ir = is (exp(vbc / Vt) - 1)`, the model is three currents: `If / bf` through the base-emitter
  * junction, `Ir / br` through the base-collector junction, and the transport current `If - Ir`
  * from collector to emitter. For the PNP all the currents flow the other way.
+ *
+ * Early effect: with `vaf` (V) above 0 the transport current is multiplied by `1 - vbc / vaf`, so
+ * the collector current grows with the collector voltage in the active region (output resistance
+ * about `(vaf + vce) / ic`). The factor is kept at 0.1 or more, so it never turns the current round.
  */
 function transistor(polarity: Polarity): ComponentPlugin {
   const npn = polarity === 'npn';
@@ -95,6 +101,15 @@ function transistor(polarity: Polarity): ComponentPlugin {
         min: 0.01,
         max: 1000,
       },
+      {
+        id: 'vaf',
+        label: 'Early voltage (custom, 0 = none)',
+        kind: 'number',
+        unit: 'V',
+        default: 0,
+        min: 0,
+        max: 10000,
+      },
     ],
     symbol: {
       width: 40,
@@ -134,6 +149,7 @@ function transistor(polarity: Polarity): ComponentPlugin {
           const is = value(ctx, 'is');
           const bf = value(ctx, 'bf');
           const br = value(ctx, 'br');
+          const vaf = value(ctx, 'vaf');
           const xf = v[0]! / THERMAL_VOLTAGE;
           const xr = v[1]! / THERMAL_VOLTAGE;
           const ifw = is * (junction(xf) - 1);
@@ -142,14 +158,18 @@ function transistor(polarity: Polarity): ComponentPlugin {
           const gr = (is * junctionSlope(xr)) / THERMAL_VOLTAGE;
           i[0] = ifw / bf;
           i[1] = irv / br;
-          i[2] = ifw - irv;
+          // Early factor and its slope with respect to the base-collector voltage.
+          const raw = vaf > 0 ? 1 - v[1]! / vaf : 1;
+          const early = Math.max(raw, 0.1);
+          const dEarly = vaf > 0 && raw > 0.1 ? -1 / vaf : 0;
+          i[2] = (ifw - irv) * early;
           // Row j, column c: derivative of output j with respect to control c.
           jac[0] = gf / bf;
           jac[1] = 0;
           jac[2] = 0;
           jac[3] = gr / br;
-          jac[4] = gf;
-          jac[5] = -gr;
+          jac[4] = gf * early;
+          jac[5] = -gr * early + (ifw - irv) * dEarly;
         },
         limit(ctx, _control, vNew, vOld) {
           const is = value(ctx, 'is');

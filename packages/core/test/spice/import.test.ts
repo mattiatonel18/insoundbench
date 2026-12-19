@@ -57,7 +57,9 @@ C1 out 0 10n
     );
     expect(failures('t\nQ1 c b e nomodel\n')).toContain('unknown-model');
     expect(failures('t\n.model d1 D\nQ1 c b e d1\n')).toContain('unknown-model');
-    const warned = importSpice('t\n.model q NPN(BF=100 VAF=75)\nQ1 c b e q\n');
+    const early = imported('t\n.model q NPN(VAF=75)\nQ1 c b e q\n').file.circuit.components[0];
+    expect(early?.params?.['vaf']).toBe(75);
+    const warned = importSpice('t\n.model q NPN(BF=100 RB=10)\nQ1 c b e q\n');
     expect(warned.ok && warned.warnings.some((w) => w.code === 'ignored')).toBe(true);
   });
 

@@ -29,18 +29,18 @@ It does not throw: everything that is not understood is in the list of issues, w
 
 ## What the import does
 
-| SPICE                      | Insoundbench                                                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `R`, `C`, `L`              | resistor, capacitor, inductor                                                                                                  |
-| `D` + `.model D`           | diode with a custom model (`IS`, `N`; default `1e-14`, `1`)                                                                    |
-| `Q` + `.model NPN/PNP`     | bipolar transistor with a custom model (`IS`, `BF`, `BR`; default `1e-16`, `100`, `1`); `VAF`, `RB`... are ignored with a note |
-| `J` + `.model NJF/PJF`     | JFET with a custom model (`VTO`, `BETA`, `LAMBDA`; default `-2`, `1e-4`, `0`); `CGS`, `RD`... are ignored with a note          |
-| `V` DC / `SIN(vo va freq)` | voltage source / sine source                                                                                                   |
-| `I` DC                     | current source (SPICE direction, plus to minus)                                                                                |
-| `X` + `.subckt`            | subcircuit instance; a `.subckt` parameter used as a whole value becomes an exposed parameter                                  |
-| node `0`                   | `gnd`                                                                                                                          |
+| SPICE                      | Insoundbench                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `R`, `C`, `L`              | resistor, capacitor, inductor                                                                                                               |
+| `D` + `.model D`           | diode with a custom model (`IS`, `N`; default `1e-14`, `1`)                                                                                 |
+| `Q` + `.model NPN/PNP`     | bipolar transistor with a custom model (`IS`, `BF`, `BR`, `VAF`; default `1e-16`, `100`, `1`, none); `RB`, `CJE`... are ignored with a note |
+| `J` + `.model NJF/PJF`     | JFET with a custom model (`VTO`, `BETA`, `LAMBDA`; default `-2`, `1e-4`, `0`); `CGS`, `RD`... are ignored with a note                       |
+| `V` DC / `SIN(vo va freq)` | voltage source / sine source                                                                                                                |
+| `I` DC                     | current source (SPICE direction, plus to minus)                                                                                             |
+| `X` + `.subckt`            | subcircuit instance; a `.subckt` parameter used as a whole value becomes an exposed parameter                                               |
+| node `0`                   | `gnd`                                                                                                                                       |
 
-`.param` values are substituted. Ignored with a note: AC analysis values, diode `RS`/`CJO`/... and transistor `VAF`/`RB`/`CJE`/... when not zero.
+`.param` values are substituted. Ignored with a note: AC analysis values, diode `RS`/`CJO`/... and transistor `RB`/`CJE`/... when not zero.
 
 **Anything else is refused**, and every refused line is listed with its number: MOSFETs (`M`),
 E/G/F/H sources, unknown models or subcircuits, pulse sources, bad values (checked against the limits
