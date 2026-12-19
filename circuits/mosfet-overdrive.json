@@ -1,0 +1,569 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "MOSFET overdrive",
+    "description": "A 2N7000 (N-channel MOSFET preset) in common source, biased by a divider just above its threshold, followed by two silicon diodes that clip to ground. Drive is a rheostat in series with the source bypass capacitor: turned up, the stage has about 20 times the gain, down about 8. Around 10 mV the little distortion is almost all second harmonic, from the MOSFET; from about 100 mV the diodes limit the output to about 0.7 V peak and the odd harmonics take over. Level is a log pot on the output. Measure it in the Spectrum and distortion section (1 kHz, 100 mV peak). See docs/validation.md for the model and its limits.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "IN1",
+        "type": "core/audio-input"
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      },
+      {
+        "id": "V1",
+        "type": "core/voltage-source",
+        "params": {
+          "voltage": 9
+        }
+      },
+      {
+        "id": "C1",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 1e-7
+        }
+      },
+      {
+        "id": "R1",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 680000
+        }
+      },
+      {
+        "id": "R2",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 330000
+        }
+      },
+      {
+        "id": "M1",
+        "type": "core/nmos",
+        "params": {
+          "model": "2n7000"
+        }
+      },
+      {
+        "id": "RD",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 680
+        }
+      },
+      {
+        "id": "RS",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 100
+        }
+      },
+      {
+        "id": "C3",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 0.000047
+        }
+      },
+      {
+        "id": "Drive",
+        "type": "core/potentiometer",
+        "params": {
+          "resistance": 100,
+          "position": 0.5
+        }
+      },
+      {
+        "id": "C2",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 1e-7
+        }
+      },
+      {
+        "id": "R3",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 2200
+        }
+      },
+      {
+        "id": "D1",
+        "type": "core/diode",
+        "params": {
+          "model": "silicon"
+        }
+      },
+      {
+        "id": "D2",
+        "type": "core/diode",
+        "params": {
+          "model": "silicon"
+        }
+      },
+      {
+        "id": "Level",
+        "type": "core/potentiometer",
+        "params": {
+          "resistance": 100000,
+          "position": 0.5,
+          "taper": "log"
+        }
+      }
+    ],
+    "nets": [
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "minus"
+          },
+          {
+            "component": "V1",
+            "pin": "minus"
+          },
+          {
+            "component": "R2",
+            "pin": "b"
+          },
+          {
+            "component": "RS",
+            "pin": "b"
+          },
+          {
+            "component": "Drive",
+            "pin": "b"
+          },
+          {
+            "component": "D1",
+            "pin": "cathode"
+          },
+          {
+            "component": "D2",
+            "pin": "anode"
+          },
+          {
+            "component": "Level",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "vdd",
+        "pins": [
+          {
+            "component": "V1",
+            "pin": "plus"
+          },
+          {
+            "component": "R1",
+            "pin": "a"
+          },
+          {
+            "component": "RD",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "plus"
+          },
+          {
+            "component": "C1",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "gate",
+        "pins": [
+          {
+            "component": "C1",
+            "pin": "b"
+          },
+          {
+            "component": "R1",
+            "pin": "b"
+          },
+          {
+            "component": "R2",
+            "pin": "a"
+          },
+          {
+            "component": "M1",
+            "pin": "g"
+          }
+        ]
+      },
+      {
+        "id": "drain",
+        "pins": [
+          {
+            "component": "M1",
+            "pin": "d"
+          },
+          {
+            "component": "RD",
+            "pin": "b"
+          },
+          {
+            "component": "C2",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "source",
+        "pins": [
+          {
+            "component": "M1",
+            "pin": "s"
+          },
+          {
+            "component": "RS",
+            "pin": "a"
+          },
+          {
+            "component": "C3",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "byp",
+        "pins": [
+          {
+            "component": "C3",
+            "pin": "b"
+          },
+          {
+            "component": "Drive",
+            "pin": "a"
+          },
+          {
+            "component": "Drive",
+            "pin": "w"
+          }
+        ]
+      },
+      {
+        "id": "clip",
+        "pins": [
+          {
+            "component": "C2",
+            "pin": "b"
+          },
+          {
+            "component": "R3",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "clipd",
+        "pins": [
+          {
+            "component": "R3",
+            "pin": "b"
+          },
+          {
+            "component": "D1",
+            "pin": "anode"
+          },
+          {
+            "component": "D2",
+            "pin": "cathode"
+          },
+          {
+            "component": "Level",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "Level",
+            "pin": "w"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "IN1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "C1": {
+          "x": 280,
+          "y": 60,
+          "rotation": 0
+        },
+        "R1": {
+          "x": 520,
+          "y": 60,
+          "rotation": 0
+        },
+        "R2": {
+          "x": 760,
+          "y": 60,
+          "rotation": 0
+        },
+        "M1": {
+          "x": 1000,
+          "y": 60,
+          "rotation": 0
+        },
+        "RD": {
+          "x": 1240,
+          "y": 60,
+          "rotation": 0
+        },
+        "RS": {
+          "x": 40,
+          "y": 260,
+          "rotation": 0
+        },
+        "C3": {
+          "x": 280,
+          "y": 260,
+          "rotation": 0
+        },
+        "Drive": {
+          "x": 520,
+          "y": 260,
+          "rotation": 0
+        },
+        "C2": {
+          "x": 760,
+          "y": 260,
+          "rotation": 0
+        },
+        "R3": {
+          "x": 1000,
+          "y": 260,
+          "rotation": 0
+        },
+        "D1": {
+          "x": 1240,
+          "y": 260,
+          "rotation": 0
+        },
+        "D2": {
+          "x": 40,
+          "y": 460,
+          "rotation": 0
+        },
+        "Level": {
+          "x": 280,
+          "y": 460,
+          "rotation": 0
+        },
+        "OUT1": {
+          "x": 520,
+          "y": 460,
+          "rotation": 0
+        },
+        "V1": {
+          "x": 760,
+          "y": 460,
+          "rotation": 0
+        }
+      },
+      "wires": [],
+      "labels": [
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "gnd",
+          "x": 780,
+          "y": 520
+        },
+        {
+          "name": "gnd",
+          "x": 820,
+          "y": 70
+        },
+        {
+          "name": "gnd",
+          "x": 100,
+          "y": 270
+        },
+        {
+          "name": "gnd",
+          "x": 580,
+          "y": 290
+        },
+        {
+          "name": "gnd",
+          "x": 1280,
+          "y": 275
+        },
+        {
+          "name": "gnd",
+          "x": 40,
+          "y": 475
+        },
+        {
+          "name": "gnd",
+          "x": 280,
+          "y": 490
+        },
+        {
+          "name": "vdd",
+          "x": 780,
+          "y": 460
+        },
+        {
+          "name": "vdd",
+          "x": 520,
+          "y": 70
+        },
+        {
+          "name": "vdd",
+          "x": 1240,
+          "y": 70
+        },
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "in",
+          "x": 280,
+          "y": 75
+        },
+        {
+          "name": "gate",
+          "x": 320,
+          "y": 75
+        },
+        {
+          "name": "gate",
+          "x": 580,
+          "y": 70
+        },
+        {
+          "name": "gate",
+          "x": 760,
+          "y": 70
+        },
+        {
+          "name": "gate",
+          "x": 1000,
+          "y": 90
+        },
+        {
+          "name": "drain",
+          "x": 1040,
+          "y": 70
+        },
+        {
+          "name": "drain",
+          "x": 1300,
+          "y": 70
+        },
+        {
+          "name": "drain",
+          "x": 760,
+          "y": 275
+        },
+        {
+          "name": "source",
+          "x": 1040,
+          "y": 110
+        },
+        {
+          "name": "source",
+          "x": 40,
+          "y": 270
+        },
+        {
+          "name": "source",
+          "x": 280,
+          "y": 275
+        },
+        {
+          "name": "byp",
+          "x": 320,
+          "y": 275
+        },
+        {
+          "name": "byp",
+          "x": 520,
+          "y": 290
+        },
+        {
+          "name": "byp",
+          "x": 550,
+          "y": 260
+        },
+        {
+          "name": "clip",
+          "x": 800,
+          "y": 275
+        },
+        {
+          "name": "clip",
+          "x": 1000,
+          "y": 270
+        },
+        {
+          "name": "clipd",
+          "x": 1060,
+          "y": 270
+        },
+        {
+          "name": "clipd",
+          "x": 1240,
+          "y": 275
+        },
+        {
+          "name": "clipd",
+          "x": 80,
+          "y": 475
+        },
+        {
+          "name": "clipd",
+          "x": 340,
+          "y": 490
+        },
+        {
+          "name": "out",
+          "x": 310,
+          "y": 460
+        },
+        {
+          "name": "out",
+          "x": 520,
+          "y": 470
+        }
+      ]
+    }
+  }
+}
