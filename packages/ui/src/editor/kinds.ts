@@ -31,6 +31,8 @@ const PREFIXES: Readonly<Record<string, string>> = {
   inductor: 'L',
   npn: 'Q',
   pnp: 'Q',
+  njfet: 'J',
+  pjfet: 'J',
   diode: 'D',
   opamp: 'U',
   potentiometer: 'RV',

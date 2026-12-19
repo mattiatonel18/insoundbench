@@ -120,6 +120,7 @@ const NODE_COUNT: Readonly<Record<string, number>> = {
   V: 2,
   I: 2,
   Q: 3,
+  J: 3,
   M: 4,
   E: 4,
   G: 4,
@@ -370,7 +371,7 @@ function readElement(
   const nodes = plain.slice(0, count).map((n) => n.toLowerCase());
   const values = plain.slice(count);
   let model: string | undefined;
-  if (kind === 'D' || kind === 'Q' || kind === 'M') {
+  if (kind === 'D' || kind === 'Q' || kind === 'J' || kind === 'M') {
     model = values.shift()?.toLowerCase();
     if (model === undefined) {
       issue(line, 'error', 'bad-syntax', `${name}: needs a model name`);

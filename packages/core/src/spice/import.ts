@@ -346,6 +346,73 @@ function bjtParams(
   return { type, params: { model: 'custom', is, bf, br } };
 }
 
+/** Junction transistor model parameters the simulator has no use for. */
+const JFET_IGNORED = [
+  'rd',
+  'rs',
+  'cgs',
+  'cgd',
+  'is',
+  'n',
+  'pb',
+  'fc',
+  'b',
+  'kf',
+  'af',
+  'isr',
+  'nr',
+];
+
+/** The plugin and the parameters of a JFET from its `.model`. */
+function jfetParams(
+  el: SpiceElement,
+  model: SpiceModel | undefined,
+  add: AddFn,
+): { type: string; params: Record<string, ParamValue> } | null {
+  if (model === undefined) {
+    add(
+      el.line,
+      'unknown-model',
+      `${el.name}: the model "${el.model ?? ''}" is not defined (.model)`,
+    );
+    return null;
+  }
+  if (model.type !== 'njf' && model.type !== 'pjf') {
+    add(
+      model.line,
+      'unknown-model',
+      `${model.name}: a JFET needs a model of type NJF or PJF, not ${model.type.toUpperCase()}`,
+    );
+    return null;
+  }
+  const type = model.type === 'njf' ? 'core/njfet' : 'core/pjfet';
+  const read = (key: string, fallback: number): number =>
+    model.params[key] === undefined ? fallback : parseSpiceNumber(model.params[key]);
+  const vto = read('vto', -2);
+  const beta = read('beta', 1e-4);
+  const lambda = read('lambda', 0);
+  if (Number.isNaN(vto) || Number.isNaN(beta) || Number.isNaN(lambda)) {
+    add(model.line, 'bad-number', `${model.name}: VTO, BETA and LAMBDA have to be numbers`);
+    return null;
+  }
+  for (const key of Object.keys(model.params)) {
+    if (key === 'vto' || key === 'beta' || key === 'lambda') continue;
+    add(
+      model.line,
+      JFET_IGNORED.includes(key) ? 'ignored' : 'unknown-parameter',
+      `${model.name}: ${key.toUpperCase()} is not used by the simulator`,
+      'warning',
+    );
+  }
+  if (
+    !inRange(el, type, 'vto', vto, add) ||
+    !inRange(el, type, 'beta', beta, add) ||
+    !inRange(el, type, 'lambda', lambda, add)
+  )
+    return null;
+  return { type, params: { model: 'custom', vto, beta, lambda } };
+}
+
 /** The type and parameters of a source from the words after its nodes. */
 function sourceParams(
   el: SpiceElement,
@@ -473,6 +540,15 @@ function build(
         connect(el.nodes[0] ?? '', el.name, 'c');
         connect(el.nodes[1] ?? '', el.name, 'b');
         connect(el.nodes[2] ?? '', el.name, 'e');
+        break;
+      }
+      case 'J': {
+        const jfet = jfetParams(el, net.models[el.model ?? ''], add);
+        if (jfet === null) break;
+        components.push({ id: el.name, type: jfet.type, params: jfet.params });
+        connect(el.nodes[0] ?? '', el.name, 'd');
+        connect(el.nodes[1] ?? '', el.name, 'g');
+        connect(el.nodes[2] ?? '', el.name, 's');
         break;
       }
       case 'V':

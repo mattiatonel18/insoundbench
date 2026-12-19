@@ -61,6 +61,24 @@ C1 out 0 10n
     expect(warned.ok && warned.warnings.some((w) => w.code === 'ignored')).toBe(true);
   });
 
+  it('imports a JFET with its model, and refuses a wrong one', () => {
+    const file = imported('t\n.model j1 NJF(VTO=-1.5 BETA=1m LAMBDA=0.01 CGS=2p)\nJ1 d g s j1\n');
+    expect(file.warnings.some((w) => w.code === 'ignored')).toBe(true);
+    expect(file.file.circuit.components[0]).toEqual({
+      id: 'J1',
+      type: 'core/njfet',
+      params: { model: 'custom', vto: -1.5, beta: 0.001, lambda: 0.01 },
+    });
+    const pins = file.file.circuit.nets.flatMap((n) => n.pins.map((p) => `${n.id}=${p.pin}`));
+    expect(pins.sort()).toEqual(['d=d', 'g=g', 's=s']);
+    expect(imported('t\n.model p PJF\nJ1 d g s p\n').file.circuit.components[0]?.type).toBe(
+      'core/pjfet',
+    );
+    expect(failures('t\n.model q NPN\nJ1 d g s q\n')).toContain('unknown-model');
+    expect(failures('t\nJ1 d g s nomodel\n')).toContain('unknown-model');
+    expect(failures('t\n.model j NJF(VTO=1)\nJ1 d g s j\n')).toContain('bad-value');
+  });
+
   it('makes the parts with their values, and the ground from node 0', () => {
     expect(file.meta.name).toBe('Divider');
     const part = (id: string) => file.circuit.components.find((c) => c.id === id);
