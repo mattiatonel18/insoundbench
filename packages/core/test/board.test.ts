@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import fuzzJson from '../../../circuits/fuzz-two-transistor.json';
+import boosterJson from '../../../circuits/jfet-booster.json';
+import overdriveJson from '../../../circuits/mosfet-overdrive.json';
 import { assembleBoard, pedalOf } from '../src/board';
 import { registerCorePlugins } from '../src/components';
 import type { CircuitFile, ComponentInstance, Net } from '../src/format';
@@ -348,11 +349,8 @@ describe('core/footswitch in a pedal: the bypass', () => {
 });
 
 describe('assembleBoard: the example pedals of the repository', () => {
-  const load = (name: string): CircuitFile =>
-    JSON.parse(
-      readFileSync(fileURLToPath(new URL(`../../../circuits/${name}`, import.meta.url)), 'utf8'),
-    ) as CircuitFile;
-  const names = ['fuzz-two-transistor.json', 'jfet-booster.json', 'mosfet-overdrive.json'];
+  const names = [fuzzJson, boosterJson, overdriveJson];
+  const load = (json: unknown): CircuitFile => json as CircuitFile;
 
   it('each pedal keeps its own bias point on the board (all node voltages, DC)', () => {
     const files = names.map(load);
