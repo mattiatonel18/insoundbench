@@ -5,13 +5,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-- Subcircuits in the core: `flattenCircuit` replaces the instances with their parts (`S1.R1`), joins the ports to the nets, and passes exposed parameters; `resolveParamTarget` maps a panel target to the flat circuit.
-- Files with subcircuits open, play and measure: an instance is drawn as a box with its ports and the circuit is flattened before each simulation. Example `clipper-subcircuit.json`.
-- Subcircuits: the properties of an instance are the parameters its subcircuit exposes, and the front panel has a control for each exposed potentiometer, switch or pushbutton.
-- Make a subcircuit of the selection: the parts go into a definition, nets that leave the selection become ports, and an instance takes their place; the subcircuits of the file are in the palette.
-- Open a subcircuit to edit its inside: add and remove ports, expose parameters of its parts (as properties of the instance and controls of the front panel), and go back; instances keep their connections.
-- SPICE netlist reader in the core (`parseSpice`): elements, `.subckt`, `.model`, `.param`, with a list of what is not understood (`docs/spice.md`).
-- SPICE import ("Import SPICE…" in the toolbar): R, C, D with `.model`, V (DC and `SIN`), I, and `X`/`.subckt` (subcircuit parameters become exposed parameters). Anything unsupported is refused, listing the lines. See `docs/spice.md`.
+## [0.6.0] - 2026-12-18
+
+### Added
+- Subcircuits: a group of parts can be turned into a reusable block ("Make subcircuit" on the selection), placed from the palette, opened to edit its inside, and saved inside the circuit file.
+- Subcircuit ports and exposed parameters: chosen inner parameters appear on the properties and on the front panel of each instance.
+- Flattening of subcircuits in the core, so the solver simulates them exactly like the same circuit drawn flat.
+- SPICE reader and import ("Import SPICE…" in the toolbar): R, C, D with `.model`, V (DC and `SIN`), I, and `X`/`.subckt`. Anything unsupported is refused, listing the lines. See `docs/spice.md`.
+- Example circuit with a subcircuit (`clipper-subcircuit.json`).
+
+### Changed
+- File format: new optional `subcircuits` section and `layout` keyed per subcircuit (see `docs/file-format.md`).
+
+### Known limitations
+- Undo history restarts when a subcircuit is opened or closed.
+- The front panel is hidden while editing the inside of a subcircuit.
+- Instances nested in other definitions are not refitted after a port change.
+- SPICE import has no inductors, transistors or controlled sources yet; its messages are English only.
 
 ## [0.5.1] - 2026-12-16
 
