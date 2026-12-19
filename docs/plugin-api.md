@@ -102,21 +102,22 @@ from the operating point.
 
 Available now (Phase 2):
 
-| Id                     | Pins                              | Parameters                                                          |
-| ---------------------- | --------------------------------- | ------------------------------------------------------------------- |
-| `core/resistor`        | `a`, `b`                          | `resistance` (1 mΩ to 1 TΩ, E24)                                    |
-| `core/capacitor`       | `a`, `b`                          | `capacitance` (1 fF to 1 F, E12)                                    |
-| `core/inductor`        | `a`, `b`                          | `inductance` (1 nH to 100 H, E12)                                   |
-| `core/diode`           | `anode`, `cathode`                | `model` (silicon, germanium, led, custom), `is`, `n`, `panel`       |
-| `core/npn`, `core/pnp` | `c`, `b`, `e`                     | `model` (silicon, germanium, custom), `is`, `bf`, `br`              |
-| `core/opamp`           | `inp`, `inn`, `out`, `vcc`, `vee` | `gain` (1e5), `gbw` (1 MHz), `slew` (0.5 V/µs), `rout` (75 Ω)       |
-| `core/potentiometer`   | `a`, `w`, `b`                     | `resistance`, `position` (0-1, live), `taper` (linear, log, revlog) |
-| `core/switch`          | `a`, `b`                          | `closed` (live)                                                     |
-| `core/switch-spdt`     | `c`, `a`, `b`                     | `thrown` (live): `c` joins `a`, or `b` when true                    |
-| `core/pushbutton`      | `a`, `b`                          | `pressed` (live)                                                    |
-| `core/voltage-source`  | `plus`, `minus`                   | `voltage` (default 9 V)                                             |
-| `core/current-source`  | `plus`, `minus`                   | `current`                                                           |
-| `core/sine-source`     | `plus`, `minus`                   | `amplitude`, `frequency`, `offset` (for tests)                      |
+| Id                         | Pins                              | Parameters                                                          |
+| -------------------------- | --------------------------------- | ------------------------------------------------------------------- |
+| `core/resistor`            | `a`, `b`                          | `resistance` (1 mΩ to 1 TΩ, E24)                                    |
+| `core/capacitor`           | `a`, `b`                          | `capacitance` (1 fF to 1 F, E12)                                    |
+| `core/inductor`            | `a`, `b`                          | `inductance` (1 nH to 100 H, E12)                                   |
+| `core/diode`               | `anode`, `cathode`                | `model` (silicon, germanium, led, custom), `is`, `n`, `panel`       |
+| `core/npn`, `core/pnp`     | `c`, `b`, `e`                     | `model` (silicon, germanium, custom), `is`, `bf`, `br`              |
+| `core/njfet`, `core/pjfet` | `d`, `g`, `s`                     | `model` (j201, 2n5457, custom), `vto`, `beta`, `lambda`             |
+| `core/opamp`               | `inp`, `inn`, `out`, `vcc`, `vee` | `gain` (1e5), `gbw` (1 MHz), `slew` (0.5 V/µs), `rout` (75 Ω)       |
+| `core/potentiometer`       | `a`, `w`, `b`                     | `resistance`, `position` (0-1, live), `taper` (linear, log, revlog) |
+| `core/switch`              | `a`, `b`                          | `closed` (live)                                                     |
+| `core/switch-spdt`         | `c`, `a`, `b`                     | `thrown` (live): `c` joins `a`, or `b` when true                    |
+| `core/pushbutton`          | `a`, `b`                          | `pressed` (live)                                                    |
+| `core/voltage-source`      | `plus`, `minus`                   | `voltage` (default 9 V)                                             |
+| `core/current-source`      | `plus`, `minus`                   | `current`                                                           |
+| `core/sine-source`         | `plus`, `minus`                   | `amplitude`, `frequency`, `offset` (for tests)                      |
 
 The op-amp is rail-to-rail: the output moves between the `vee` and `vcc` pins, with a soft knee, a
 dominant pole at `gbw / gain`, a slew rate (`slew`, in V/s: the parameter is shown as `500 kV/s` for
@@ -134,4 +135,4 @@ Planned:
 | `core/input`  | `signal`   | audio source    |
 | `core/output` | `signal`   | output probe    |
 
-Transistors (BJT, JFET) are not part of the MVP: they will be new plugins with three pins.
+Transistors (BJT, JFET) are plugins with three pins and two control voltages (see `core/npn` and `core/njfet`).

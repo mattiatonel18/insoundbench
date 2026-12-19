@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Inductor (`core/inductor`, 1 nH to 100 H): short circuit in DC, trapezoidal integration. Shortcut Shift+L. Accepted by the SPICE import (`L`).
 - Bipolar transistors (`core/npn`, `core/pnp`): Ebers-Moll model, silicon and germanium presets or custom `is`/`bf`/`br`. Accepted by the SPICE import (`Q` with `.model NPN/PNP`).
 - Example circuit `fuzz-two-transistor.json` (two germanium PNP transistors, Fuzz and Volume), with tests of its bias point and distortion.
+- JFET transistors (`core/njfet`, `core/pjfet`): square-law model, J201 and 2N5457 presets or custom `vto`/`beta`/`lambda`. Accepted by the SPICE import (`J` with `.model NJF/PJF`).
 
 ### Changed
 - Nonlinear models can opt out of the damping of Newton steps (`damping: false`); junction models use it so a transistor driven into saturation converges.
