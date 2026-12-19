@@ -5,15 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
 ### Added
 - Inductor (`core/inductor`, 1 nH to 100 H): short circuit in DC, trapezoidal integration. Shortcut Shift+L. Accepted by the SPICE import (`L`).
 - Bipolar transistors (`core/npn`, `core/pnp`): Ebers-Moll model, silicon and germanium presets or custom `is`/`bf`/`br`. Accepted by the SPICE import (`Q` with `.model NPN/PNP`).
-- Example circuit `fuzz-two-transistor.json` (two germanium PNP transistors, Fuzz and Volume), with tests of its bias point and distortion.
 - JFET transistors (`core/njfet`, `core/pjfet`): square-law model, J201 and 2N5457 presets or custom `vto`/`beta`/`lambda`. Accepted by the SPICE import (`J` with `.model NJF/PJF`).
-- Example circuit `jfet-booster.json` (J201 common-source booster with Gain and Volume), with tests of its bias point and distortion.
+- Example circuits `fuzz-two-transistor.json` (two germanium PNP transistors, Fuzz and Volume) and `jfet-booster.json` (J201 common-source booster, Gain and Volume), with tests of their bias point and distortion.
 
 ### Changed
 - Nonlinear models can opt out of the damping of Newton steps (`damping: false`); junction models use it so a transistor driven into saturation converges.
+- The DC note in the editor says that inductors are shorted.
+
+### Known limitations
+- Transistors have no Early effect, no capacitances and no temperature; the germanium and JFET presets are typical values, not measured ones.
+- JFETs have no gate current.
+- In a circuit that mixes an op-amp and a transistor, the damping of Newton steps applies only to the op-amp.
+- SPICE import has no MOSFETs or controlled sources yet; its messages are English only.
 
 ## [0.6.0] - 2026-12-19
 ### Added
