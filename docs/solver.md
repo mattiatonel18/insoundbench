@@ -46,6 +46,7 @@ a diode, two for an op-amp or a bipolar transistor), however big the circuit is.
   With `maxSubdivisions: 0` a step is never divided. A switch that converges at once (a slow
   op-amp) is not divided: its time is rounded to the step, so the period of such an oscillator
   changes with `dt` (`docs/validation.md`).
+- **Source stepping.** If the first Newton solve of `solveDc()` does not converge (a long chain of high-gain stages, for example three pedals on a board), the independent sources are ramped from 0 to their value with an adaptive step (start 0.1, up to 0.25, halved on failure, at least 1e-4, at most 400 solves), each point starting from the previous one. If the ramp cannot reach 1 the plain solve is repeated to report the failure as before.
 - Defaults: 50 iterations at most, tolerance 1 nV + 1e-9 of the value.
 - `solveDc()` throws `CircuitError('no-convergence')`. `step()` never throws (it runs in the audio
   thread): it uses the best estimate and sets `converged` to false.

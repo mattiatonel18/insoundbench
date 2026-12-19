@@ -1,0 +1,47 @@
+# Pedalboard (engine)
+
+A board is a chain of pedals between a guitar and an output. There is no interface for it yet: this
+page describes the engine in `packages/core/src/board.ts`.
+
+## One circuit
+
+`assembleBoard` builds **one flat circuit file**, not a set of separate simulations: the guitar, each
+pedal and the output are in the same matrix, so a pedal loads the one before it exactly as it does on
+a real board (the input impedance of a fuzz, the output impedance of a booster). Nothing is buffered
+between pedals unless the pedal has a buffer in its schematic.
+
+A pedal is an ordinary circuit file with exactly one `core/audio-input` and one `core/audio-output`.
+`pedalOf(file, prefix)` turns it into a subcircuit with the ports `in` and `out` (the audio parts are
+removed, and the input's negative pin must be on `gnd`). Its controls become parameters named
+`<component>_<param>` (`P1_position`, `SW1_closed`, `FS1_engaged`, plus the exposed parameters of its
+subcircuits), so each pedal on the board keeps its own knobs, also when the same file is used twice.
+
+```
+guitar --(RG)-- P1 -- link1 -- P2 -- link2 -- P3 -- out
+```
+
+`assembleBoard(pedals, { name, guitarResistance })` returns the circuit file (instances `P1`, `P2`…,
+input `IN1`, output `OUT1`, optional series resistor `RG` for the pickup) or a list of issues: ids
+that are reserved or repeated, a pedal without input or output, a circuit that does not flatten.
+
+## Bypass: `core/footswitch`
+
+The bypass is a part of the pedal's own schematic, so it works however the pedal is built. The
+footswitch is a 3PDT true bypass:
+
+| Pins          | Role                                                    |
+| ------------- | ------------------------------------------------------- |
+| `in`, `out`   | the pedal jacks                                         |
+| `send`, `ret` | to the effect circuit input and from its output         |
+| `lamp_a/b`    | a third pole, closed when engaged, to switch the LED on |
+
+Engaged: `in`–`send` and `ret`–`out` closed, `in`–`out` open. Bypassed: `in`–`out` closed, the effect
+is disconnected from both jacks (so it does not load the previous pedal). A closed contact is 10 mΩ,
+an open one is an open circuit. `engaged` is a live parameter: it can change while playing.
+
+## Convergence
+
+A chain of fuzz, booster and overdrive is a hard problem for Newton: it needed two changes to the
+solver (`docs/solver.md`): source stepping for the DC point, and no step halving on junction models.
+The tests check that a pedal has the same bias alone and on a board, and run three pedals in a row on
+a signal without a single step that fails to converge.

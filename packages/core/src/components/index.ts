@@ -4,6 +4,7 @@ import { npn, pnp } from './bjt';
 import { capacitor } from './capacitor';
 import { currentSource } from './current-source';
 import { diode } from './diode';
+import { footswitch } from './footswitch';
 import { inductor } from './inductor';
 import { njfet, pjfet } from './jfet';
 import { nmos, pmos } from './mosfet';
@@ -44,6 +45,7 @@ export const corePlugins: readonly ComponentPlugin[] = [
   resistor,
   capacitor,
   inductor,
+  footswitch,
   diode,
   npn,
   pnp,

@@ -41,6 +41,7 @@ const PREFIXES: Readonly<Record<string, string>> = {
   switch: 'SW',
   'switch-spdt': 'SW',
   pushbutton: 'SW',
+  footswitch: 'FS',
   'voltage-source': 'V',
   'sine-source': 'V',
   'current-source': 'I',
