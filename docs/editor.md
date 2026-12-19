@@ -11,21 +11,21 @@ The editor lives in `packages/ui`. It is split in two: a model without any brows
 
 ## Keyboard shortcuts
 
-| Key                                         | Action                                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `W`                                         | Wire tool                                                                                |
-| `G`                                         | Ground (net label `gnd`)                                                                 |
-| `Shift` + `R` / `C` / `D` / `P` / `S` / `V` | Place a resistor / capacitor / diode / potentiometer / switch / voltage source           |
-| `R` / `M`                                   | Rotate / mirror the selected component                                                   |
-| `Ctrl` + `C`, `Ctrl` + `V`                  | Copy the selection (a component with its values, or a group), paste it under the pointer |
-| `Ctrl` + `Z`, `Ctrl` + `Y`                  | Undo, redo                                                                               |
-| `Delete`                                    | Delete the selection                                                                     |
-| `Ctrl` + `A`                                | Select everything                                                                        |
-| Arrows                                      | Move the selection one grid step                                                         |
-| `Esc`                                       | Stop the tool, then clear the selection                                                  |
-| `+` / `-` / `0`                             | Zoom in / zoom out / back to 100 %                                                       |
-| `Space` + drag, or the middle button        | Move the view                                                                            |
-| `Ctrl` + wheel, or a pinch                  | Zoom at the pointer                                                                      |
+| Key                                               | Action                                                                                    |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `W`                                               | Wire tool                                                                                 |
+| `G`                                               | Ground (net label `gnd`)                                                                  |
+| `Shift` + `R` / `C` / `L` / `D` / `P` / `S` / `V` | Place a resistor / capacitor / inductor / diode / potentiometer / switch / voltage source |
+| `R` / `M`                                         | Rotate / mirror the selected component                                                    |
+| `Ctrl` + `C`, `Ctrl` + `V`                        | Copy the selection (a component with its values, or a group), paste it under the pointer  |
+| `Ctrl` + `Z`, `Ctrl` + `Y`                        | Undo, redo                                                                                |
+| `Delete`                                          | Delete the selection                                                                      |
+| `Ctrl` + `A`                                      | Select everything                                                                         |
+| Arrows                                            | Move the selection one grid step                                                          |
+| `Esc`                                             | Stop the tool, then clear the selection                                                   |
+| `+` / `-` / `0`                                   | Zoom in / zoom out / back to 100 %                                                        |
+| `Space` + drag, or the middle button              | Move the view                                                                             |
+| `Ctrl` + wheel, or a pinch                        | Zoom at the pointer                                                                       |
 
 On macOS, `Cmd` works like `Ctrl`. Shortcuts are ignored while you type in a field.
 
@@ -68,7 +68,7 @@ The controls change the live parameter of the part, also while the sound plays, 
 
 ## DC operating point
 
-"Calculate DC operating point" solves the circuit with capacitors open and sources at their value at time 0, using the same solver as the audio engine. It shows the voltage of every net and the current of every voltage source. A circuit without a unique solution (a floating part, two sources in conflict) or that does not converge gives a message instead.
+"Calculate DC operating point" solves the circuit with capacitors open, inductors shorted and sources at their value at time 0, using the same solver as the audio engine. It shows the voltage of every net and the current of every voltage source. A circuit without a unique solution (a floating part, two sources in conflict) or that does not converge gives a message instead.
 
 ## Oscilloscope
 

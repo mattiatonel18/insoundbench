@@ -69,6 +69,13 @@ interface Scope {
 }
 
 /** Reads a netlist and gives the circuit file, or the problems. */
+/** Plugin and parameter of the two-pin passive elements. */
+const PASSIVES = {
+  R: ['core/resistor', 'resistance'],
+  C: ['core/capacitor', 'capacitance'],
+  L: ['core/inductor', 'inductance'],
+} as const;
+
 export function importSpice(text: string): SpiceImport {
   const net = parseSpice(text);
   const issues: SpiceIssue[] = [...net.issues];
@@ -372,9 +379,9 @@ function build(
     const unknownParams = Object.keys(el.params);
     switch (el.kind) {
       case 'R':
-      case 'C': {
-        const type = el.kind === 'R' ? 'core/resistor' : 'core/capacitor';
-        const param = el.kind === 'R' ? 'resistance' : 'capacitance';
+      case 'C':
+      case 'L': {
+        const [type, param] = PASSIVES[el.kind];
         const v = value(el.values[0], el, param, scope, add);
         if (v === null || !inRange(el, type, param, v, add)) break;
         components.push({ id: el.name, type, params: { [param]: v } });

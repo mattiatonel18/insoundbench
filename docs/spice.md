@@ -31,7 +31,7 @@ It does not throw: everything that is not understood is in the list of issues, w
 
 | SPICE                      | Insoundbench                                                                                  |
 | -------------------------- | --------------------------------------------------------------------------------------------- |
-| `R`, `C`                   | resistor, capacitor                                                                           |
+| `R`, `C`, `L`              | resistor, capacitor, inductor                                                                 |
 | `D` + `.model D`           | diode with a custom model (`IS`, `N`; default `1e-14`, `1`)                                   |
 | `V` DC / `SIN(vo va freq)` | voltage source / sine source                                                                  |
 | `I` DC                     | current source (SPICE direction, plus to minus)                                               |
@@ -40,7 +40,7 @@ It does not throw: everything that is not understood is in the list of issues, w
 
 `.param` values are substituted. Ignored with a note: AC analysis values, diode `RS`/`CJO`/... when not zero.
 
-**Anything else is refused**, and every refused line is listed with its number: inductors, transistors,
+**Anything else is refused**, and every refused line is listed with its number: transistors,
 E/G/F/H sources, unknown models or subcircuits, pulse sources, bad values (checked against the limits
 of the component), duplicate names, a parameter shared by several values, and a netlist whose
 subcircuits cannot be flattened. Nothing is imported partially.

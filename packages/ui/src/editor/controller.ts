@@ -53,6 +53,7 @@ export interface KeyInput {
 const PLACE_KEYS: Readonly<Record<string, string>> = {
   r: 'core/resistor',
   c: 'core/capacitor',
+  l: 'core/inductor',
   d: 'core/diode',
   p: 'core/potentiometer',
   s: 'core/switch',

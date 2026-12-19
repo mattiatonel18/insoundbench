@@ -33,6 +33,16 @@ R2 out 0 2k
 C1 out 0 10n
 `).file;
 
+  it('imports an inductor, within the limits of the part', () => {
+    const file = imported('t\nL1 a 0 10m\n').file;
+    expect(file.circuit.components[0]).toEqual({
+      id: 'L1',
+      type: 'core/inductor',
+      params: { inductance: 0.01 },
+    });
+    expect(failures('t\nL1 a 0 1000\n')).toContain('bad-value');
+  });
+
   it('makes the parts with their values, and the ground from node 0', () => {
     expect(file.meta.name).toBe('Divider');
     const part = (id: string) => file.circuit.components.find((c) => c.id === id);
@@ -180,7 +190,7 @@ R9 out 0 100meg
 
 describe('importSpice: what it refuses', () => {
   it('names the element types that are not supported yet', () => {
-    expect(failures('t\nL1 a b 1m\n')).toContain('unsupported-element');
+    expect(failures('t\nM1 d g s b nmos\n')).toContain('unsupported-element');
     expect(failures('t\nQ1 c b e npn1\n')).toContain('unsupported-element');
     expect(failures('t\nE1 o 0 i 0 10\n')).toContain('unsupported-element');
   });
@@ -194,7 +204,7 @@ describe('importSpice: what it refuses', () => {
   });
 
   it('gives all the problems, with the lines, and no file', () => {
-    const result = importSpice('t\nL1 a b 1m\nQ1 c b e q\n');
+    const result = importSpice('t\nE1 o 0 i 0 10\nQ1 c b e q\n');
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.issues.map((i) => i.line)).toEqual([2, 3]);
