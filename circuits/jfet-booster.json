@@ -1,0 +1,444 @@
+{
+  "format": "insoundbench-circuit",
+  "formatVersion": 1,
+  "meta": {
+    "name": "JFET booster",
+    "description": "One N-channel JFET (J201 preset) in common source, self-biased by the source resistor. Gain is a rheostat in series with the source bypass capacitor: turned up, the stage gets about 13 times the signal, down about 5.6. A JFET follows a square law, so the distortion is mostly second harmonic (even, soft) until the stage clips at high level, then the odd ones grow. Volume is a log pot on the output. Measure it in the Spectrum and distortion section (1 kHz, 100 mV peak). See docs/validation.md for the model and its limits.",
+    "license": "GPL-3.0-or-later"
+  },
+  "circuit": {
+    "components": [
+      {
+        "id": "IN1",
+        "type": "core/audio-input"
+      },
+      {
+        "id": "OUT1",
+        "type": "core/audio-output"
+      },
+      {
+        "id": "V1",
+        "type": "core/voltage-source",
+        "params": {
+          "voltage": 9
+        }
+      },
+      {
+        "id": "C1",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 2.2e-8
+        }
+      },
+      {
+        "id": "RG",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 1000000
+        }
+      },
+      {
+        "id": "J1",
+        "type": "core/njfet",
+        "params": {
+          "model": "j201"
+        }
+      },
+      {
+        "id": "RD",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 22000
+        }
+      },
+      {
+        "id": "RS",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 2200
+        }
+      },
+      {
+        "id": "C3",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 0.000022
+        }
+      },
+      {
+        "id": "Gain",
+        "type": "core/potentiometer",
+        "params": {
+          "resistance": 10000,
+          "position": 0.5
+        }
+      },
+      {
+        "id": "C2",
+        "type": "core/capacitor",
+        "params": {
+          "capacitance": 1e-7
+        }
+      },
+      {
+        "id": "Volume",
+        "type": "core/potentiometer",
+        "params": {
+          "resistance": 100000,
+          "position": 0.5,
+          "taper": "log"
+        }
+      }
+    ],
+    "nets": [
+      {
+        "id": "gnd",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "minus"
+          },
+          {
+            "component": "V1",
+            "pin": "minus"
+          },
+          {
+            "component": "RG",
+            "pin": "b"
+          },
+          {
+            "component": "RS",
+            "pin": "b"
+          },
+          {
+            "component": "Gain",
+            "pin": "b"
+          },
+          {
+            "component": "Volume",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "vdd",
+        "pins": [
+          {
+            "component": "V1",
+            "pin": "plus"
+          },
+          {
+            "component": "RD",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "in",
+        "pins": [
+          {
+            "component": "IN1",
+            "pin": "plus"
+          },
+          {
+            "component": "C1",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "gate",
+        "pins": [
+          {
+            "component": "C1",
+            "pin": "b"
+          },
+          {
+            "component": "RG",
+            "pin": "a"
+          },
+          {
+            "component": "J1",
+            "pin": "g"
+          }
+        ]
+      },
+      {
+        "id": "drain",
+        "pins": [
+          {
+            "component": "J1",
+            "pin": "d"
+          },
+          {
+            "component": "RD",
+            "pin": "b"
+          },
+          {
+            "component": "C2",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "source",
+        "pins": [
+          {
+            "component": "J1",
+            "pin": "s"
+          },
+          {
+            "component": "RS",
+            "pin": "a"
+          },
+          {
+            "component": "C3",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "byp",
+        "pins": [
+          {
+            "component": "C3",
+            "pin": "b"
+          },
+          {
+            "component": "Gain",
+            "pin": "a"
+          },
+          {
+            "component": "Gain",
+            "pin": "w"
+          }
+        ]
+      },
+      {
+        "id": "vol",
+        "pins": [
+          {
+            "component": "C2",
+            "pin": "b"
+          },
+          {
+            "component": "Volume",
+            "pin": "b"
+          }
+        ]
+      },
+      {
+        "id": "out",
+        "pins": [
+          {
+            "component": "Volume",
+            "pin": "w"
+          },
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "@main": {
+      "components": {
+        "IN1": {
+          "x": 40,
+          "y": 60,
+          "rotation": 0
+        },
+        "C1": {
+          "x": 280,
+          "y": 60,
+          "rotation": 0
+        },
+        "RG": {
+          "x": 520,
+          "y": 60,
+          "rotation": 0
+        },
+        "J1": {
+          "x": 760,
+          "y": 60,
+          "rotation": 0
+        },
+        "RD": {
+          "x": 1000,
+          "y": 60,
+          "rotation": 0
+        },
+        "RS": {
+          "x": 40,
+          "y": 260,
+          "rotation": 0
+        },
+        "C3": {
+          "x": 280,
+          "y": 260,
+          "rotation": 0
+        },
+        "Gain": {
+          "x": 520,
+          "y": 260,
+          "rotation": 0
+        },
+        "C2": {
+          "x": 760,
+          "y": 260,
+          "rotation": 0
+        },
+        "Volume": {
+          "x": 1000,
+          "y": 260,
+          "rotation": 0
+        },
+        "OUT1": {
+          "x": 40,
+          "y": 460,
+          "rotation": 0
+        },
+        "V1": {
+          "x": 280,
+          "y": 460,
+          "rotation": 0
+        }
+      },
+      "wires": [],
+      "labels": [
+        {
+          "name": "gnd",
+          "x": 60,
+          "y": 120
+        },
+        {
+          "name": "gnd",
+          "x": 300,
+          "y": 520
+        },
+        {
+          "name": "gnd",
+          "x": 580,
+          "y": 70
+        },
+        {
+          "name": "gnd",
+          "x": 100,
+          "y": 270
+        },
+        {
+          "name": "gnd",
+          "x": 580,
+          "y": 290
+        },
+        {
+          "name": "gnd",
+          "x": 1000,
+          "y": 290
+        },
+        {
+          "name": "vdd",
+          "x": 300,
+          "y": 460
+        },
+        {
+          "name": "vdd",
+          "x": 1000,
+          "y": 70
+        },
+        {
+          "name": "in",
+          "x": 60,
+          "y": 60
+        },
+        {
+          "name": "in",
+          "x": 280,
+          "y": 75
+        },
+        {
+          "name": "gate",
+          "x": 320,
+          "y": 75
+        },
+        {
+          "name": "gate",
+          "x": 520,
+          "y": 70
+        },
+        {
+          "name": "gate",
+          "x": 760,
+          "y": 90
+        },
+        {
+          "name": "drain",
+          "x": 800,
+          "y": 70
+        },
+        {
+          "name": "drain",
+          "x": 1060,
+          "y": 70
+        },
+        {
+          "name": "drain",
+          "x": 760,
+          "y": 275
+        },
+        {
+          "name": "source",
+          "x": 800,
+          "y": 110
+        },
+        {
+          "name": "source",
+          "x": 40,
+          "y": 270
+        },
+        {
+          "name": "source",
+          "x": 280,
+          "y": 275
+        },
+        {
+          "name": "byp",
+          "x": 320,
+          "y": 275
+        },
+        {
+          "name": "byp",
+          "x": 520,
+          "y": 290
+        },
+        {
+          "name": "byp",
+          "x": 550,
+          "y": 260
+        },
+        {
+          "name": "vol",
+          "x": 800,
+          "y": 275
+        },
+        {
+          "name": "vol",
+          "x": 1060,
+          "y": 290
+        },
+        {
+          "name": "out",
+          "x": 1030,
+          "y": 260
+        },
+        {
+          "name": "out",
+          "x": 40,
+          "y": 470
+        }
+      ]
+    }
+  }
+}

@@ -84,7 +84,7 @@ slew rate set the period.
   noise and input currents, capacitor ESR. Transistors are checked against their own equations
   (Ebers-Moll, see above), not against the real part: there is no Early effect, no capacitance, no
   temperature, and the germanium preset is typical, not measured. `circuits/fuzz-two-transistor.json`
-  is a test of that model, not a copy of a particular pedal.
+  and `circuits/jfet-booster.json` are tests of those models, not copies of particular pedals.
 - Tolerances: a real pedal differs from the nominal values by 5 to 20 % of each part.
 - Comparison with measurements of a real circuit (a frequency response or a distortion
   measurement with an audio interface). Planned with the measurement bench (Phase 5.1).
