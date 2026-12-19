@@ -5,8 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-18
+### Added
+- Inductor (`core/inductor`, 1 nH to 100 H): short circuit in DC, trapezoidal integration. Shortcut Shift+L. Accepted by the SPICE import (`L`).
 
+## [0.6.0] - 2026-12-19
 ### Added
 - Subcircuits: a group of parts can be turned into a reusable block ("Make subcircuit" on the selection), placed from the palette, opened to edit its inside, and saved inside the circuit file.
 - Subcircuit ports and exposed parameters: chosen inner parameters appear on the properties and on the front panel of each instance.

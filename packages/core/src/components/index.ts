@@ -3,6 +3,7 @@ import { audioInput, audioOutput } from './audio-ports';
 import { capacitor } from './capacitor';
 import { currentSource } from './current-source';
 import { diode } from './diode';
+import { inductor } from './inductor';
 import { opamp } from './opamp';
 import { potentiometer } from './potentiometer';
 import { resistor } from './resistor';
@@ -17,6 +18,7 @@ export {
   changeoverSwitch,
   currentSource,
   diode,
+  inductor,
   opamp,
   potentiometer,
   pushbutton,
@@ -33,6 +35,7 @@ export { DIODE_MODELS, THERMAL_VOLTAGE, pnjlim } from './diode';
 export const corePlugins: readonly ComponentPlugin[] = [
   resistor,
   capacitor,
+  inductor,
   diode,
   opamp,
   potentiometer,

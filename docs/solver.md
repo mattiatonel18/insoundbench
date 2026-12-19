@@ -11,7 +11,7 @@ How the circuit is simulated, and what accuracy and speed to expect. The code is
   unknowns), so a dense matrix is enough. The matrix is factorized once, and again only when a
   parameter or the time step changes. Each sample is one forward and one back substitution that
   writes into a preallocated array (no memory allocation).
-- **Trapezoidal integration** for capacitors (second order, no artificial damping).
+- **Trapezoidal integration** for capacitors and inductors (second order, no artificial damping).
 - **DC analysis** (`solveDc`): time step `Infinity`, so capacitors are open circuits. It also
   resets time and component state, and sets the starting point of the transient analysis.
 - **Transient analysis** (`step`): advances by one time step `dt` (default 1/48000 s).

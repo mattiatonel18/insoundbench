@@ -7,12 +7,7 @@
 import type { ParamValue, Point } from './format';
 
 export type ComponentCategory =
-  | 'passive'
-  | 'semiconductor'
-  | 'active'
-  | 'control'
-  | 'source'
-  | 'port';
+  'passive' | 'semiconductor' | 'active' | 'control' | 'source' | 'port';
 
 /** Standard series of preferred values. */
 export type ESeries = 'E12' | 'E24' | 'E96';
@@ -25,6 +20,7 @@ export interface PinDefinition {
 export type ParamKind =
   | 'resistance'
   | 'capacitance'
+  | 'inductance'
   | 'voltage'
   | 'ratio'
   | 'number'
