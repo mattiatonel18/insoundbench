@@ -29,6 +29,8 @@ const PREFIXES: Readonly<Record<string, string>> = {
   resistor: 'R',
   capacitor: 'C',
   inductor: 'L',
+  npn: 'Q',
+  pnp: 'Q',
   diode: 'D',
   opamp: 'U',
   potentiometer: 'RV',

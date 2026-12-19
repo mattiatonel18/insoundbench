@@ -26,12 +26,13 @@ apart and factorized once, as before. With `A x = z + B i` (`i` are the currents
 parts), the solution is `x = xLin + Z i` with `Z = A⁻¹ B`, and the control voltages are
 `v = vLin + K i` with `K = C Z`. `Z` and `K` are computed when the matrix is factorized. At every
 sample, Newton-Raphson solves only `v - vLin - K f(v) = 0`: one unknown per control voltage (one for
-a diode, two for an op-amp), however big the circuit is.
+a diode, two for an op-amp or a bipolar transistor), however big the circuit is.
 
 - The starting guess is the solution of the previous sample, so 2 to 4 iterations are usual.
 - Diodes limit the steps with `pnjlim` (SPICE). The op-amp limits the input step in the knee and
   stops at its center when a step would cross it.
-- A step that makes the residual bigger is halved (up to 8 times in a row).
+- A step that makes the residual bigger is halved (up to 8 times in a row). Junction models switch this off for their controls (`damping: false`): an exponential is overshot on purpose, and halving the step brings the iteration to a crawl, so a transistor driven into saturation did not converge.
+- **Bipolar transistors** (`core/npn`, `core/pnp`) use the Ebers-Moll model in transport form: two junction voltages, three currents (base-emitter, base-collector and the transport current). No Early effect, no capacitances, no temperature; `silicon` and `germanium` presets, or `custom` with `is`, `bf`, `br`.
 - **Smaller steps.** With positive feedback (a comparator, an oscillator) the equations of one time
   step have several solutions, and Newton-Raphson may go round them or take the wrong one. If the
   iterations do not converge (after 12), the step is put back and done again in two halves, as

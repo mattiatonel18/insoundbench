@@ -75,6 +75,8 @@ export class NonlinearNetwork {
   private readonly slots: Slot[] = [];
   private readonly ctrlSlot: Int32Array;
   private readonly ctrlLocal: Int32Array;
+  /** 1 for the controls of devices that take part in the damping of the Newton steps. */
+  private readonly damped: Uint8Array;
   private readonly plus: Int32Array;
   private readonly minus: Int32Array;
   private readonly from: Int32Array;
@@ -132,6 +134,7 @@ export class NonlinearNetwork {
 
     this.ctrlSlot = new Int32Array(nCtrl);
     this.ctrlLocal = new Int32Array(nCtrl);
+    this.damped = new Uint8Array(nCtrl);
     this.plus = new Int32Array(nCtrl);
     this.minus = new Int32Array(nCtrl);
     this.from = new Int32Array(nOut);
@@ -140,6 +143,7 @@ export class NonlinearNetwork {
       for (let c = 0; c < slot.nc; c++) {
         this.ctrlSlot[slot.ctrlBase + c] = s;
         this.ctrlLocal[slot.ctrlBase + c] = c;
+        this.damped[slot.ctrlBase + c] = slot.device.ports.damping === false ? 0 : 1;
         this.plus[slot.ctrlBase + c] = slot.device.controlPlus[c]!;
         this.minus[slot.ctrlBase + c] = slot.device.controlMinus[c]!;
       }
@@ -249,7 +253,7 @@ export class NonlinearNetwork {
         for (let q = 0; q < Q; q++) s += this.kMat[p * Q + q]! * this.i[q]!;
         this.f[p] = this.v[p]! - this.vLin[p]! - s;
         const a = Math.abs(this.f[p]!);
-        if (a > norm || Number.isNaN(a)) norm = a;
+        if (this.damped[p] === 1 && (a > norm || Number.isNaN(a))) norm = a;
       }
 
       // Damping: if the last step made the residual bigger (typical of a steep curve that was

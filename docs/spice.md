@@ -29,18 +29,19 @@ It does not throw: everything that is not understood is in the list of issues, w
 
 ## What the import does
 
-| SPICE                      | Insoundbench                                                                                  |
-| -------------------------- | --------------------------------------------------------------------------------------------- |
-| `R`, `C`, `L`              | resistor, capacitor, inductor                                                                 |
-| `D` + `.model D`           | diode with a custom model (`IS`, `N`; default `1e-14`, `1`)                                   |
-| `V` DC / `SIN(vo va freq)` | voltage source / sine source                                                                  |
-| `I` DC                     | current source (SPICE direction, plus to minus)                                               |
-| `X` + `.subckt`            | subcircuit instance; a `.subckt` parameter used as a whole value becomes an exposed parameter |
-| node `0`                   | `gnd`                                                                                         |
+| SPICE                      | Insoundbench                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `R`, `C`, `L`              | resistor, capacitor, inductor                                                                                                  |
+| `D` + `.model D`           | diode with a custom model (`IS`, `N`; default `1e-14`, `1`)                                                                    |
+| `Q` + `.model NPN/PNP`     | bipolar transistor with a custom model (`IS`, `BF`, `BR`; default `1e-16`, `100`, `1`); `VAF`, `RB`... are ignored with a note |
+| `V` DC / `SIN(vo va freq)` | voltage source / sine source                                                                                                   |
+| `I` DC                     | current source (SPICE direction, plus to minus)                                                                                |
+| `X` + `.subckt`            | subcircuit instance; a `.subckt` parameter used as a whole value becomes an exposed parameter                                  |
+| node `0`                   | `gnd`                                                                                                                          |
 
-`.param` values are substituted. Ignored with a note: AC analysis values, diode `RS`/`CJO`/... when not zero.
+`.param` values are substituted. Ignored with a note: AC analysis values, diode `RS`/`CJO`/... and transistor `VAF`/`RB`/`CJE`/... when not zero.
 
-**Anything else is refused**, and every refused line is listed with its number: transistors,
+**Anything else is refused**, and every refused line is listed with its number: MOSFETs,
 E/G/F/H sources, unknown models or subcircuits, pulse sources, bad values (checked against the limits
 of the component), duplicate names, a parameter shared by several values, and a netlist whose
 subcircuits cannot be flattened. Nothing is imported partially.

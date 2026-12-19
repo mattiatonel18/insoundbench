@@ -43,6 +43,24 @@ C1 out 0 10n
     expect(failures('t\nL1 a 0 1000\n')).toContain('bad-value');
   });
 
+  it('imports a transistor with its model, and refuses a wrong one', () => {
+    const file = imported('t\n.model q1 NPN(IS=1e-14 BF=200 BR=2)\nQ1 c b e q1\n').file;
+    expect(file.circuit.components[0]).toEqual({
+      id: 'Q1',
+      type: 'core/npn',
+      params: { model: 'custom', is: 1e-14, bf: 200, br: 2 },
+    });
+    const pins = file.circuit.nets.flatMap((n) => n.pins.map((p) => `${n.id}=${p.pin}`));
+    expect(pins.sort()).toEqual(['b=b', 'c=c', 'e=e']);
+    expect(imported('t\n.model p PNP\nQ1 c b e p\n').file.circuit.components[0]?.type).toBe(
+      'core/pnp',
+    );
+    expect(failures('t\nQ1 c b e nomodel\n')).toContain('unknown-model');
+    expect(failures('t\n.model d1 D\nQ1 c b e d1\n')).toContain('unknown-model');
+    const warned = importSpice('t\n.model q NPN(BF=100 VAF=75)\nQ1 c b e q\n');
+    expect(warned.ok && warned.warnings.some((w) => w.code === 'ignored')).toBe(true);
+  });
+
   it('makes the parts with their values, and the ground from node 0', () => {
     expect(file.meta.name).toBe('Divider');
     const part = (id: string) => file.circuit.components.find((c) => c.id === id);
@@ -191,7 +209,6 @@ R9 out 0 100meg
 describe('importSpice: what it refuses', () => {
   it('names the element types that are not supported yet', () => {
     expect(failures('t\nM1 d g s b nmos\n')).toContain('unsupported-element');
-    expect(failures('t\nQ1 c b e npn1\n')).toContain('unsupported-element');
     expect(failures('t\nE1 o 0 i 0 10\n')).toContain('unsupported-element');
   });
 
@@ -204,7 +221,7 @@ describe('importSpice: what it refuses', () => {
   });
 
   it('gives all the problems, with the lines, and no file', () => {
-    const result = importSpice('t\nE1 o 0 i 0 10\nQ1 c b e q\n');
+    const result = importSpice('t\nE1 o 0 i 0 10\nG1 o 0 i 0 1m\n');
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.issues.map((i) => i.line)).toEqual([2, 3]);

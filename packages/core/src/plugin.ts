@@ -143,6 +143,13 @@ export interface NonlinearPorts {
    * previous value, to keep exponential devices from overshooting. Return `vNew` to leave it as is.
    */
   limit?(ctx: NonlinearContext, control: number, vNew: number, vOld: number): number;
+  /**
+   * Optional, true by default. The solver halves a Newton step that makes the residual bigger. That
+   * helps a steep curve that was overshot (an op-amp leaving saturation), but it ruins a junction:
+   * the exponential is overshot on purpose, and the next steps come back from above. A model with
+   * junctions sets this to false, and its controls are left out of that check.
+   */
+  readonly damping?: boolean;
 }
 
 /**
