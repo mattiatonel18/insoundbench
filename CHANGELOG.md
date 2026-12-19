@@ -5,7 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
 - Early effect for the bipolar transistors (`vaf`, custom model only; 0 = none). The SPICE import reads `VAF`.
+- MOSFET transistors (`core/nmos`, `core/pmos`): enhancement, bulk on the source, square-law model (SPICE level 1), 2N7000 and BS250 presets or custom `vto`/`kp`/`lambda`. Accepted by the SPICE import (`M` with `.model NMOS/PMOS`, `K = KP W / L`).
 
 ## [0.7.0] - 2026-12-19
 ### Added

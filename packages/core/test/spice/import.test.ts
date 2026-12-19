@@ -81,6 +81,31 @@ C1 out 0 10n
     expect(failures('t\n.model j NJF(VTO=1)\nJ1 d g s j\n')).toContain('bad-value');
   });
 
+  it('imports a MOSFET: K = KP W / L, bulk on the source, level 1 only', () => {
+    const card = 'M1 d g s s nm W=10u L=2u';
+    const file = imported(`t\n.model nm NMOS(VTO=2 KP=20u LAMBDA=0.01 CBD=1p)\n${card}\n`);
+    expect(file.warnings.some((w) => w.code === 'ignored')).toBe(true);
+    const part = file.file.circuit.components[0]!;
+    expect(part.type).toBe('core/nmos');
+    expect(part.params?.['vto']).toBe(2);
+    expect(Math.abs((part.params?.['kp'] as number) - 1e-4)).toBeLessThan(1e-12);
+    const pins = file.file.circuit.nets.flatMap((n) => n.pins.map((p) => `${n.id}=${p.pin}`));
+    expect(pins.sort()).toEqual(['d=d', 'g=g', 's=s']);
+    const p = imported('t\n.model pm PMOS(VTO=-1.5 KP=5m)\nM1 d g s s pm\n').file.circuit
+      .components[0];
+    expect(p?.type).toBe('core/pmos');
+    expect(p?.params?.['vto']).toBe(1.5);
+    expect(failures('t\n.model nm NMOS(VTO=2 KP=5m)\nM1 d g s b nm\n')).toContain(
+      'unsupported-element',
+    );
+    expect(failures('t\n.model nm NMOS(VTO=2 LEVEL=3)\nM1 d g s s nm\n')).toContain(
+      'unknown-model',
+    );
+    expect(failures('t\n.model nm NMOS(VTO=-2)\nM1 d g s s nm\n')).toContain('bad-value');
+    expect(failures('t\n.model nm D\nM1 d g s s nm\n')).toContain('unknown-model');
+    expect(failures('t\nM1 d g s s nomodel\n')).toContain('unknown-model');
+  });
+
   it('makes the parts with their values, and the ground from node 0', () => {
     expect(file.meta.name).toBe('Divider');
     const part = (id: string) => file.circuit.components.find((c) => c.id === id);
@@ -228,7 +253,7 @@ R9 out 0 100meg
 
 describe('importSpice: what it refuses', () => {
   it('names the element types that are not supported yet', () => {
-    expect(failures('t\nM1 d g s b nmos\n')).toContain('unsupported-element');
+    expect(failures('t\nE1 o 0 i 0 10\n')).toContain('unsupported-element');
     expect(failures('t\nE1 o 0 i 0 10\n')).toContain('unsupported-element');
   });
 
