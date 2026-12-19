@@ -44,6 +44,8 @@
   } from './audioSession';
   import { findPorts } from './ports';
   import Panel from './Panel.svelte';
+  import PedalboardPanel from './PedalboardPanel.svelte';
+  import { loadExamples } from './examples';
   import Logo from './Logo.svelte';
   import Icon from './Icon.svelte';
   import { SKINS, readSkin, resolveSkin, storeSkin } from './panelSkin';
@@ -444,6 +446,8 @@
       fileMessage = { kind: 'error', text };
     }
   }
+
+  const examples = loadExamples();
 
   let spiceInput = $state<HTMLInputElement | null>(null);
 
@@ -1460,6 +1464,12 @@
           </ul>
         {/if}
       </section>
+
+      <PedalboardPanel
+        {locale}
+        {examples}
+        onopen={(file) => openCircuitFile(file, { kind: 'info', text: t('board.opened') })}
+      />
 
       <section class="dc" aria-live="polite">
         <h2>{t('dc.title')}</h2>

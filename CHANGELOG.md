@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 - `core/footswitch`: 3PDT true-bypass block (`engaged`, live) with a lamp pole, for building the bypass inside a pedal's own schematic.
 - Pedalboard engine in core (`pedalOf`, `assembleBoard`): pedals chained in one circuit with the guitar and the output, each with its own controls (`docs/pedalboard.md`).
+- Pedalboard section in the side panel: chain pedals (from the examples or a circuit file), reorder them, set the guitar resistance, and open the board as one circuit with every pedal's controls in the front panel.
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.

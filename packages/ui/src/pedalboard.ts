@@ -1,0 +1,77 @@
+/**
+ * The pedalboard as the interface keeps it: a list of pedals in a chain and the resistance of the
+ * guitar. Everything here is a pure function of that state; `buildBoard` hands it to the engine of
+ * the core (`assembleBoard`), which makes one circuit file out of it.
+ *
+ * The chain is linear for now (guitar, pedal 1, pedal 2, ..., output). The state keeps each pedal
+ * as an entry with its own id, so a free wiring between pedals can come later without changing it.
+ */
+import { assembleBoard, pedalOf } from './core';
+import type { BoardResult, CircuitFile, ParamValue } from './core';
+
+export interface BoardEntry {
+  /** Id of the instance on the board (`P1`, `P2`, ...). */
+  id: string;
+  file: CircuitFile;
+  /** Values the player has set, by `<component>_<parameter>`; the rest keep the pedal's own. */
+  params: Record<string, ParamValue>;
+}
+
+export interface BoardState {
+  entries: readonly BoardEntry[];
+  /** Resistance of the pickup in series with the guitar, in ohms (0 for an ideal source). */
+  guitarResistance: number;
+}
+
+/** A single-coil pickup is a few kilohms in series with an inductance: this is its DC part. */
+export const DEFAULT_GUITAR_RESISTANCE = 10_000;
+
+export const emptyBoard: BoardState = { entries: [], guitarResistance: DEFAULT_GUITAR_RESISTANCE };
+
+/** What is wrong with a circuit as a pedal (it needs one audio input and one audio output). */
+export function pedalIssues(file: CircuitFile): string[] {
+  const made = pedalOf(file, 'check');
+  return made.ok ? [] : made.issues;
+}
+
+/** The first `P<n>` that no entry has. */
+export function freePedalId(state: BoardState): string {
+  const used = new Set(state.entries.map((e) => e.id));
+  for (let n = 1; ; n++) if (!used.has(`P${n}`)) return `P${n}`;
+}
+
+/** Puts a pedal at the end of the chain. Fails with the problems of the circuit as a pedal. */
+export function addPedal(state: BoardState, file: CircuitFile): BoardResult<BoardState> {
+  const issues = pedalIssues(file);
+  if (issues.length > 0) return { ok: false, issues };
+  const entry: BoardEntry = { id: freePedalId(state), file, params: {} };
+  return { ok: true, value: { ...state, entries: [...state.entries, entry] }, warnings: [] };
+}
+
+export function removePedal(state: BoardState, id: string): BoardState {
+  return { ...state, entries: state.entries.filter((e) => e.id !== id) };
+}
+
+/** Moves a pedal `delta` places along the chain (negative: towards the guitar). */
+export function movePedal(state: BoardState, id: string, delta: number): BoardState {
+  const from = state.entries.findIndex((e) => e.id === id);
+  if (from < 0) return state;
+  const to = Math.min(Math.max(from + delta, 0), state.entries.length - 1);
+  if (to === from) return state;
+  const entries = [...state.entries];
+  const [moved] = entries.splice(from, 1);
+  entries.splice(to, 0, moved!);
+  return { ...state, entries };
+}
+
+export function setGuitarResistance(state: BoardState, ohms: number): BoardState {
+  return { ...state, guitarResistance: ohms };
+}
+
+/** The circuit file of the board, ready to open and play. */
+export function buildBoard(state: BoardState, name: string): BoardResult<CircuitFile> {
+  return assembleBoard(
+    state.entries.map((e) => ({ id: e.id, file: e.file, params: e.params })),
+    { name, guitarResistance: state.guitarResistance },
+  );
+}

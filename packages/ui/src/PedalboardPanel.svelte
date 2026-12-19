@@ -1,0 +1,211 @@
+<script lang="ts">
+  /**
+   * The pedalboard: a list of pedals in a chain, chosen from the examples or from a file, and the
+   * button that builds the board as one circuit and hands it to the editor (`onopen`).
+   */
+  import type { CircuitFile } from './core';
+  import { parseFile } from './file';
+  import type { Example } from './examples';
+  import { translate, type Locale, type MessageKey } from './i18n';
+  import {
+    addPedal,
+    buildBoard,
+    emptyBoard,
+    movePedal,
+    removePedal,
+    setGuitarResistance,
+    pedalIssues,
+  } from './pedalboard';
+  import type { BoardState } from './pedalboard';
+
+  interface Props {
+    locale: Locale;
+    examples: readonly Example[];
+    /** Called with the circuit file of the board; it throws if it cannot be opened. */
+    onopen: (file: CircuitFile) => void;
+  }
+  let { locale, examples, onopen }: Props = $props();
+  const t = (key: MessageKey, params?: Record<string, string>) => translate(locale, key, params);
+
+  let board = $state<BoardState>(emptyBoard);
+  let message = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
+  let fileInput = $state<HTMLInputElement | null>(null);
+
+  // Only the examples that have an audio input and an audio output can be pedals.
+  const pedals = $derived(examples.filter((e) => pedalIssues(e.file).length === 0));
+  let chosen = $state('');
+  const selected = $derived(chosen !== '' ? chosen : (pedals[0]?.id ?? ''));
+
+  function nameOf(file: CircuitFile, fallback: string): string {
+    return file.meta.name !== '' ? file.meta.name : fallback;
+  }
+
+  function add(file: CircuitFile, fallback: string) {
+    const added = addPedal(board, file);
+    if (!added.ok) {
+      message = {
+        kind: 'error',
+        text: t('board.notPedal', {
+          name: nameOf(file, fallback),
+          problems: added.issues.slice(0, 2).join(' · '),
+        }),
+      };
+      return;
+    }
+    board = added.value;
+    message = null;
+  }
+
+  function addExample() {
+    const example = pedals.find((e) => e.id === selected);
+    if (example) add(example.file, example.id);
+  }
+
+  async function onFileChosen(event: Event & { currentTarget: HTMLInputElement }) {
+    const input = event.currentTarget;
+    const chosenFile = input.files?.[0];
+    input.value = '';
+    if (!chosenFile) return;
+    try {
+      add(parseFile(await chosenFile.text()), chosenFile.name);
+    } catch {
+      message = { kind: 'error', text: t('board.unreadable') };
+    }
+  }
+
+  function open() {
+    const built = buildBoard(board, t('board.title'));
+    if (!built.ok) {
+      message = {
+        kind: 'error',
+        text: t('board.failed', { problems: built.issues.slice(0, 2).join(' · ') }),
+      };
+      return;
+    }
+    try {
+      onopen(built.value);
+      message = null;
+    } catch {
+      message = { kind: 'error', text: t('board.unreadable') };
+    }
+  }
+
+  function onResistance(event: Event & { currentTarget: HTMLInputElement }) {
+    const ohms = Number(event.currentTarget.value);
+    if (Number.isFinite(ohms) && ohms >= 0) board = setGuitarResistance(board, ohms);
+  }
+</script>
+
+<section class="board">
+  <h2>{t('board.title')}</h2>
+  <p class="note">{t('board.intro')}</p>
+
+  {#if board.entries.length === 0}
+    <p>{t('board.empty')}</p>
+  {:else}
+    <ol class="chain">
+      {#each board.entries as entry, index (entry.id)}
+        {@const name = `${entry.id} · ${nameOf(entry.file, entry.id)}`}
+        <li>
+          <span class="name">{name}</span>
+          <button
+            type="button"
+            aria-label={t('board.up', { name: entry.id })}
+            title={t('board.up', { name: entry.id })}
+            disabled={index === 0}
+            onclick={() => (board = movePedal(board, entry.id, -1))}>↑</button
+          >
+          <button
+            type="button"
+            aria-label={t('board.down', { name: entry.id })}
+            title={t('board.down', { name: entry.id })}
+            disabled={index === board.entries.length - 1}
+            onclick={() => (board = movePedal(board, entry.id, 1))}>↓</button
+          >
+          <button
+            type="button"
+            aria-label={t('board.remove', { name: entry.id })}
+            title={t('board.remove', { name: entry.id })}
+            onclick={() => (board = removePedal(board, entry.id))}>✕</button
+          >
+        </li>
+      {/each}
+    </ol>
+  {/if}
+
+  <div class="add">
+    {#if pedals.length > 0}
+      <label>
+        {t('board.addExample')}
+        <select value={selected} onchange={(e) => (chosen = e.currentTarget.value)}>
+          {#each pedals as example (example.id)}
+            <option value={example.id}>{nameOf(example.file, example.id)}</option>
+          {/each}
+        </select>
+      </label>
+      <button type="button" onclick={addExample}>{t('board.add')}</button>
+    {/if}
+    <button type="button" onclick={() => fileInput?.click()}>{t('board.addFile')}</button>
+    <input
+      bind:this={fileInput}
+      type="file"
+      accept=".json,application/json"
+      hidden
+      onchange={onFileChosen}
+    />
+  </div>
+
+  <label class="guitar">
+    {t('board.guitar')}
+    <input type="number" min="0" step="100" value={board.guitarResistance} onchange={onResistance} />
+  </label>
+
+  <button type="button" onclick={open}>{t('board.open')}</button>
+  {#if message}
+    <p class="message {message.kind}" role="status">{message.text}</p>
+  {/if}
+</section>
+
+<style>
+  .chain {
+    margin: 0 0 0.5rem;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .chain li {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .add,
+  .guitar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin: 0.5rem 0;
+  }
+
+  .guitar input {
+    width: 7rem;
+  }
+
+  .message.error {
+    color: var(--error);
+  }
+
+  .note {
+    font-size: 0.85em;
+  }
+</style>
