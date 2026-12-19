@@ -16,7 +16,9 @@ import {
   corePlugins,
   createPluginRegistry,
   flattenCircuit,
+  assembleBoard,
   importSpice,
+  pedalOf,
   registerCorePlugins,
 } from '../../core/src/index';
 import type { ComponentPlugin } from '../../core/src/index';
@@ -34,10 +36,13 @@ export {
   corePlugins,
   createPluginRegistry,
   flattenCircuit,
+  assembleBoard,
   importSpice,
+  pedalOf,
   registerCorePlugins,
 };
 export type {
+  BoardResult,
   CircuitDefinition,
   CircuitFile,
   CircuitMeta,
