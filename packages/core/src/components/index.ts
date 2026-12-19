@@ -1,5 +1,6 @@
 import type { ComponentPlugin, PluginRegistry } from '../plugin';
 import { audioInput, audioOutput } from './audio-ports';
+import { npn, pnp } from './bjt';
 import { capacitor } from './capacitor';
 import { currentSource } from './current-source';
 import { diode } from './diode';
@@ -19,7 +20,9 @@ export {
   currentSource,
   diode,
   inductor,
+  npn,
   opamp,
+  pnp,
   potentiometer,
   pushbutton,
   resistor,
@@ -29,6 +32,7 @@ export {
 };
 export { wiperFraction } from './potentiometer';
 export { CONTACT_OFF, CONTACT_ON } from './switch';
+export { BJT_MODELS } from './bjt';
 export { DIODE_MODELS, THERMAL_VOLTAGE, pnjlim } from './diode';
 
 /** Built-in components of the `core/` namespace. */
@@ -37,6 +41,8 @@ export const corePlugins: readonly ComponentPlugin[] = [
   capacitor,
   inductor,
   diode,
+  npn,
+  pnp,
   opamp,
   potentiometer,
   toggleSwitch,

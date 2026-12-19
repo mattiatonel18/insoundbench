@@ -277,6 +277,75 @@ function diodeParams(
   return { model: 'custom', is, n, panel: false };
 }
 
+/** Transistor model parameters the simulator has no use for (a warning unless they are zero). */
+const BJT_IGNORED = [
+  'vaf',
+  'var',
+  'ikf',
+  'ikr',
+  'rb',
+  're',
+  'rc',
+  'cje',
+  'cjc',
+  'tf',
+  'tr',
+  'nf',
+  'nr',
+];
+
+/** The plugin and the parameters of a bipolar transistor from its `.model`. */
+function bjtParams(
+  el: SpiceElement,
+  model: SpiceModel | undefined,
+  add: AddFn,
+): { type: string; params: Record<string, ParamValue> } | null {
+  if (model === undefined) {
+    add(
+      el.line,
+      'unknown-model',
+      `${el.name}: the model "${el.model ?? ''}" is not defined (.model)`,
+    );
+    return null;
+  }
+  if (model.type !== 'npn' && model.type !== 'pnp') {
+    add(
+      model.line,
+      'unknown-model',
+      `${model.name}: a transistor needs a model of type NPN or PNP, not ${model.type.toUpperCase()}`,
+    );
+    return null;
+  }
+  const type = `core/${model.type}`;
+  const read = (key: string, fallback: number): number =>
+    model.params[key] === undefined ? fallback : parseSpiceNumber(model.params[key]);
+  const is = read('is', 1e-16);
+  const bf = read('bf', 100);
+  const br = read('br', 1);
+  if (Number.isNaN(is) || Number.isNaN(bf) || Number.isNaN(br)) {
+    add(model.line, 'bad-number', `${model.name}: IS, BF and BR have to be numbers`);
+    return null;
+  }
+  for (const key of Object.keys(model.params)) {
+    if (key === 'is' || key === 'bf' || key === 'br') continue;
+    const given = parseSpiceNumber(model.params[key] ?? '');
+    if (BJT_IGNORED.includes(key) && given === 0) continue;
+    add(
+      model.line,
+      BJT_IGNORED.includes(key) ? 'ignored' : 'unknown-parameter',
+      `${model.name}: ${key.toUpperCase()} is not used by the simulator`,
+      'warning',
+    );
+  }
+  if (
+    !inRange(el, type, 'is', is, add) ||
+    !inRange(el, type, 'bf', bf, add) ||
+    !inRange(el, type, 'br', br, add)
+  )
+    return null;
+  return { type, params: { model: 'custom', is, bf, br } };
+}
+
 /** The type and parameters of a source from the words after its nodes. */
 function sourceParams(
   el: SpiceElement,
@@ -395,6 +464,15 @@ function build(
         components.push({ id: el.name, type: 'core/diode', params });
         connect(el.nodes[0] ?? '', el.name, 'anode');
         connect(el.nodes[1] ?? '', el.name, 'cathode');
+        break;
+      }
+      case 'Q': {
+        const bjt = bjtParams(el, net.models[el.model ?? ''], add);
+        if (bjt === null) break;
+        components.push({ id: el.name, type: bjt.type, params: bjt.params });
+        connect(el.nodes[0] ?? '', el.name, 'c');
+        connect(el.nodes[1] ?? '', el.name, 'b');
+        connect(el.nodes[2] ?? '', el.name, 'e');
         break;
       }
       case 'V':
