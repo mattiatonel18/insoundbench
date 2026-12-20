@@ -34,17 +34,25 @@ export function pedalIssues(file: CircuitFile): string[] {
   return made.ok ? [] : made.issues;
 }
 
-/** The first `P<n>` that no entry has. */
-export function freePedalId(state: BoardState): string {
+/** A short name for the id of a pedal: the last word of its name, for example `Fuzz`. */
+export function pedalIdBase(file: CircuitFile): string {
+  const words = file.meta.name.split(/[^A-Za-z0-9]+/).filter((w) => /^[A-Za-z]/.test(w));
+  const word = (words[words.length - 1] ?? 'Pedal').slice(0, 12);
+  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+}
+
+/** The first `<Name><n>` that no entry has, for example `Fuzz1`, `Fuzz2`. */
+export function freePedalId(state: BoardState, file: CircuitFile): string {
   const used = new Set(state.entries.map((e) => e.id));
-  for (let n = 1; ; n++) if (!used.has(`P${n}`)) return `P${n}`;
+  const base = pedalIdBase(file);
+  for (let n = 1; ; n++) if (!used.has(`${base}${n}`)) return `${base}${n}`;
 }
 
 /** Puts a pedal at the end of the chain. Fails with the problems of the circuit as a pedal. */
 export function addPedal(state: BoardState, file: CircuitFile): BoardResult<BoardState> {
   const issues = pedalIssues(file);
   if (issues.length > 0) return { ok: false, issues };
-  const entry: BoardEntry = { id: freePedalId(state), file, params: {} };
+  const entry: BoardEntry = { id: freePedalId(state, file), file, params: {} };
   return { ok: true, value: { ...state, entries: [...state.entries, entry] }, warnings: [] };
 }
 
@@ -62,6 +70,23 @@ export function movePedal(state: BoardState, id: string, delta: number): BoardSt
   const [moved] = entries.splice(from, 1);
   entries.splice(to, 0, moved!);
   return { ...state, entries };
+}
+
+/**
+ * Takes the values of the knobs from the circuit that is open (`paramsOf` gives the parameters of
+ * the part with an id, or nothing), so that building the board again keeps what the player set.
+ */
+export function keepControls(
+  state: BoardState,
+  paramsOf: (id: string) => Readonly<Record<string, ParamValue>> | undefined,
+): BoardState {
+  return {
+    ...state,
+    entries: state.entries.map((e) => {
+      const now = paramsOf(e.id);
+      return now === undefined ? e : { ...e, params: { ...e.params, ...now } };
+    }),
+  };
 }
 
 export function setGuitarResistance(state: BoardState, ohms: number): BoardState {

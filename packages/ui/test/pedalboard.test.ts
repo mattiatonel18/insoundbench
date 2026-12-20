@@ -9,6 +9,7 @@ import {
   addPedal,
   buildBoard,
   emptyBoard,
+  keepControls,
   movePedal,
   pedalIssues,
   removePedal,
@@ -35,18 +36,22 @@ function board(...names: (keyof typeof files)[]): BoardState {
 describe('pedalboard state', () => {
   it('gives each pedal a free id, also after one is removed', () => {
     const three = board('fuzz', 'boost', 'fuzz');
-    expect(three.entries.map((e) => e.id)).toEqual(['P1', 'P2', 'P3']);
-    const two = removePedal(three, 'P2');
-    expect(two.entries.map((e) => e.id)).toEqual(['P1', 'P3']);
-    const r = addPedal(two, files.boost);
-    expect(r.ok && r.value.entries.map((e) => e.id)).toEqual(['P1', 'P3', 'P2']);
+    expect(three.entries.map((e) => e.id)).toEqual(['Fuzz1', 'Booster1', 'Fuzz2']);
+    const two = removePedal(three, 'Booster1');
+    expect(two.entries.map((e) => e.id)).toEqual(['Fuzz1', 'Fuzz2']);
+    const r = addPedal(two, files.fuzz);
+    expect(r.ok && r.value.entries.map((e) => e.id)).toEqual(['Fuzz1', 'Fuzz2', 'Fuzz3']);
   });
 
   it('moves a pedal along the chain and stops at the ends', () => {
     const three = board('fuzz', 'boost', 'fuzz');
-    expect(movePedal(three, 'P3', -1).entries.map((e) => e.id)).toEqual(['P1', 'P3', 'P2']);
-    expect(movePedal(three, 'P1', -1)).toBe(three);
-    expect(movePedal(three, 'P3', 5)).toBe(three);
+    expect(movePedal(three, 'Fuzz2', -1).entries.map((e) => e.id)).toEqual([
+      'Fuzz1',
+      'Fuzz2',
+      'Booster1',
+    ]);
+    expect(movePedal(three, 'Fuzz1', -1)).toBe(three);
+    expect(movePedal(three, 'Fuzz2', 5)).toBe(three);
     expect(movePedal(three, 'nope', 1)).toBe(three);
   });
 
@@ -69,10 +74,10 @@ describe('the board as a circuit that opens and plays', () => {
     const kinds = kindsWithSubcircuits(coreKinds, table);
     const opened = fromFile(built.value, kinds);
     expect(opened.schematic.components.map((c) => c.id).sort()).toEqual([
+      'Booster1',
+      'Fuzz1',
       'IN1',
       'OUT1',
-      'P1',
-      'P2',
       'RG',
     ]);
   });
@@ -88,8 +93,8 @@ describe('the board as a circuit that opens and plays', () => {
     };
     const controls = panelControls(opened.schematic, () => undefined, exposed);
     const keys = controls.map(controlKey);
-    expect(keys.some((k) => k.startsWith('P1.') && k.endsWith('position'))).toBe(true);
-    expect(keys.some((k) => k.startsWith('P2.') && k.endsWith('position'))).toBe(true);
+    expect(keys.some((k) => k.startsWith('Fuzz1.') && k.endsWith('position'))).toBe(true);
+    expect(keys.some((k) => k.startsWith('Booster1.') && k.endsWith('position'))).toBe(true);
   });
 
   it('solves for the operating point of the whole board', () => {
@@ -105,5 +110,18 @@ describe('the board as a circuit that opens and plays', () => {
   it('an empty board is the guitar into the output', () => {
     const r = buildBoard(emptyBoard, 'Empty');
     expect(r.ok).toBe(true);
+  });
+});
+
+describe('keeping the knobs when the board is built again', () => {
+  it('takes the parameters of the open parts, and leaves the others alone', () => {
+    const state = board('fuzz', 'boost');
+    const kept = keepControls(state, (id) => (id === 'Fuzz1' ? { Fuzz_position: 0.8 } : undefined));
+    expect(kept.entries[0]!.params).toEqual({ Fuzz_position: 0.8 });
+    expect(kept.entries[1]).toBe(state.entries[1]);
+    const built = buildBoard(kept, 'Board');
+    if (!built.ok) throw new Error(built.issues.join(', '));
+    const inst = built.value.circuit.components.find((c) => c.id === 'Fuzz1')!;
+    expect(inst.params).toEqual({ Fuzz_position: 0.8 });
   });
 });

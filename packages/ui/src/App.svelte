@@ -1468,6 +1468,10 @@
       <PedalboardPanel
         {locale}
         {examples}
+        paramsOf={(id) => {
+          const part = editor.schematic.components.find((c) => c.id === id);
+          return part !== undefined && part.type.startsWith('sub:') ? part.params : undefined;
+        }}
         onopen={(file) => openCircuitFile(file, { kind: 'info', text: t('board.opened') })}
       />
 

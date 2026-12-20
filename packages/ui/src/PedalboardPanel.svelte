@@ -3,7 +3,7 @@
    * The pedalboard: a list of pedals in a chain, chosen from the examples or from a file, and the
    * button that builds the board as one circuit and hands it to the editor (`onopen`).
    */
-  import type { CircuitFile } from './core';
+  import type { CircuitFile, ParamValue } from './core';
   import { parseFile } from './file';
   import type { Example } from './examples';
   import { translate, type Locale, type MessageKey } from './i18n';
@@ -11,6 +11,7 @@
     addPedal,
     buildBoard,
     emptyBoard,
+    keepControls,
     movePedal,
     removePedal,
     setGuitarResistance,
@@ -21,10 +22,12 @@
   interface Props {
     locale: Locale;
     examples: readonly Example[];
+    /** The parameters of the part with an id in the circuit that is open, if it is a pedal. */
+    paramsOf: (id: string) => Readonly<Record<string, ParamValue>> | undefined;
     /** Called with the circuit file of the board; it throws if it cannot be opened. */
     onopen: (file: CircuitFile) => void;
   }
-  let { locale, examples, onopen }: Props = $props();
+  let { locale, examples, paramsOf, onopen }: Props = $props();
   const t = (key: MessageKey, params?: Record<string, string>) => translate(locale, key, params);
 
   let board = $state<BoardState>(emptyBoard);
@@ -74,6 +77,7 @@
   }
 
   function open() {
+    board = keepControls(board, paramsOf);
     const built = buildBoard(board, t('board.title'));
     if (!built.ok) {
       message = {
