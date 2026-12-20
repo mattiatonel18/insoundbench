@@ -59,3 +59,12 @@ switches as the player left them, for the pedals that are still there.
 
 The chain is linear for now. The state (`packages/ui/src/pedalboard.ts`) keeps each pedal as an
 entry with its own id, so that free wiring between pedals can be added later.
+
+### Saving the board
+
+**Save the board** writes a `pedalboard.board.json` file: the guitar resistance and, for each pedal in
+order, its id, its knob and switch settings and its whole circuit file, so the board does not depend on
+the examples being the same later. **Load a board** reads it back into the list (a file that is not a
+board, is of a newer version or holds a circuit that cannot be a pedal is refused with the reason).
+This is a different file from the circuit that **Open the board** produces, which is an ordinary
+circuit file that can also be saved from the toolbar.

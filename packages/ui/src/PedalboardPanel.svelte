@@ -12,6 +12,8 @@
     buildBoard,
     emptyBoard,
     keepControls,
+    parseBoard,
+    serializeBoard,
     movePedal,
     removePedal,
     setGuitarResistance,
@@ -33,6 +35,7 @@
   let board = $state<BoardState>(emptyBoard);
   let message = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
   let fileInput = $state<HTMLInputElement | null>(null);
+  let boardInput = $state<HTMLInputElement | null>(null);
 
   // Only the examples that have an audio input and an audio output can be pedals.
   const pedals = $derived(examples.filter((e) => pedalIssues(e.file).length === 0));
@@ -74,6 +77,33 @@
     } catch {
       message = { kind: 'error', text: t('board.unreadable') };
     }
+  }
+
+  function save() {
+    board = keepControls(board, paramsOf);
+    const blob = new Blob([serializeBoard(board)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'pedalboard.board.json';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  async function onBoardChosen(event: Event & { currentTarget: HTMLInputElement }) {
+    const input = event.currentTarget;
+    const chosenFile = input.files?.[0];
+    input.value = '';
+    if (!chosenFile) return;
+    const read = parseBoard(await chosenFile.text());
+    if (!read.ok) {
+      message = {
+        kind: 'error',
+        text: t('board.loadFailed', { problems: read.issues.slice(0, 2).join(' · ') }),
+      };
+      return;
+    }
+    board = read.value;
+    message = null;
   }
 
   function open() {
@@ -164,7 +194,20 @@
     <input type="number" min="0" step="100" value={board.guitarResistance} onchange={onResistance} />
   </label>
 
-  <button type="button" onclick={open}>{t('board.open')}</button>
+  <div class="add">
+    <button type="button" onclick={open}>{t('board.open')}</button>
+    <button type="button" disabled={board.entries.length === 0} onclick={save}
+      >{t('board.save')}</button
+    >
+    <button type="button" onclick={() => boardInput?.click()}>{t('board.load')}</button>
+    <input
+      bind:this={boardInput}
+      type="file"
+      accept=".json,application/json"
+      hidden
+      onchange={onBoardChosen}
+    />
+  </div>
   {#if message}
     <p class="message {message.kind}" role="status">{message.text}</p>
   {/if}
