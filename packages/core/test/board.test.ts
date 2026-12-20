@@ -388,3 +388,65 @@ describe('assembleBoard: the example pedals of the repository', () => {
     expect(peak).toBeLessThan(10);
   });
 });
+
+describe('assembleBoard: the pickup of the guitar', () => {
+  /** Peak at `out` for a sine of `freq` Hz and 1 V on the guitar, after the start-up has passed. */
+  function peak(options: Parameters<typeof assembleBoard>[1], freq: number): number {
+    const s = solverOf(board([{ id: 'P1', file: halver() }], options));
+    s.solveDc();
+    let max = 0;
+    const n = 48_000 / freq;
+    for (let k = 0; k < 20 * n; k++) {
+      s.setParam('IN1', 'signal', Math.sin((2 * Math.PI * freq * k) / 48_000));
+      s.step();
+      if (k > 10 * n) max = Math.max(max, Math.abs(s.netVoltage('out')));
+    }
+    return max;
+  }
+
+  it('without a coil the source is flat: 1 V on 6k into 20k, halved at the output', () => {
+    const p = peak({ guitarResistance: 6000 }, 1000);
+    expect(Math.abs(p - (0.5 * 20_000) / 26_000)).toBeLessThan(2e-3);
+  });
+
+  it('a coil in series takes the highs away, and leaves the lows alone', () => {
+    const options = { guitarResistance: 6000, guitarInductance: 2.5 };
+    const low = peak(options, 50);
+    const high = peak(options, 5000);
+    // |Z| = 20k / |26k + jwL| with L = 2.5 H: w = 2 pi 5000 gives 78.5k of reactance.
+    const expected = (f: number) => (0.5 * 20_000) / Math.hypot(26_000, 2 * Math.PI * f * 2.5);
+    expect(Math.abs(low - expected(50))).toBeLessThan(5e-3);
+    expect(Math.abs(high - expected(5000))).toBeLessThan(1e-2);
+    expect(high).toBeLessThan(low / 2);
+  });
+
+  it('a capacitor to ground takes the highs away as well', () => {
+    const flat = peak({ guitarResistance: 6000 }, 8000);
+    const cabled = peak({ guitarResistance: 6000, guitarCapacitance: 5e-9 }, 8000);
+    expect(cabled).toBeLessThan(flat * 0.7);
+  });
+
+  it('zero or no value leaves the part out, and the ids are reserved', () => {
+    const none = board([{ id: 'P1', file: halver() }], {
+      guitarResistance: 0,
+      guitarInductance: 0,
+      guitarCapacitance: 0,
+    });
+    expect(none.circuit.components.map((c) => c.id)).toEqual(['IN1', 'P1', 'OUT1']);
+    const all = board([{ id: 'P1', file: halver() }], {
+      guitarResistance: 6000,
+      guitarInductance: 2.5,
+      guitarCapacitance: 5e-10,
+    });
+    expect(all.circuit.components.map((c) => c.id)).toEqual([
+      'IN1',
+      'LG',
+      'RG',
+      'CG',
+      'P1',
+      'OUT1',
+    ]);
+    expect(assembleBoard([{ id: 'LG', file: halver() }]).ok).toBe(false);
+    expect(assembleBoard([], { guitarInductance: -1 }).ok).toBe(false);
+  });
+});

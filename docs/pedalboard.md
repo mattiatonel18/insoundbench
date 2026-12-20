@@ -17,11 +17,13 @@ removed, and the input's negative pin must be on `gnd`). Its controls become par
 subcircuits), so each pedal on the board keeps its own knobs, also when the same file is used twice.
 
 ```
-guitar --(RG)-- P1 -- link1 -- P2 -- link2 -- P3 -- out
+guitar --(LG)--(RG)--+-- P1 -- link1 -- P2 -- link2 -- P3 -- out
+                     |
+                    (CG) to ground
 ```
 
-`assembleBoard(pedals, { name, guitarResistance })` returns the circuit file (instances `P1`, `P2`…,
-input `IN1`, output `OUT1`, optional series resistor `RG` for the pickup) or a list of issues: ids
+`assembleBoard(pedals, { name, guitarResistance, guitarInductance, guitarCapacitance })` returns the circuit file (instances `P1`, `P2`…,
+input `IN1`, output `OUT1`, and the pickup: optional coil `LG`, series resistor `RG` and capacitor to ground `CG`, each left out when its value is zero or missing) or a list of issues: ids
 that are reserved or repeated, a pedal without input or output, a circuit that does not flatten.
 
 ## Bypass: `core/footswitch`
@@ -68,3 +70,14 @@ the examples being the same later. **Load a board** reads it back into the list 
 board, is of a newer version or holds a circuit that cannot be a pedal is refused with the reason).
 This is a different file from the circuit that **Open the board** produces, which is an ordinary
 circuit file that can also be saved from the toolbar.
+
+### The guitar
+
+The guitar is a pickup model, not an ideal source: the coil (`LG`, henries) and its DC resistance (`RG`)
+in series, and the capacitance of the pickup and the cable to ground (`CG`). With the coil the highs
+fall as the pedal's input impedance goes down, which is what makes a fuzz sound different from a
+guitar than from a signal generator. In the **Guitar** group of the side panel the coil and the cable
+can each be switched off (their value is kept, to switch them on again), or edited, or set from a
+preset: single coil (6 kΩ, 2.5 H), humbucker (8 kΩ, 4.5 H), both with 500 pF of cable, or an ideal
+source. The values are typical, not measured on a pickup; the model has no resonance damping from eddy
+currents or core losses. A board file saved before the coil existed is read as a resistance alone.

@@ -192,12 +192,25 @@ export interface BoardOptions {
   name?: string;
   /** Resistance in series with the guitar, in ohms (the source resistance of the pickup). */
   guitarResistance?: number;
+  /** Inductance in series with the guitar, in henries (the coil of the pickup); zero or none: no coil. */
+  guitarInductance?: number;
+  /** Capacitance of the pickup and the cable to ground, in farads; zero or none: no capacitor. */
+  guitarCapacitance?: number;
 }
 
 /** Id of the guitar input, of the output and of the resistance of the guitar in a board. */
 export const BOARD_INPUT = 'IN1';
 export const BOARD_OUTPUT = 'OUT1';
 export const BOARD_GUITAR_RESISTANCE = 'RG';
+export const BOARD_GUITAR_INDUCTANCE = 'LG';
+export const BOARD_GUITAR_CAPACITANCE = 'CG';
+const RESERVED_IDS = [
+  BOARD_INPUT,
+  BOARD_OUTPUT,
+  BOARD_GUITAR_RESISTANCE,
+  BOARD_GUITAR_INDUCTANCE,
+  BOARD_GUITAR_CAPACITANCE,
+];
 
 /**
  * Puts the pedals in a chain: guitar, first pedal, ..., last pedal, output. The result is a circuit
@@ -211,15 +224,23 @@ export function assembleBoard(
   const issues: string[] = [];
   const seen = new Set<string>();
   for (const p of pedals) {
-    if (p.id === '' || [BOARD_INPUT, BOARD_OUTPUT, BOARD_GUITAR_RESISTANCE].includes(p.id)) {
+    if (p.id === '' || RESERVED_IDS.includes(p.id)) {
       issues.push(`"${p.id}" cannot be the id of a pedal`);
     }
     if (seen.has(p.id)) issues.push(`the pedal id "${p.id}" is used twice`);
     seen.add(p.id);
   }
   const guitar = options.guitarResistance ?? 0;
-  if (!(guitar >= 0) || !Number.isFinite(guitar)) {
-    issues.push('the resistance of the guitar has to be zero or more');
+  const coil = options.guitarInductance ?? 0;
+  const cable = options.guitarCapacitance ?? 0;
+  for (const [what, value] of [
+    ['resistance', guitar],
+    ['inductance', coil],
+    ['capacitance', cable],
+  ] as const) {
+    if (!(value >= 0) || !Number.isFinite(value)) {
+      issues.push(`the ${what} of the guitar has to be zero or more`);
+    }
   }
   if (issues.length > 0) return { ok: false, issues };
 
@@ -247,20 +268,28 @@ export function assembleBoard(
   const nets: Net[] = [];
   const pin = (component: string, pinId: string) => ({ component, pin: pinId });
   const ground: Net = { id: GROUND_NET, pins: [pin(BOARD_INPUT, 'minus')] };
-  let node = 'guitar';
-  const first: Net = { id: node, pins: [pin(BOARD_INPUT, 'plus')] };
+  const first: Net = { id: 'guitar', pins: [pin(BOARD_INPUT, 'plus')] };
   nets.push(ground, first);
   let current = first;
-  if (guitar > 0) {
-    components.push({
-      id: BOARD_GUITAR_RESISTANCE,
-      type: 'core/resistor',
-      params: { resistance: guitar },
-    });
-    first.pins.push(pin(BOARD_GUITAR_RESISTANCE, 'a'));
-    node = 'feed';
-    current = { id: node, pins: [pin(BOARD_GUITAR_RESISTANCE, 'b')] };
+  // The pickup: coil and resistance in series, then the capacitance of pickup and cable to ground.
+  const series = (id: string, type: string, params: Record<string, ParamValue>, to: string) => {
+    components.push({ id, type, params });
+    current.pins.push(pin(id, 'a'));
+    current = { id: to, pins: [pin(id, 'b')] };
     nets.push(current);
+  };
+  if (coil > 0) series(BOARD_GUITAR_INDUCTANCE, 'core/inductor', { inductance: coil }, 'coil');
+  if (guitar > 0) {
+    series(BOARD_GUITAR_RESISTANCE, 'core/resistor', { resistance: guitar }, 'feed');
+  }
+  if (cable > 0) {
+    components.push({
+      id: BOARD_GUITAR_CAPACITANCE,
+      type: 'core/capacitor',
+      params: { capacitance: cable },
+    });
+    current.pins.push(pin(BOARD_GUITAR_CAPACITANCE, 'a'));
+    ground.pins.push(pin(BOARD_GUITAR_CAPACITANCE, 'b'));
   }
   pedals.forEach((p, k) => {
     components.push({

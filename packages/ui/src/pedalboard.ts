@@ -22,12 +22,50 @@ export interface BoardState {
   entries: readonly BoardEntry[];
   /** Resistance of the pickup in series with the guitar, in ohms (0 for an ideal source). */
   guitarResistance: number;
+  /** Inductance of the coil of the pickup, in henries; used only while `coilOn`. */
+  guitarInductance: number;
+  coilOn: boolean;
+  /** Capacitance of the pickup and the cable to ground, in farads; used only while `cableOn`. */
+  guitarCapacitance: number;
+  cableOn: boolean;
 }
 
-/** A single-coil pickup is a few kilohms in series with an inductance: this is its DC part. */
-export const DEFAULT_GUITAR_RESISTANCE = 10_000;
+export interface GuitarPreset {
+  id: 'single-coil' | 'humbucker' | 'ideal';
+  resistance: number;
+  inductance: number;
+  capacitance: number;
+}
 
-export const emptyBoard: BoardState = { entries: [], guitarResistance: DEFAULT_GUITAR_RESISTANCE };
+/** Typical values of a pickup (DC resistance, inductance) with about 5 m of cable. */
+export const GUITAR_PRESETS: readonly GuitarPreset[] = [
+  { id: 'single-coil', resistance: 6000, inductance: 2.5, capacitance: 5e-10 },
+  { id: 'humbucker', resistance: 8000, inductance: 4.5, capacitance: 5e-10 },
+  { id: 'ideal', resistance: 0, inductance: 0, capacitance: 0 },
+];
+
+export const emptyBoard: BoardState = {
+  entries: [],
+  guitarResistance: 6000,
+  guitarInductance: 2.5,
+  coilOn: true,
+  guitarCapacitance: 5e-10,
+  cableOn: true,
+};
+
+/** Sets the guitar to a preset: a part that the preset has at zero is switched off. */
+export function applyGuitarPreset(state: BoardState, id: GuitarPreset['id']): BoardState {
+  const preset = GUITAR_PRESETS.find((p) => p.id === id);
+  if (preset === undefined) return state;
+  return {
+    ...state,
+    guitarResistance: preset.resistance,
+    guitarInductance: preset.inductance,
+    coilOn: preset.inductance > 0,
+    guitarCapacitance: preset.capacitance,
+    cableOn: preset.capacitance > 0,
+  };
+}
 
 /** What is wrong with a circuit as a pedal (it needs one audio input and one audio output). */
 export function pedalIssues(file: CircuitFile): string[] {
@@ -90,15 +128,38 @@ export function keepControls(
   };
 }
 
-export function setGuitarResistance(state: BoardState, ohms: number): BoardState {
-  return { ...state, guitarResistance: ohms };
+/**
+ * Changes values of the guitar. A number that is below zero, not a number or missing (`undefined`,
+ * from a field that is empty) is not taken: the state stays as it was.
+ */
+export function setGuitar(
+  state: BoardState,
+  change: {
+    guitarResistance?: number | undefined;
+    guitarInductance?: number | undefined;
+    guitarCapacitance?: number | undefined;
+    coilOn?: boolean;
+    cableOn?: boolean;
+  },
+): BoardState {
+  for (const key of ['guitarResistance', 'guitarInductance', 'guitarCapacitance'] as const) {
+    if (!(key in change)) continue;
+    const v = change[key];
+    if (v === undefined || !Number.isFinite(v) || v < 0) return state;
+  }
+  return { ...state, ...(change as Partial<BoardState>) };
 }
 
 /** The circuit file of the board, ready to open and play. */
 export function buildBoard(state: BoardState, name: string): BoardResult<CircuitFile> {
   return assembleBoard(
     state.entries.map((e) => ({ id: e.id, file: e.file, params: e.params })),
-    { name, guitarResistance: state.guitarResistance },
+    {
+      name,
+      guitarResistance: state.guitarResistance,
+      guitarInductance: state.coilOn ? state.guitarInductance : 0,
+      guitarCapacitance: state.cableOn ? state.guitarCapacitance : 0,
+    },
   );
 }
 
@@ -107,7 +168,7 @@ export const BOARD_FORMAT = 'insoundbench-board';
 export const BOARD_FORMAT_VERSION = 1;
 
 const ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
-const RESERVED_IDS = ['IN1', 'OUT1', 'RG'];
+const RESERVED_IDS = ['IN1', 'OUT1', 'RG', 'LG', 'CG'];
 
 /** The text of a board file. Build it from a state that has `keepControls` applied. */
 export function serializeBoard(state: BoardState): string {
@@ -117,6 +178,10 @@ export function serializeBoard(state: BoardState): string {
         format: BOARD_FORMAT,
         formatVersion: BOARD_FORMAT_VERSION,
         guitarResistance: state.guitarResistance,
+        guitarInductance: state.guitarInductance,
+        coilOn: state.coilOn,
+        guitarCapacitance: state.guitarCapacitance,
+        cableOn: state.cableOn,
         pedals: state.entries.map((e) => ({ id: e.id, params: e.params, circuit: e.file })),
       },
       null,
@@ -148,6 +213,19 @@ export function parseBoard(text: string): BoardResult<BoardState> {
   if (typeof ohms !== 'number' || !Number.isFinite(ohms) || ohms < 0) {
     return fail('The resistance of the guitar is not a number of ohms');
   }
+  // Files from before the coil and the cable existed have the resistance alone.
+  const optional = (key: string, fallback: number): number | null => {
+    const v = data[key];
+    if (v === undefined) return fallback;
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
+  };
+  const inductance = optional('guitarInductance', 0);
+  const capacitance = optional('guitarCapacitance', 0);
+  if (inductance === null || capacitance === null) {
+    return fail('The inductance or the capacitance of the guitar is not valid');
+  }
+  const on = (key: string, fallback: boolean): boolean =>
+    typeof data[key] === 'boolean' ? (data[key] as boolean) : fallback;
   const pedals = data['pedals'];
   if (!Array.isArray(pedals)) return fail('The list of pedals is missing');
   const entries: BoardEntry[] = [];
@@ -175,5 +253,16 @@ export function parseBoard(text: string): BoardResult<BoardState> {
     if (issues.length > 0) return { ok: false, issues: issues.map((i) => `${id}: ${i}`) };
     entries.push({ id, file, params: params as Record<string, ParamValue> });
   }
-  return { ok: true, value: { entries, guitarResistance: ohms }, warnings: [] };
+  return {
+    ok: true,
+    value: {
+      entries,
+      guitarResistance: ohms,
+      guitarInductance: inductance,
+      coilOn: on('coilOn', inductance > 0),
+      guitarCapacitance: capacitance,
+      cableOn: on('cableOn', capacitance > 0),
+    },
+    warnings: [],
+  };
 }
