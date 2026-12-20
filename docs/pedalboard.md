@@ -54,8 +54,8 @@ that is not a usable pedal is refused with the reason). Each can be moved toward
 output, or removed. The resistance of the guitar (default 10 kΩ) is a plain series resistor: the DC
 part of a pickup, not its inductance. **Open the board** builds the circuit with `assembleBoard` and
 opens it like any other file: the knobs, switches and bypass footswitches of every pedal are in the
-front panel, named after their pedal (`P1`, `P2`, ...). Changing the chain builds the board again, and the
-knobs start from the values of the pedals.
+front panel, named after their pedal (`Fuzz1`, `Booster1`, ...: the last word of the name of the circuit and a number). Building the board again (after adding, moving or removing a pedal) keeps the knobs and
+switches as the player left them, for the pedals that are still there.
 
 The chain is linear for now. The state (`packages/ui/src/pedalboard.ts`) keeps each pedal as an
 entry with its own id, so that free wiring between pedals can be added later.

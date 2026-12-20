@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.
 - Junction models (diode, BJT) keep their full Newton step when the residual check halves a step.
+- Pedals on the board are named after their circuit (`Fuzz1`, `Booster1`, …) and keep their knob and switch settings when the board is built again.
 
 ## [0.7.1] - 2026-12-19
 ### Added
