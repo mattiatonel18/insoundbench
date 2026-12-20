@@ -45,6 +45,7 @@
   } from './audioSession';
   import { findPorts } from './ports';
   import Panel from './Panel.svelte';
+  import GuitarStrings from './GuitarStrings.svelte';
   import PedalboardPanel from './PedalboardPanel.svelte';
   import { loadExamples } from './examples';
   import Logo from './Logo.svelte';
@@ -1554,12 +1555,14 @@
               />
             </label>
           {:else if inputDevice === VIRTUAL_GUITAR}
-            <div class="guitar" role="group" aria-label={t('audio.guitar')}>
-              {#each STRINGS as name, string (name)}
-                <button type="button" disabled={!playing} onclick={() => pluck(string)}
-                  >{name} <kbd>{string + 1}</kbd></button
-                >
-              {/each}
+            <div class="guitar">
+              <GuitarStrings
+                names={STRINGS}
+                enabled={playing}
+                onpluck={pluck}
+                label={t('audio.guitar')}
+              />
+              <p class="note">{t('audio.pluckHint')}</p>
               <button type="button" disabled={!playing} onclick={strum}>{t('audio.strum')}</button>
             </div>
           {:else if inputDevice !== TEST_TONE && inputDevice !== WHITE_NOISE}
@@ -2851,7 +2854,8 @@
 
   .guitar {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 0.35rem;
   }
   .audio {
