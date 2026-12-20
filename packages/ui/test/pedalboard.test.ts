@@ -11,7 +11,9 @@ import {
   emptyBoard,
   keepControls,
   movePedal,
+  applyGuitarPreset,
   parseBoard,
+  setGuitar,
   serializeBoard,
   pedalIssues,
   removePedal,
@@ -77,8 +79,10 @@ describe('the board as a circuit that opens and plays', () => {
     const opened = fromFile(built.value, kinds);
     expect(opened.schematic.components.map((c) => c.id).sort()).toEqual([
       'Booster1',
+      'CG',
       'Fuzz1',
       'IN1',
+      'LG',
       'OUT1',
       'RG',
     ]);
@@ -135,10 +139,20 @@ describe('saving and reading a board', () => {
         id === 'Fuzz1' ? { Fuzz_position: 0.3 } : undefined,
       ),
       guitarResistance: 6800,
+      guitarInductance: 4.5,
+      coilOn: false,
+      guitarCapacitance: 1e-9,
+      cableOn: true,
     };
     const read = parseBoard(serializeBoard(state));
     if (!read.ok) throw new Error(read.issues.join(', '));
     expect(read.value.guitarResistance).toBe(6800);
+    expect(read.value).toMatchObject({
+      guitarInductance: 4.5,
+      coilOn: false,
+      guitarCapacitance: 1e-9,
+      cableOn: true,
+    });
     expect(read.value.entries.map((e) => e.id)).toEqual(['Fuzz1', 'Booster1']);
     expect(read.value.entries[0]!.params).toEqual({ Fuzz_position: 0.3 });
     expect(read.value.entries[1]!.file).toEqual(state.entries[1]!.file);
@@ -165,5 +179,47 @@ describe('saving and reading a board', () => {
     expect(
       bad(JSON.stringify({ ...base, pedals: [{ ...base.pedals[0], circuit: divider }] }))[0],
     ).toContain('Fuzz1');
+  });
+});
+
+describe('the guitar of the board', () => {
+  const coils = (state: BoardState) => {
+    const built = buildBoard(state, 'Board');
+    if (!built.ok) throw new Error(built.issues.join(', '));
+    return built.value.circuit.components.map((c) => c.id).filter((id) => /^[LRC]G$/.test(id));
+  };
+
+  it('starts as a single coil with a cable, and every part can be switched off', () => {
+    expect(coils(emptyBoard)).toEqual(['LG', 'RG', 'CG']);
+    expect(coils(setGuitar(emptyBoard, { coilOn: false }))).toEqual(['RG', 'CG']);
+    expect(coils(setGuitar(emptyBoard, { cableOn: false }))).toEqual(['LG', 'RG']);
+  });
+
+  it('keeps the value of a part that is off, so that switching it on again gives it back', () => {
+    const off = setGuitar(emptyBoard, { coilOn: false });
+    expect(off.guitarInductance).toBe(2.5);
+    expect(setGuitar(off, { coilOn: true })).toMatchObject({ guitarInductance: 2.5, coilOn: true });
+  });
+
+  it('applies a preset, and the ideal one has no parts', () => {
+    const hum = applyGuitarPreset(emptyBoard, 'humbucker');
+    expect(hum).toMatchObject({ guitarResistance: 8000, guitarInductance: 4.5, coilOn: true });
+    expect(coils(applyGuitarPreset(emptyBoard, 'ideal'))).toEqual([]);
+  });
+
+  it('does not take a value below zero or not a number', () => {
+    expect(setGuitar(emptyBoard, { guitarInductance: -1 })).toBe(emptyBoard);
+    expect(setGuitar(emptyBoard, { guitarCapacitance: Number.NaN })).toBe(emptyBoard);
+  });
+
+  it('reads a file from before the coil existed as a resistance alone', () => {
+    const old = JSON.parse(serializeBoard(board('fuzz')));
+    delete old.guitarInductance;
+    delete old.coilOn;
+    delete old.guitarCapacitance;
+    delete old.cableOn;
+    const read = parseBoard(JSON.stringify(old));
+    if (!read.ok) throw new Error(read.issues.join(', '));
+    expect(coils(read.value)).toEqual(['RG']);
   });
 });

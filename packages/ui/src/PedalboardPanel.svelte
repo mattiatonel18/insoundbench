@@ -16,7 +16,9 @@
     serializeBoard,
     movePedal,
     removePedal,
-    setGuitarResistance,
+    applyGuitarPreset,
+    GUITAR_PRESETS,
+    setGuitar,
     pedalIssues,
   } from './pedalboard';
   import type { BoardState } from './pedalboard';
@@ -124,9 +126,17 @@
     }
   }
 
-  function onResistance(event: Event & { currentTarget: HTMLInputElement }) {
-    const ohms = Number(event.currentTarget.value);
-    if (Number.isFinite(ohms) && ohms >= 0) board = setGuitarResistance(board, ohms);
+  /** The number in a field, or nothing while it is empty or wrong. */
+  function numberOf(event: Event & { currentTarget: HTMLInputElement }): number | undefined {
+    const v = Number(event.currentTarget.value);
+    return event.currentTarget.value !== '' && Number.isFinite(v) && v >= 0 ? v : undefined;
+  }
+
+  function onPreset(event: Event & { currentTarget: HTMLSelectElement }) {
+    const id = event.currentTarget.value;
+    const preset = GUITAR_PRESETS.find((p) => p.id === id);
+    if (preset) board = applyGuitarPreset(board, preset.id);
+    event.currentTarget.value = '';
   }
 </script>
 
@@ -189,10 +199,63 @@
     />
   </div>
 
-  <label class="guitar">
-    {t('board.guitar')}
-    <input type="number" min="0" step="100" value={board.guitarResistance} onchange={onResistance} />
-  </label>
+  <fieldset class="guitar">
+    <legend>{t('board.guitar')}</legend>
+    <label>
+      {t('board.preset')}
+      <select value="" onchange={onPreset}>
+        <option value="">—</option>
+        {#each GUITAR_PRESETS as preset (preset.id)}
+          <option value={preset.id}>{t(`board.preset.${preset.id}`)}</option>
+        {/each}
+      </select>
+    </label>
+    <label>
+      {t('board.resistance')}
+      <input
+        type="number"
+        min="0"
+        step="100"
+        value={board.guitarResistance}
+        onchange={(e) => (board = setGuitar(board, { guitarResistance: numberOf(e) }))}
+      />
+    </label>
+    <label class="part">
+      <input
+        type="checkbox"
+        checked={board.coilOn}
+        onchange={(e) => (board = setGuitar(board, { coilOn: e.currentTarget.checked }))}
+      />
+      {t('board.inductance')}
+      <input
+        type="number"
+        min="0"
+        step="0.1"
+        value={board.guitarInductance}
+        disabled={!board.coilOn}
+        onchange={(e) => (board = setGuitar(board, { guitarInductance: numberOf(e) }))}
+      />
+    </label>
+    <label class="part">
+      <input
+        type="checkbox"
+        checked={board.cableOn}
+        onchange={(e) => (board = setGuitar(board, { cableOn: e.currentTarget.checked }))}
+      />
+      {t('board.capacitance')}
+      <input
+        type="number"
+        min="0"
+        step="50"
+        value={Math.round(board.guitarCapacitance * 1e12)}
+        disabled={!board.cableOn}
+        onchange={(e) => {
+          const pf = numberOf(e);
+          board = setGuitar(board, { guitarCapacitance: pf === undefined ? undefined : pf * 1e-12 });
+        }}
+      />
+    </label>
+  </fieldset>
 
   <div class="add">
     <button type="button" onclick={open}>{t('board.open')}</button>
@@ -244,8 +307,15 @@
     margin: 0.5rem 0;
   }
 
-  .guitar input {
-    width: 7rem;
+  .guitar {
+    border: 1px solid var(--border, currentColor);
+    border-radius: 4px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .guitar input[type='number'] {
+    width: 6rem;
   }
 
   .message.error {

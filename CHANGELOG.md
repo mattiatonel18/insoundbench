@@ -10,11 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Pedalboard engine in core (`pedalOf`, `assembleBoard`): pedals chained in one circuit with the guitar and the output, each with its own controls (`docs/pedalboard.md`).
 - Pedalboard section in the side panel: chain pedals (from the examples or a circuit file), reorder them, set the guitar resistance, and open the board as one circuit with every pedal's controls in the front panel.
 - Save and load the pedalboard as a file (`*.board.json`): chain, controls and guitar resistance, with each pedal's circuit included.
+- Pickup model for the board's guitar: coil inductance, series resistance and cable capacitance, each of which can be switched off or edited, with single coil, humbucker and ideal-source presets.
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.
 - Junction models (diode, BJT) keep their full Newton step when the residual check halves a step.
 - Pedals on the board are named after their circuit (`Fuzz1`, `Booster1`, …) and keep their knob and switch settings when the board is built again.
+- A new pedalboard starts with a single-coil pickup and cable instead of a 10 kΩ resistor.
 
 ## [0.7.1] - 2026-12-19
 ### Added
