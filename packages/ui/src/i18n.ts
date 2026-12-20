@@ -129,6 +129,9 @@ const en = {
   'panel.press': 'Press',
   'audio.guitar': 'Virtual guitar',
   'audio.whiteNoise': 'White noise',
+  'audio.sample': 'Guitar recording',
+  'audio.sampleNumber': 'Recording',
+  'audio.sampleCredit': 'Dry guitar recordings by Mike Oliphant:',
   'audio.pluckHint':
     'Click a string to pluck it, or drag across them to strum: the faster, the harder. The keys 1 to 6 work too.',
   'audio.file': 'Audio file',
@@ -468,6 +471,9 @@ const it: Record<MessageKey, string> = {
   'panel.press': 'Premi',
   'audio.guitar': 'Chitarra virtuale',
   'audio.whiteNoise': 'Rumore bianco',
+  'audio.sample': 'Registrazione di chitarra',
+  'audio.sampleNumber': 'Registrazione',
+  'audio.sampleCredit': 'Registrazioni di chitarra pulita di Mike Oliphant:',
   'audio.pluckHint':
     'Clicca una corda per pizzicarla, o trascina il mouse sulle corde per strimpellarle: più veloce, più forte. Funzionano anche i tasti da 1 a 6.',
   'audio.file': 'File audio',
