@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Save and load the pedalboard as a file (`*.board.json`): chain, controls and guitar resistance, with each pedal's circuit included.
 - Pickup model for the board's guitar: coil inductance, series resistance and cable capacitance, each of which can be switched off or edited, with single coil, humbucker and ideal-source presets.
 - White noise as an audio input source, to hear and measure how a circuit treats every frequency at once.
+- Seven dry guitar recordings as an audio input source, from DryGuitarSamples by Mike Oliphant (CC BY 4.0).
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.

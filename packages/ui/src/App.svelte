@@ -48,6 +48,13 @@
   import GuitarStrings from './GuitarStrings.svelte';
   import PedalboardPanel from './PedalboardPanel.svelte';
   import { loadExamples } from './examples';
+  import {
+    GUITAR_SAMPLE,
+    SAMPLE_COUNT,
+    SAMPLE_LICENSE,
+    SAMPLE_REPOSITORY,
+    sampleUrl,
+  } from './samples';
   import Logo from './Logo.svelte';
   import Icon from './Icon.svelte';
   import { SKINS, readSkin, resolveSkin, storeSkin } from './panelSkin';
@@ -559,6 +566,7 @@
   let outputs = $state<AudioDevice[]>([]);
   let inputDevice = $state('');
   let audioFile = $state<File | null>(null);
+  let sampleNumber = $state(1);
   const STRINGS = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 
   function pluck(string: number, velocity = 0.8) {
@@ -582,10 +590,20 @@
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  async function inputSource(): Promise<InputSource | null> {
+  /** The source for the input; nothing if a file is needed and not chosen; `unreadable` if it failed. */
+  async function inputSource(): Promise<InputSource | null | 'unreadable'> {
     if (inputDevice === TEST_TONE) return { kind: 'tone' };
     if (inputDevice === WHITE_NOISE) return { kind: 'noise' };
     if (inputDevice === VIRTUAL_GUITAR) return { kind: 'guitar' };
+    if (inputDevice === GUITAR_SAMPLE) {
+      try {
+        const response = await fetch(sampleUrl(sampleNumber));
+        if (!response.ok) return 'unreadable';
+        return { kind: 'file', data: await response.arrayBuffer() };
+      } catch {
+        return 'unreadable';
+      }
+    }
     if (inputDevice === AUDIO_FILE) {
       if (audioFile === null) return null;
       return { kind: 'file', data: await audioFile.arrayBuffer() };
@@ -648,6 +666,10 @@
       return;
     }
     const source = ports.input === null ? undefined : await inputSource();
+    if (source === 'unreadable') {
+      audioMessage = { kind: 'error', text: t('audio.error.file-error') };
+      return;
+    }
     if (source === null) {
       audioMessage = { kind: 'error', text: t('audio.error.no-file') };
       return;
@@ -1531,6 +1553,7 @@
             <select disabled={playing || starting} bind:value={inputDevice}>
               <option value="">{t('audio.defaultDevice')}</option>
               <option value={VIRTUAL_GUITAR}>{t('audio.guitar')}</option>
+              <option value={GUITAR_SAMPLE}>{t('audio.sample')}</option>
               <option value={AUDIO_FILE}>{t('audio.file')}</option>
               <option value={TEST_TONE}>{t('audio.testTone')}</option>
               <option value={WHITE_NOISE}>{t('audio.whiteNoise')}</option>
@@ -1544,7 +1567,21 @@
             <input type="range" min="0" max="4" step="0.05" bind:value={inputGain} />
             <output>{inputGain.toFixed(2)} V</output>
           </label>
-          {#if inputDevice === AUDIO_FILE}
+          {#if inputDevice === GUITAR_SAMPLE}
+            <label class="inline">
+              <span>{t('audio.sampleNumber')}</span>
+              <select disabled={playing || starting} bind:value={sampleNumber}>
+                {#each Array.from({ length: SAMPLE_COUNT }, (_, k) => k + 1) as n (n)}
+                  <option value={n}>{n}</option>
+                {/each}
+              </select>
+            </label>
+            <p class="note">
+              {t('audio.sampleCredit')}
+              <a href={SAMPLE_REPOSITORY} target="_blank" rel="noreferrer">DryGuitarSamples</a>,
+              <a href={SAMPLE_LICENSE} target="_blank" rel="noreferrer">CC BY 4.0</a>.
+            </p>
+          {:else if inputDevice === AUDIO_FILE}
             <label class="inline">
               <span>{t('audio.chooseFile')}</span>
               <input
@@ -1565,7 +1602,8 @@
               <p class="note">{t('audio.pluckHint')}</p>
               <button type="button" disabled={!playing} onclick={strum}>{t('audio.strum')}</button>
             </div>
-          {:else if inputDevice !== TEST_TONE && inputDevice !== WHITE_NOISE}
+          {:else if inputDevice !== TEST_TONE &&
+            inputDevice !== WHITE_NOISE}
             <p class="note">{t('audio.feedback')}</p>
           {/if}
         {/if}
