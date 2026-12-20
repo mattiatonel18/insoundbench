@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Pedalboard section in the side panel: chain pedals (from the examples or a circuit file), reorder them, set the guitar resistance, and open the board as one circuit with every pedal's controls in the front panel.
 - Save and load the pedalboard as a file (`*.board.json`): chain, controls and guitar resistance, with each pedal's circuit included.
 - Pickup model for the board's guitar: coil inductance, series resistance and cable capacitance, each of which can be switched off or edited, with single coil, humbucker and ideal-source presets.
+- White noise as an audio input source, to hear and measure how a circuit treats every frequency at once.
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.

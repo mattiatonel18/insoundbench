@@ -36,6 +36,7 @@
     AudioStartError,
     AUDIO_FILE,
     TEST_TONE,
+    WHITE_NOISE,
     VIRTUAL_GUITAR,
     type InputSource,
     canChooseOutput,
@@ -582,6 +583,7 @@
 
   async function inputSource(): Promise<InputSource | null> {
     if (inputDevice === TEST_TONE) return { kind: 'tone' };
+    if (inputDevice === WHITE_NOISE) return { kind: 'noise' };
     if (inputDevice === VIRTUAL_GUITAR) return { kind: 'guitar' };
     if (inputDevice === AUDIO_FILE) {
       if (audioFile === null) return null;
@@ -1530,6 +1532,7 @@
               <option value={VIRTUAL_GUITAR}>{t('audio.guitar')}</option>
               <option value={AUDIO_FILE}>{t('audio.file')}</option>
               <option value={TEST_TONE}>{t('audio.testTone')}</option>
+              <option value={WHITE_NOISE}>{t('audio.whiteNoise')}</option>
               {#each inputs as device, index (device.id)}
                 <option value={device.id}>{deviceName(device, index)}</option>
               {/each}
@@ -1559,7 +1562,7 @@
               {/each}
               <button type="button" disabled={!playing} onclick={strum}>{t('audio.strum')}</button>
             </div>
-          {:else if inputDevice !== TEST_TONE}
+          {:else if inputDevice !== TEST_TONE && inputDevice !== WHITE_NOISE}
             <p class="note">{t('audio.feedback')}</p>
           {/if}
         {/if}

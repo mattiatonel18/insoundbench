@@ -25,6 +25,7 @@ export interface SessionEvents {
 export const TEST_TONE = '__tone__';
 export const VIRTUAL_GUITAR = '__guitar__';
 export const AUDIO_FILE = '__file__';
+export const WHITE_NOISE = '__noise__';
 const TEST_TONE_HERTZ = 440;
 
 /** What feeds the circuit's audio input. */
@@ -32,6 +33,8 @@ export type InputSource =
   | { kind: 'mic'; deviceId: string }
   /** A 440 Hz sine, to try a circuit without an instrument. */
   | { kind: 'tone' }
+  /** White noise, to measure how a circuit treats every frequency at once. */
+  | { kind: 'noise' }
   /** Six plucked strings, played from the screen. */
   | { kind: 'guitar' }
   /** An audio file (the bytes of it), played in a loop. */
@@ -144,6 +147,14 @@ export class AudioSession {
         const tone = new OscillatorNode(context, { frequency: TEST_TONE_HERTZ });
         tone.connect(node);
         tone.start();
+      } else if (source?.kind === 'noise') {
+        // Two seconds of uniform white noise in a loop: flat spectrum, full scale at +-1.
+        const buffer = context.createBuffer(1, 2 * context.sampleRate, context.sampleRate);
+        const samples = buffer.getChannelData(0);
+        for (let k = 0; k < samples.length; k++) samples[k] = 2 * Math.random() - 1;
+        const noise = new AudioBufferSourceNode(context, { buffer, loop: true });
+        noise.connect(node);
+        noise.start();
       } else if (source?.kind === 'guitar') {
         guitar = new AudioWorkletNode(context, GUITAR_WORKLET_NAME, {
           numberOfInputs: 0,
