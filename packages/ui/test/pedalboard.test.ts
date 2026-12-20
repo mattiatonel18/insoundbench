@@ -11,6 +11,8 @@ import {
   emptyBoard,
   keepControls,
   movePedal,
+  parseBoard,
+  serializeBoard,
   pedalIssues,
   removePedal,
 } from '../src/pedalboard';
@@ -123,5 +125,45 @@ describe('keeping the knobs when the board is built again', () => {
     if (!built.ok) throw new Error(built.issues.join(', '));
     const inst = built.value.circuit.components.find((c) => c.id === 'Fuzz1')!;
     expect(inst.params).toEqual({ Fuzz_position: 0.8 });
+  });
+});
+
+describe('saving and reading a board', () => {
+  it('gives back the same chain, controls and guitar', () => {
+    const state = {
+      ...keepControls(board('fuzz', 'boost'), (id) =>
+        id === 'Fuzz1' ? { Fuzz_position: 0.3 } : undefined,
+      ),
+      guitarResistance: 6800,
+    };
+    const read = parseBoard(serializeBoard(state));
+    if (!read.ok) throw new Error(read.issues.join(', '));
+    expect(read.value.guitarResistance).toBe(6800);
+    expect(read.value.entries.map((e) => e.id)).toEqual(['Fuzz1', 'Booster1']);
+    expect(read.value.entries[0]!.params).toEqual({ Fuzz_position: 0.3 });
+    expect(read.value.entries[1]!.file).toEqual(state.entries[1]!.file);
+    const built = buildBoard(read.value, 'Board');
+    expect(built.ok).toBe(true);
+  });
+
+  it('refuses what is not a board, with the reason', () => {
+    const bad = (text: string) => {
+      const r = parseBoard(text);
+      return r.ok ? [] : r.issues;
+    };
+    expect(bad('{')).toEqual(['The file is not valid JSON']);
+    expect(bad(JSON.stringify(fuzz))[0]).toContain('not an Insoundbench pedalboard');
+    const base = JSON.parse(serializeBoard(board('fuzz')));
+    expect(bad(JSON.stringify({ ...base, formatVersion: 99 }))[0]).toContain('newer');
+    expect(bad(JSON.stringify({ ...base, guitarResistance: -1 }))[0]).toContain('resistance');
+    expect(
+      bad(JSON.stringify({ ...base, pedals: [{ ...base.pedals[0], id: 'IN1' }] }))[0],
+    ).toContain('not valid');
+    expect(bad(JSON.stringify({ ...base, pedals: [base.pedals[0], base.pedals[0]] }))[0]).toContain(
+      'twice',
+    );
+    expect(
+      bad(JSON.stringify({ ...base, pedals: [{ ...base.pedals[0], circuit: divider }] }))[0],
+    ).toContain('Fuzz1');
   });
 });

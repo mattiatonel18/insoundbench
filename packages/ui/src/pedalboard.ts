@@ -7,6 +7,7 @@
  * as an entry with its own id, so a free wiring between pedals can come later without changing it.
  */
 import { assembleBoard, pedalOf } from './core';
+import { parseFile } from './file';
 import type { BoardResult, CircuitFile, ParamValue } from './core';
 
 export interface BoardEntry {
@@ -99,4 +100,80 @@ export function buildBoard(state: BoardState, name: string): BoardResult<Circuit
     state.entries.map((e) => ({ id: e.id, file: e.file, params: e.params })),
     { name, guitarResistance: state.guitarResistance },
   );
+}
+
+/** The format of a saved board: the pedals as circuit files, their controls and the guitar. */
+export const BOARD_FORMAT = 'insoundbench-board';
+export const BOARD_FORMAT_VERSION = 1;
+
+const ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+const RESERVED_IDS = ['IN1', 'OUT1', 'RG'];
+
+/** The text of a board file. Build it from a state that has `keepControls` applied. */
+export function serializeBoard(state: BoardState): string {
+  return (
+    JSON.stringify(
+      {
+        format: BOARD_FORMAT,
+        formatVersion: BOARD_FORMAT_VERSION,
+        guitarResistance: state.guitarResistance,
+        pedals: state.entries.map((e) => ({ id: e.id, params: e.params, circuit: e.file })),
+      },
+      null,
+      2,
+    ) + '\n'
+  );
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Reads a board file; it says what is wrong instead of throwing. */
+export function parseBoard(text: string): BoardResult<BoardState> {
+  const fail = (issue: string): BoardResult<BoardState> => ({ ok: false, issues: [issue] });
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return fail('The file is not valid JSON');
+  }
+  if (!isObject(data) || data['format'] !== BOARD_FORMAT) {
+    return fail('The file is not an Insoundbench pedalboard');
+  }
+  const version = data['formatVersion'];
+  if (typeof version !== 'number' || version > BOARD_FORMAT_VERSION) {
+    return fail('The file is of a newer version than this program reads');
+  }
+  const ohms = data['guitarResistance'];
+  if (typeof ohms !== 'number' || !Number.isFinite(ohms) || ohms < 0) {
+    return fail('The resistance of the guitar is not a number of ohms');
+  }
+  const pedals = data['pedals'];
+  if (!Array.isArray(pedals)) return fail('The list of pedals is missing');
+  const entries: BoardEntry[] = [];
+  for (const pedal of pedals as unknown[]) {
+    if (!isObject(pedal)) return fail('A pedal is not an object');
+    const id = pedal['id'];
+    if (typeof id !== 'string' || !ID_PATTERN.test(id) || RESERVED_IDS.includes(id)) {
+      return fail(`The id of a pedal is not valid: ${String(id)}`);
+    }
+    if (entries.some((e) => e.id === id)) return fail(`The id ${id} is used twice`);
+    const params = pedal['params'];
+    if (
+      !isObject(params) ||
+      !Object.values(params).every((v) => ['number', 'string', 'boolean'].includes(typeof v))
+    ) {
+      return fail(`The settings of ${id} are not valid`);
+    }
+    let file: CircuitFile;
+    try {
+      file = parseFile(JSON.stringify(pedal['circuit']));
+    } catch (error) {
+      return fail(`${id}: ${error instanceof Error ? error.message : 'not a circuit'}`);
+    }
+    const issues = pedalIssues(file);
+    if (issues.length > 0) return { ok: false, issues: issues.map((i) => `${id}: ${i}`) };
+    entries.push({ id, file, params: params as Record<string, ParamValue> });
+  }
+  return { ok: true, value: { entries, guitarResistance: ohms }, warnings: [] };
 }
