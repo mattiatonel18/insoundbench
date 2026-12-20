@@ -129,6 +129,8 @@ const en = {
   'panel.press': 'Press',
   'audio.guitar': 'Virtual guitar',
   'audio.whiteNoise': 'White noise',
+  'audio.pluckHint':
+    'Click a string to pluck it, or drag across them to strum: the faster, the harder. The keys 1 to 6 work too.',
   'audio.file': 'Audio file',
   'audio.chooseFile': 'File',
   'audio.strum': 'Strum',
@@ -466,6 +468,8 @@ const it: Record<MessageKey, string> = {
   'panel.press': 'Premi',
   'audio.guitar': 'Chitarra virtuale',
   'audio.whiteNoise': 'Rumore bianco',
+  'audio.pluckHint':
+    'Clicca una corda per pizzicarla, o trascina il mouse sulle corde per strimpellarle: più veloce, più forte. Funzionano anche i tasti da 1 a 6.',
   'audio.file': 'File audio',
   'audio.chooseFile': 'File',
   'audio.strum': 'Strimpella',
