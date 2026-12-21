@@ -13,6 +13,8 @@ import {
   movePedal,
   applyGuitarPreset,
   parseBoard,
+  pedalControls,
+  pedalLeds,
   setGuitar,
   serializeBoard,
   pedalIssues,
@@ -221,5 +223,96 @@ describe('the guitar of the board', () => {
     const read = parseBoard(JSON.stringify(old));
     if (!read.ok) throw new Error(read.issues.join(', '));
     expect(coils(read.value)).toEqual(['RG']);
+  });
+});
+
+describe('the panel of a pedal on the board', () => {
+  // A pedal with a bypass footswitch, an effect (a resistor) and an LED.
+  const pedal = parseFile(
+    JSON.stringify({
+      format: 'insoundbench-circuit',
+      formatVersion: 1,
+      meta: { name: 'Lamp' },
+      circuit: {
+        components: [
+          { id: 'IN1', type: 'core/audio-input' },
+          { id: 'OUT1', type: 'core/audio-output' },
+          { id: 'FS1', type: 'core/footswitch' },
+          { id: 'R1', type: 'core/resistor', params: { resistance: 1000 } },
+          { id: 'R2', type: 'core/resistor', params: { resistance: 1000 } },
+          { id: 'D1', type: 'core/diode', params: { model: 'led' } },
+          { id: 'D2', type: 'core/diode', params: { model: 'led', panel: false } },
+          { id: 'D3', type: 'core/diode', params: { model: 'silicon' } },
+        ],
+        nets: [
+          {
+            id: 'gnd',
+            pins: [
+              { component: 'IN1', pin: 'minus' },
+              { component: 'R2', pin: 'b' },
+            ],
+          },
+          {
+            id: 'in',
+            pins: [
+              { component: 'IN1', pin: 'plus' },
+              { component: 'FS1', pin: 'in' },
+            ],
+          },
+          {
+            id: 'a',
+            pins: [
+              { component: 'FS1', pin: 'send' },
+              { component: 'R1', pin: 'a' },
+            ],
+          },
+          {
+            id: 'b',
+            pins: [
+              { component: 'R1', pin: 'b' },
+              { component: 'FS1', pin: 'ret' },
+            ],
+          },
+          {
+            id: 'out',
+            pins: [
+              { component: 'FS1', pin: 'out' },
+              { component: 'OUT1', pin: 'signal' },
+              { component: 'R2', pin: 'a' },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+
+  it('has the lights that are shown, named as the engine names them', () => {
+    const lamp = board('fuzz');
+    const added = addPedal(emptyBoard, pedal);
+    if (!added.ok) throw new Error(added.issues.join(', '));
+    const entry = added.value.entries[0]!;
+    expect(entry.id).toBe('Lamp1');
+    expect(pedalLeds(entry).map((c) => c.component)).toEqual(['Lamp1.D1']);
+    expect(pedalLeds(lamp.entries[0]!)).toEqual([]);
+  });
+
+  it('is found in the circuit of the board as that name, with the footswitch among its controls', () => {
+    const added = addPedal(emptyBoard, pedal);
+    if (!added.ok) throw new Error(added.issues.join(', '));
+    const built = buildBoard(added.value, 'Board');
+    if (!built.ok) throw new Error(built.issues.join(', '));
+    const table = built.value.subcircuits ?? {};
+    const kinds = kindsWithSubcircuits(coreKinds, () => table);
+    const opened = fromFile(built.value, kinds);
+    const circuit = simulationCircuit(opened.schematic, kinds, table);
+    expect(circuit.components.map((c) => c.id)).toContain('Lamp1.D1');
+    const exposed = (type: string) => {
+      const def = table[type.replace('sub:', '')];
+      return def === undefined ? [] : exposedControls(def);
+    };
+    const controls = panelControls(opened.schematic, () => undefined, exposed);
+    const mine = pedalControls(added.value.entries[0]!, controls);
+    expect(mine.map((c) => [c.kind, c.param])).toEqual([['switch', 'FS1_engaged']]);
+    expect(mine[0]!.name).toBe('FS1');
   });
 });

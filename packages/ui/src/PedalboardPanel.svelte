@@ -9,8 +9,6 @@
   import { translate, type Locale, type MessageKey } from './i18n';
   import {
     addPedal,
-    buildBoard,
-    emptyBoard,
     keepControls,
     parseBoard,
     serializeBoard,
@@ -28,13 +26,19 @@
     examples: readonly Example[];
     /** The parameters of the part with an id in the circuit that is open, if it is a pedal. */
     paramsOf: (id: string) => Readonly<Record<string, ParamValue>> | undefined;
-    /** Called with the circuit file of the board; it throws if it cannot be opened. */
-    onopen: (file: CircuitFile) => void;
+    /** The chain and the guitar: the owner shows it as a board and builds its circuit. */
+    board: BoardState;
+    /** Build the board and show it; gives the text of the problem if it cannot. */
+    onopen: () => string | null;
+    /**
+     * The chain or the guitar was changed. `keep` is false when the controls of the pedals are the
+     * ones in `board` (a board that was loaded) and not those of the circuit that is open.
+     */
+    onedit: (keep: boolean) => void;
   }
-  let { locale, examples, paramsOf, onopen }: Props = $props();
+  let { locale, examples, paramsOf, board = $bindable(), onopen, onedit }: Props = $props();
   const t = (key: MessageKey, params?: Record<string, string>) => translate(locale, key, params);
 
-  let board = $state<BoardState>(emptyBoard);
   let message = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
   let fileInput = $state<HTMLInputElement | null>(null);
   let boardInput = $state<HTMLInputElement | null>(null);
@@ -62,6 +66,7 @@
     }
     board = added.value;
     message = null;
+    onedit(true);
   }
 
   function addExample() {
@@ -79,6 +84,12 @@
     } catch {
       message = { kind: 'error', text: t('board.unreadable') };
     }
+  }
+
+  /** Takes the new state and tells the owner. */
+  function edit(next: BoardState) {
+    board = next;
+    onedit(true);
   }
 
   function save() {
@@ -106,24 +117,12 @@
     }
     board = read.value;
     message = null;
+    onedit(false);
   }
 
   function open() {
-    board = keepControls(board, paramsOf);
-    const built = buildBoard(board, t('board.title'));
-    if (!built.ok) {
-      message = {
-        kind: 'error',
-        text: t('board.failed', { problems: built.issues.slice(0, 2).join(' · ') }),
-      };
-      return;
-    }
-    try {
-      onopen(built.value);
-      message = null;
-    } catch {
-      message = { kind: 'error', text: t('board.unreadable') };
-    }
+    const problem = onopen();
+    message = problem === null ? null : { kind: 'error', text: problem };
   }
 
   /** The number in a field, or nothing while it is empty or wrong. */
@@ -135,7 +134,7 @@
   function onPreset(event: Event & { currentTarget: HTMLSelectElement }) {
     const id = event.currentTarget.value;
     const preset = GUITAR_PRESETS.find((p) => p.id === id);
-    if (preset) board = applyGuitarPreset(board, preset.id);
+    if (preset) edit(applyGuitarPreset(board, preset.id));
     event.currentTarget.value = '';
   }
 </script>
@@ -157,20 +156,20 @@
             aria-label={t('board.up', { name: entry.id })}
             title={t('board.up', { name: entry.id })}
             disabled={index === 0}
-            onclick={() => (board = movePedal(board, entry.id, -1))}>↑</button
+            onclick={() => edit(movePedal(board, entry.id, -1))}>↑</button
           >
           <button
             type="button"
             aria-label={t('board.down', { name: entry.id })}
             title={t('board.down', { name: entry.id })}
             disabled={index === board.entries.length - 1}
-            onclick={() => (board = movePedal(board, entry.id, 1))}>↓</button
+            onclick={() => edit(movePedal(board, entry.id, 1))}>↓</button
           >
           <button
             type="button"
             aria-label={t('board.remove', { name: entry.id })}
             title={t('board.remove', { name: entry.id })}
-            onclick={() => (board = removePedal(board, entry.id))}>✕</button
+            onclick={() => edit(removePedal(board, entry.id))}>✕</button
           >
         </li>
       {/each}
@@ -217,14 +216,14 @@
         min="0"
         step="100"
         value={board.guitarResistance}
-        onchange={(e) => (board = setGuitar(board, { guitarResistance: numberOf(e) }))}
+        onchange={(e) => edit(setGuitar(board, { guitarResistance: numberOf(e) }))}
       />
     </label>
     <label class="part">
       <input
         type="checkbox"
         checked={board.coilOn}
-        onchange={(e) => (board = setGuitar(board, { coilOn: e.currentTarget.checked }))}
+        onchange={(e) => edit(setGuitar(board, { coilOn: e.currentTarget.checked }))}
       />
       {t('board.inductance')}
       <input
@@ -233,14 +232,14 @@
         step="0.1"
         value={board.guitarInductance}
         disabled={!board.coilOn}
-        onchange={(e) => (board = setGuitar(board, { guitarInductance: numberOf(e) }))}
+        onchange={(e) => edit(setGuitar(board, { guitarInductance: numberOf(e) }))}
       />
     </label>
     <label class="part">
       <input
         type="checkbox"
         checked={board.cableOn}
-        onchange={(e) => (board = setGuitar(board, { cableOn: e.currentTarget.checked }))}
+        onchange={(e) => edit(setGuitar(board, { cableOn: e.currentTarget.checked }))}
       />
       {t('board.capacitance')}
       <input
@@ -251,7 +250,7 @@
         disabled={!board.cableOn}
         onchange={(e) => {
           const pf = numberOf(e);
-          board = setGuitar(board, { guitarCapacitance: pf === undefined ? undefined : pf * 1e-12 });
+          edit(setGuitar(board, { guitarCapacitance: pf === undefined ? undefined : pf * 1e-12 }));
         }}
       />
     </label>
