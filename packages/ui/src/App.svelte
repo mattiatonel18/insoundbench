@@ -47,6 +47,9 @@
   import Panel from './Panel.svelte';
   import GuitarStrings from './GuitarStrings.svelte';
   import PedalboardPanel from './PedalboardPanel.svelte';
+  import PedalboardView from './PedalboardView.svelte';
+  import { buildBoard, emptyBoard, keepControls, movePedal, pedalLeds, removePedal } from './pedalboard';
+  import type { BoardState } from './pedalboard';
   import { loadExamples } from './examples';
   import {
     GUITAR_SAMPLE,
@@ -306,6 +309,8 @@
     void stopSound();
     frames = [];
     editor.load(emptySchematic);
+    isBoard = false;
+    showBoard = false;
     subcircuits = {};
     extras = {};
     panelSettings = {};
@@ -414,7 +419,11 @@
   }
 
   /** Opens a circuit file: the circuit, its subcircuits and its panel replace what is shown. */
-  function openCircuitFile(file: CircuitFile, message?: { kind: 'error' | 'info'; text: string }) {
+  function openCircuitFile(
+    file: CircuitFile,
+    message?: { kind: 'error' | 'info'; text: string },
+    options: { confirm?: boolean } = {},
+  ): boolean {
     // The subcircuits are needed to read the file; the old ones come back if it is not opened.
     const previous = subcircuits;
     subcircuits = { ...file.subcircuits };
@@ -425,11 +434,13 @@
       subcircuits = previous;
       throw error;
     }
-    if (!confirmDiscard('file.confirmOpen')) {
+    if (options.confirm !== false && !confirmDiscard('file.confirmOpen')) {
       subcircuits = previous;
-      return;
+      return false;
     }
     void stopSound();
+    isBoard = false;
+    showBoard = false;
     frames = [];
     editor.load(opened.schematic);
     extras = opened.extras;
@@ -438,6 +449,69 @@
     circuitName = file.meta.name;
     result = null;
     fileMessage = message ?? (opened.redrawn ? { kind: 'info', text: t('file.redrawn') } : null);
+    return true;
+  }
+
+  // The pedalboard: the chain the person built, and whether the circuit that is open is its board.
+  let board = $state<BoardState>(emptyBoard);
+  let isBoard = $state(false);
+  let showBoard = $state(false);
+
+  /** The parameters of a pedal in the open circuit, if that circuit is the board. */
+  function boardParams(id: string) {
+    if (!isBoard) return undefined;
+    const part = editor.schematic.components.find((c) => c.id === id);
+    return part !== undefined && part.type.startsWith('sub:') ? part.params : undefined;
+  }
+
+  /**
+   * Builds the circuit of the board and opens it, as the pedalboard view the first time. Gives the
+   * text of the problem, or nothing. `keep`: take the knobs from the circuit that is open.
+   */
+  function rebuildBoard(keep: boolean): string | null {
+    const state = keep ? keepControls(board, boardParams) : board;
+    const built = buildBoard(state, t('board.title'));
+    if (!built.ok) return t('board.failed', { problems: built.issues.slice(0, 2).join(' · ') });
+    board = state;
+    const wasBoard = isBoard;
+    const wasShown = showBoard;
+    try {
+      if (openCircuitFile(built.value, { kind: 'info', text: t('board.opened') }, { confirm: !wasBoard })) {
+        isBoard = true;
+        showBoard = wasBoard ? wasShown : true;
+      }
+    } catch {
+      return t('board.unreadable');
+    }
+    return null;
+  }
+
+  /** A change in the chain or the guitar builds the board again, if it is the one that is open. */
+  function onBoardEdit(keep: boolean) {
+    if (!isBoard) return;
+    const problem = rebuildBoard(keep);
+    if (problem !== null) fileMessage = { kind: 'error', text: problem };
+  }
+
+  function moveBoardPedal(id: string, delta: number) {
+    board = movePedal(keepControls(board, boardParams), id, delta);
+    onBoardEdit(false);
+  }
+
+  function removeBoardPedal(id: string) {
+    board = removePedal(keepControls(board, boardParams), id);
+    onBoardEdit(false);
+  }
+
+  function guitarSummary(state: BoardState): string {
+    const parts = [
+      state.guitarResistance > 0 ? `${state.guitarResistance} Ω` : '',
+      state.coilOn && state.guitarInductance > 0 ? `${state.guitarInductance} H` : '',
+      state.cableOn && state.guitarCapacitance > 0
+        ? `${Math.round(state.guitarCapacitance * 1e12)} pF`
+        : '',
+    ].filter((p) => p !== '');
+    return parts.length === 0 ? t('board.view.ideal') : parts.join(' · ');
   }
 
   async function onFileChosen(event: Event & { currentTarget: HTMLInputElement }) {
@@ -674,7 +748,10 @@
       audioMessage = { kind: 'error', text: t('audio.error.no-file') };
       return;
     }
-    const lights = panelLights(view.controls);
+    const lights = [
+      ...panelLights(view.controls),
+      ...(isBoard ? board.entries.flatMap((e) => pedalLeds(e).map((l) => l.component)) : []),
+    ];
     ledLevels = {};
     starting = true;
     audioMessage = null;
@@ -1460,6 +1537,11 @@
       aria-label={t('action.redo')}
     ><Icon name="redo" /></button
     >
+    {#if isBoard}
+      <button type="button" aria-pressed={showBoard} onclick={() => (showBoard = !showBoard)}>
+        {showBoard ? t('board.view.schematic') : t('board.view.board')}
+      </button>
+    {/if}
     <span class="separator"></span>
     {#if playing}
       <button type="button" onclick={() => stopSound()}>{t('audio.stop')}</button>
@@ -1493,11 +1575,10 @@
       <PedalboardPanel
         {locale}
         {examples}
-        paramsOf={(id) => {
-          const part = editor.schematic.components.find((c) => c.id === id);
-          return part !== undefined && part.type.startsWith('sub:') ? part.params : undefined;
-        }}
-        onopen={(file) => openCircuitFile(file, { kind: 'info', text: t('board.opened') })}
+        bind:board
+        paramsOf={boardParams}
+        onopen={() => rebuildBoard(true)}
+        onedit={onBoardEdit}
       />
 
       <section class="dc" aria-live="polite">
@@ -1623,6 +1704,35 @@
       </aside>
     {/if}
 
+    {#if isBoard && showBoard}
+      <div class="workspace">
+        <PedalboardView
+          {board}
+          controls={view.controls}
+          levels={playing ? ledLevels : {}}
+          {skin}
+          onchange={(component, param, value) => controller.setLiveParam(component, param, value)}
+          onmove={moveBoardPedal}
+          onremove={removeBoardPedal}
+          guitarSummary={guitarSummary(board)}
+          labels={{
+            guitar: t('board.view.guitar'),
+            output: t('board.view.output'),
+            empty: t('board.view.empty'),
+            noControls: t('board.view.noControls'),
+            up: (id) => t('board.view.up', { name: id }),
+            down: (id) => t('board.view.down', { name: id }),
+            remove: (id) => t('board.remove', { name: id }),
+            panel: {
+              title: t('panel.title'),
+              on: t('panel.on'),
+              off: t('panel.off'),
+              press: t('panel.press'),
+            },
+          }}
+        />
+      </div>
+    {:else}
     <div class="workspace">
     <nav class="palette" aria-label={t('palette.title')}>
       <h2>{t('palette.title')}</h2>
@@ -2073,6 +2183,7 @@
       {/if}
     </aside>
     </div>
+    {/if}
   </div>
 
   <div class="instruments">

@@ -9,6 +9,7 @@
 import { assembleBoard, pedalOf } from './core';
 import { parseFile } from './file';
 import type { BoardResult, CircuitFile, ParamValue } from './core';
+import type { PanelControl } from './panel';
 
 export interface BoardEntry {
   /** Id of the instance on the board (`P1`, `P2`, ...). */
@@ -132,6 +133,39 @@ export function keepControls(
  * Changes values of the guitar. A number that is below zero, not a number or missing (`undefined`,
  * from a field that is empty) is not taken: the state stays as it was.
  */
+/**
+ * The lights of a pedal: its LEDs that are shown on the panel. The component is the name of the LED
+ * in the circuit of the board (`<pedal>.<led>`), which is what the engine reports the current of.
+ */
+export function pedalLeds(entry: BoardEntry): PanelControl[] {
+  return entry.file.circuit.components
+    .filter(
+      (c) =>
+        c.type === 'core/diode' && c.params?.['model'] === 'led' && c.params['panel'] !== false,
+    )
+    .map((c) => ({
+      component: `${entry.id}.${c.id}`,
+      kind: 'led' as const,
+      param: 'panel',
+      value: false,
+      name: c.id,
+    }));
+}
+
+/** The controls of a pedal among the controls of the board: knobs and switches, named as in the pedal. */
+export function pedalControls(
+  entry: BoardEntry,
+  controls: readonly PanelControl[],
+): PanelControl[] {
+  return controls
+    .filter((c) => c.component === entry.id && c.kind !== 'led')
+    .map((c) => {
+      const prefix = `${entry.id} `;
+      const name = c.name?.startsWith(prefix) ? c.name.slice(prefix.length) : c.name;
+      return name === undefined ? c : { ...c, name };
+    });
+}
+
 export function setGuitar(
   state: BoardState,
   change: {

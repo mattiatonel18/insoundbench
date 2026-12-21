@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Pedals on the board are named after their circuit (`Fuzz1`, `Booster1`, …) and keep their knob and switch settings when the board is built again.
 - A new pedalboard starts with a single-coil pickup and cable instead of a 10 kΩ resistor.
 - The virtual guitar is played on its strings: click a string to pluck it, or drag across several to strum, harder when faster.
+- Opening the pedalboard now shows the pedalboard view: the guitar, each pedal as a box with its own knobs, bypass footswitch and LED, and the output, in chain order, with the order changed by moving pedals; the schematic is one button away.
 
 ## [0.7.1] - 2026-12-19
 ### Added
