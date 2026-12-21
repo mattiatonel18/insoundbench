@@ -5,6 +5,7 @@
    * is built again by the owner (`onmove`, `onremove`).
    */
   import { printedName, sanitizeAppearance, skinFor } from './appearance';
+  import { chainCables } from './cable';
   import Panel from './Panel.svelte';
   import type { PanelControl } from './panel';
   import type { PanelSkin } from './panelSkin';
@@ -53,10 +54,51 @@
     guitarSummary,
     labels,
   }: Props = $props();
+
+  // The boxes of the chain in order (the guitar, the pedals, the output), to draw the cables.
+  let container = $state<HTMLElement | null>(null);
+  let nodes = $state<(HTMLElement | null)[]>([]);
+  let cables = $state<ReturnType<typeof chainCables>>([]);
+
+  function measure() {
+    if (container === null) return;
+    const base = container.getBoundingClientRect();
+    const boxes = nodes
+      .slice(0, board.entries.length + 2)
+      .flatMap((node) => (node === null ? [] : [node.getBoundingClientRect()]))
+      .map((r) => ({
+        left: r.left - base.left,
+        right: r.right - base.left,
+        top: r.top - base.top,
+        height: r.height,
+      }));
+    cables = chainCables(boxes);
+  }
+
+  // Measured again when the chain changes and when the board is resized or its boxes change size.
+  $effect(() => {
+    void board.entries.map((e) => e.id).join();
+    void controls;
+    if (container === null) return;
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(container);
+    for (const node of nodes) if (node !== null) watch.observe(node);
+    return () => watch.disconnect();
+  });
 </script>
 
-<section class="board-view" aria-label={labels.panel.title}>
-  <div class="end">
+<section class="board-view" aria-label={labels.panel.title} bind:this={container}>
+  <svg class="cables" aria-hidden="true">
+    {#each cables as cable, index (index)}
+      <path d={cable.d} class="cable-body" />
+      <path d={cable.d} class="cable-light" />
+      <rect x={cable.from.x - 2} y={cable.from.y - 8} width="10" height="16" rx="2" class="plug" />
+      <rect x={cable.to.x - 8} y={cable.to.y - 8} width="10" height="16" rx="2" class="plug" />
+    {/each}
+  </svg>
+
+  <div class="end" bind:this={nodes[0]}>
     <strong>{labels.guitar}</strong>
     <span class="detail">{guitarSummary}</span>
   </div>
@@ -64,8 +106,7 @@
   {#each board.entries as entry, index (entry.id)}
     {@const look = sanitizeAppearance(entry.file.appearance)}
     {@const shown = [...pedalControls(entry, controls), ...pedalLeds(entry)]}
-    <span class="cable" aria-hidden="true">→</span>
-    <article class="pedal">
+    <article class="pedal" bind:this={nodes[index + 1]}>
       <header>
         <span class="title"
           ><strong>{printedName(look, entry.file.meta.name || entry.id)}</strong> <small>{entry.id}</small></span
@@ -111,8 +152,7 @@
     </article>
   {/each}
 
-  <span class="cable" aria-hidden="true">→</span>
-  <div class="end">
+  <div class="end" bind:this={nodes[board.entries.length + 1]}>
     <strong>{labels.output}</strong>
   </div>
 
@@ -147,9 +187,38 @@
     opacity: 0.75;
   }
 
-  .cable {
-    font-size: 1.5rem;
-    opacity: 0.6;
+  .board-view {
+    position: relative;
+    gap: 2.5rem 3rem;
+  }
+
+  .cables {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .cable-body {
+    fill: none;
+    stroke: color-mix(in srgb, var(--ink, #222) 85%, transparent);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+
+  .cable-light {
+    fill: none;
+    stroke: color-mix(in srgb, var(--paper, #fff) 45%, transparent);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    transform: translate(0, -1px);
+  }
+
+  .plug {
+    fill: color-mix(in srgb, var(--ink, #222) 90%, transparent);
+    stroke: color-mix(in srgb, var(--paper, #fff) 40%, transparent);
   }
 
   .pedal {

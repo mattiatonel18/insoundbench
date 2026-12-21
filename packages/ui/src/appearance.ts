@@ -97,3 +97,16 @@ export function skinFor(base: PanelSkin, appearance: PedalAppearance | undefined
 export function printedName(appearance: PedalAppearance | undefined, circuitName: string): string {
   return appearance?.label ?? circuitName;
 }
+
+/** The look with one field changed. `undefined` takes the field away; a look with nothing is `undefined`. */
+export function withLook(
+  appearance: PedalAppearance | undefined,
+  change: { [K in keyof PedalAppearance]?: PedalAppearance[K] | undefined },
+): PedalAppearance | undefined {
+  const next: Record<string, unknown> = { ...appearance };
+  for (const [key, value] of Object.entries(change)) {
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+  }
+  return sanitizeAppearance(next);
+}
