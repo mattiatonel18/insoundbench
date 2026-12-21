@@ -115,7 +115,7 @@ still has are kept, the others start from the circuit's own) or says why it cann
 _Discard changes_ goes back with the pedal as it was. Changes to a pedal are in the board's copy: the
 file of the pedal is not changed (save it from the editor if you want that).
 
-## Look of the pedals (plan)
+## Look of the pedals
 
 This is part of the pedalboard work, not of phase 8 (which is the graphics of the whole page). What
 the player can choose for each pedal, stored in the pedal's file so it looks the same on every board:
@@ -130,3 +130,11 @@ order of the chain: guitar, pedal 1, pedal 2, ..., output.
 
 Later, a wah pedal: a circuit with an inductor and transistors (the parts are there) and a rocker
 (treadle) as its control, which is a continuous control drawn as a pedal that tilts.
+
+Done: the front panel draws the look of the pedal (`appearance`, see `docs/file-format.md`) in the
+editor and on the board: the color of the case, the knobs (bare metal, black plastic with a white
+pointer, or a chicken-head pointer), a black plastic or brushed-metal plate behind the controls
+(the names and scale marks change color to be read on it) and the footswitch (the `engaged` switch
+of the pedal) as a small push button or a large black one with a ring that lights when the pedal is
+on. The name printed in the title of the pedal on the board is the `label` of the look. Still to do:
+an editor to choose the look, and the cable between pedals.

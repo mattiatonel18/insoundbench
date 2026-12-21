@@ -46,6 +46,7 @@
   import { findPorts } from './ports';
   import Panel from './Panel.svelte';
   import GuitarStrings from './GuitarStrings.svelte';
+  import { sanitizeAppearance, skinFor } from './appearance';
   import PedalboardPanel from './PedalboardPanel.svelte';
   import PedalboardView from './PedalboardView.svelte';
   import {
@@ -2246,7 +2247,7 @@
           <Panel
             controls={panelView}
             editing={editingPanel}
-            {skin}
+            skin={skinFor(skin, sanitizeAppearance(extras.appearance))}
             moveLabel={(name) => t('panel.move', { name })}
             onmove={(component, position) =>
               (panelSettings = setPosition(panelSettings, component, position))}

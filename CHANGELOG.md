@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Edit a pedal from the pedalboard, then apply the changes to the board or discard them.
 - Update a pedal of the pedalboard from a circuit file, keeping the settings of the controls it still has.
 - Optional `appearance` block in the circuit file (case color, knob style, backplate, footswitch style, printed name) for the look of a pedal; read with validation and written back when saving.
+- The front panel draws the look of a pedal: case color, knob style (metal, black plastic, chicken-head), a black plastic or brushed-metal plate behind the controls, and a small or large footswitch; also on the pedalboard.
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.

@@ -91,6 +91,10 @@
     onmove?.(component, snapPosition(centre.x + d[0], centre.y + d[1]));
   }
 
+  /** The footswitch of a pedal is its `engaged` switch (the one of `core/footswitch`). */
+  const isFootswitch = (control: PanelControl): boolean =>
+    control.param === 'engaged' || control.param.endsWith('_engaged');
+
   const layout = $derived(layoutPanel(controls));
   const detailed = $derived(skin.detailed);
   /** The marks of the scale around a knob: from the minimum to the maximum. */
@@ -140,6 +144,8 @@
   class="panel-box"
   class:editing
   class:detailed
+  class:plate-black={skin.backplate === 'black-plastic'}
+  class:plate-metal={skin.backplate === 'brushed-metal'}
   style={skinStyle(skin)}
   viewBox="0 0 {layout.width} {layout.height}"
   role="group"
@@ -150,8 +156,25 @@
       <stop offset="0" class="metal-high" />
       <stop offset="1" class="metal-low" />
     </radialGradient>
+    <linearGradient id="panel-brushed" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#d9dde1" />
+      <stop offset="0.5" stop-color="#b3b9bf" />
+      <stop offset="1" stop-color="#d9dde1" />
+    </linearGradient>
   </defs>
   <rect x="1" y="1" width={layout.width - 2} height={layout.height - 2} rx="12" class="box" />
+  {#if skin.backplate === 'black-plastic' || skin.backplate === 'brushed-metal'}
+    <rect
+      x="8"
+      y="8"
+      width={layout.width - 16}
+      height={layout.height - 16}
+      rx="8"
+      class="plate"
+      class:black={skin.backplate === 'black-plastic'}
+      class:brushed={skin.backplate === 'brushed-metal'}
+    />
+  {/if}
   {#if detailed}
     {#each [[12, 12], [layout.width - 12, 12], [12, layout.height - 12], [layout.width - 12, layout.height - 12]] as [sx, sy], index (index)}
       <g transform="translate({sx} {sy}) rotate({index * 50 + 20})" class="screw">
@@ -170,6 +193,7 @@
         {@const root = polar(0, 0, 9, angle)}
         <g
           class="control knob"
+          class:plastic={skin.knobStyle === 'plastic'}
           role="slider"
           tabindex="0"
           aria-label={nameOf(control)}
@@ -196,16 +220,28 @@
               <path d={arcPath(0, 0, 34, KNOB_MIN_ANGLE, angle)} class="level" />
             {/if}
           {/if}
-          <circle r="27" class="body" />
-          {#if detailed}
-            <circle r="19" class="cap-top" />
+          {#if skin.knobStyle === 'chickenhead'}
+            {@const left = polar(0, 0, 14, angle - 90)}
+            {@const right = polar(0, 0, 14, angle + 90)}
+            {@const wedge = polar(0, 0, 36, angle)}
+            <circle r="19" class="body" />
+            <polygon
+              points="{left.x},{left.y} {wedge.x},{wedge.y} {right.x},{right.y}"
+              class="wedge"
+            />
+          {:else}
+            <circle r="27" class="body" />
+            {#if detailed}
+              <circle r="19" class="cap-top" />
+            {/if}
+            <line x1={root.x} y1={root.y} x2={tip.x} y2={tip.y} class="pointer" />
           {/if}
-          <line x1={root.x} y1={root.y} x2={tip.x} y2={tip.y} class="pointer" />
         </g>
         <text y="44" class="name">{nameOf(control)}</text>
         <text y="58" class="value">{percent(value)}</text>
       {:else if control.kind === 'switch'}
         {@const on = control.value === true}
+        {@const foot = skin.footswitch !== undefined && isFootswitch(control)}
         <g
           class="control"
           role="switch"
@@ -216,7 +252,15 @@
           onkeydown={(event) => toggleKey(event, control)}
         >
           <rect x="-34" y="-30" width="68" height="60" class="hit" />
-          {#if detailed}
+          {#if foot && skin.footswitch === 'stomp-large'}
+            <circle r="30" class="stomp-ring" />
+            <circle r={on ? 25 : 27} class="stomp-cap" />
+            <circle r="14" class="stomp-center" class:lit={on} />
+          {:else if foot}
+            <circle r="17" class="push-ring" />
+            <circle r={on ? 11 : 13} class="push-cap" />
+            <circle r="3" class="push-dot" class:lit={on} />
+          {:else if detailed}
             <polygon points="-15,-9 0,-18 15,-9 15,9 0,18 -15,9" class="nut" />
             <circle r="9" class="collar" />
             <line x1="0" y1="0" x2="0" y2={on ? -24 : 24} class="lever" />
@@ -299,6 +343,71 @@
     fill: var(--p-box);
     stroke: var(--p-box-edge);
     stroke-width: 2;
+  }
+  .plate.black {
+    fill: #0f1012;
+    stroke: #000;
+    stroke-width: 1.5;
+  }
+  .plate.brushed {
+    fill: url(#panel-brushed);
+    stroke: #7b838b;
+    stroke-width: 1.5;
+  }
+  .plate-black .name,
+  .plate-black .value {
+    fill: #eef2f6;
+  }
+  .plate-metal .name,
+  .plate-metal .value {
+    fill: #1b1b1b;
+  }
+  .plate-black .tick {
+    stroke: #cfd5db;
+  }
+  .plate-metal .tick {
+    stroke: #2a2f34;
+  }
+  .plastic .pointer {
+    stroke: #f2f5f8;
+  }
+  .wedge {
+    fill: #1b1b1b;
+    stroke: none;
+  }
+  .stomp-ring {
+    fill: #0b0b0c;
+    stroke: #3a3d42;
+    stroke-width: 2;
+  }
+  .stomp-cap {
+    fill: #17181a;
+    stroke: #2b2e33;
+    stroke-width: 1.5;
+  }
+  .stomp-center {
+    fill: none;
+    stroke: #2f3238;
+    stroke-width: 2;
+  }
+  .push-ring {
+    fill: var(--p-knob-high);
+    stroke: var(--p-box-edge);
+    stroke-width: 1.5;
+  }
+  .push-cap {
+    fill: var(--p-knob);
+    stroke: var(--p-box-edge);
+    stroke-width: 1;
+  }
+  .push-dot {
+    fill: var(--p-box-edge);
+  }
+  .stomp-center.lit {
+    stroke: #7ee08a;
+  }
+  .push-dot.lit {
+    fill: #7ee08a;
   }
   .metal-high {
     stop-color: var(--p-knob-high);

@@ -4,6 +4,7 @@
    * knobs, switches and lights, and the output. The order is changed here; the circuit of the board
    * is built again by the owner (`onmove`, `onremove`).
    */
+  import { printedName, sanitizeAppearance, skinFor } from './appearance';
   import Panel from './Panel.svelte';
   import type { PanelControl } from './panel';
   import type { PanelSkin } from './panelSkin';
@@ -61,12 +62,13 @@
   </div>
 
   {#each board.entries as entry, index (entry.id)}
+    {@const look = sanitizeAppearance(entry.file.appearance)}
     {@const shown = [...pedalControls(entry, controls), ...pedalLeds(entry)]}
     <span class="cable" aria-hidden="true">→</span>
     <article class="pedal">
       <header>
         <span class="title"
-          ><strong>{entry.file.meta.name || entry.id}</strong> <small>{entry.id}</small></span
+          ><strong>{printedName(look, entry.file.meta.name || entry.id)}</strong> <small>{entry.id}</small></span
         >
         <button
           type="button"
@@ -104,7 +106,7 @@
       {#if shown.length === 0}
         <p class="detail">{labels.noControls}</p>
       {:else}
-        <Panel controls={shown} {skin} {levels} {onchange} labels={labels.panel} />
+        <Panel controls={shown} skin={skinFor(skin, look)} {levels} {onchange} labels={labels.panel} />
       {/if}
     </article>
   {/each}
