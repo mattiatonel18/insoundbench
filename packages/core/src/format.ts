@@ -144,8 +144,13 @@ interface PanelControlBase {
   position?: Point;
 }
 
+/** How a knob control is drawn: as a knob, or as a rocker pedal (a treadle, as on a wah). */
+export type KnobDisplay = 'treadle';
+
 export interface KnobControl extends PanelControlBase {
   kind: 'knob';
+  /** The default is a knob. */
+  display?: KnobDisplay;
 }
 
 export interface SwitchControl extends PanelControlBase {

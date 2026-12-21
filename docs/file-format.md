@@ -116,6 +116,8 @@ instance, one of its exposed parameters):
 
 `kind` is `knob`, `switch`, `button` or `led` (a light that shows the current of an LED; its target is the `panel` parameter of the diode). `label` is the name shown under the control. `position` (optional) is the centre of the control on the panel, in panel units (a control is 96 by 112 units; the editor snaps to 8).
 
+`display` (optional, `knob` controls only) is `"treadle"` to draw the potentiometer as a rocker pedal (a wah-style treadle: drag it down, or use the arrow keys, to raise the value). The control still drives the same potentiometer, so any circuit can be played with a treadle, and the board shows it the same way.
+
 The editor draws a control for each potentiometer, switch, pushbutton and LED of the circuit, whether the file lists it or not. An entry only gives the label and the position of its control; a control with no entry is named after its component and placed automatically. The editor keeps the entries it does not draw.
 
 ## Appearance

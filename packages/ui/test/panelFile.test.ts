@@ -9,6 +9,7 @@ import {
   panelForFile,
   renameSetting,
   resetPositions,
+  setDisplay,
   setLabel,
   setPosition,
   settingsFromPanel,
@@ -205,5 +206,60 @@ describe('keys of the parameters a subcircuit exposes', () => {
     expect(renamed['Y2.level']?.label).toBe('Gain');
     expect(renamed['Y2']?.label).toBe('Mine');
     expect(renamed['X1.level']).toBeUndefined();
+  });
+});
+
+describe('a knob drawn as a rocker pedal', () => {
+  it('is read from the file only for a knob', () => {
+    const panel = {
+      controls: [
+        {
+          id: 'P1',
+          kind: 'knob',
+          label: 'Wah',
+          target: { component: 'P1', param: 'position' },
+          display: 'treadle',
+        },
+        {
+          id: 'S1',
+          kind: 'switch',
+          label: 'S',
+          target: { component: 'S1', param: 'closed' },
+          display: 'treadle',
+        },
+      ],
+    } as unknown as PanelDefinition;
+    expect(settingsFromPanel(panel)).toEqual({
+      P1: { label: 'Wah', display: 'treadle' },
+      S1: { label: 'S' },
+    });
+  });
+
+  it('is set and taken away, and the label and the place stay', () => {
+    const named = setPosition(setLabel({}, 'P1', 'Wah'), 'P1', { x: 56, y: 64 });
+    const treadle = setDisplay(named, 'P1', 'treadle');
+    expect(treadle['P1']).toEqual({ label: 'Wah', position: { x: 56, y: 64 }, display: 'treadle' });
+    expect(setLabel(treadle, 'P1', 'Pedal')['P1']!.display).toBe('treadle');
+    expect(setPosition(treadle, 'P1', null)['P1']).toEqual({ label: 'Wah', display: 'treadle' });
+    expect(setDisplay(treadle, 'P1', undefined)['P1']).toEqual({
+      label: 'Wah',
+      position: { x: 56, y: 64 },
+    });
+    expect(setDisplay(setDisplay({}, 'P1', 'treadle'), 'P1', undefined)).toEqual({});
+  });
+
+  it('goes to the controls and to the file, for a knob only', () => {
+    const settings = setDisplay(setDisplay({}, 'P1', 'treadle'), 'S1', 'treadle');
+    const controls = applySettings([knob('P1'), sw('S1')], settings);
+    expect(controls[0]!.display).toBe('treadle');
+    expect(controls[1]!.display).toBeUndefined();
+    const saved = panelForFile([knob('P1'), sw('S1')], settings)!;
+    expect(saved.controls.find((c) => c.id === 'P1')).toMatchObject({ display: 'treadle' });
+    expect('display' in saved.controls.find((c) => c.id === 'S1')!).toBe(false);
+  });
+
+  it('follows the component when it is renamed', () => {
+    const renamed = renameSetting(setDisplay({}, 'P1', 'treadle'), 'P1', 'P2');
+    expect(renamed['P2']).toEqual({ display: 'treadle' });
   });
 });
