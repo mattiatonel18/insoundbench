@@ -13,7 +13,7 @@ Italiano · [English](README.md)
 3. Vedere il circuito come modulo "esterno": un pannello con manopole e interruttori collegati ai potenziometri e agli interruttori dello schema.
 4. Suonare una chitarra reale o virtuale dentro il simulatore e sentire il circuito.
 
-In seguito: una sezione modulare in stile Eurorack, dove i circuiti creati diventano moduli collegabili con cavi di patch.
+Forse in seguito (sospesa per ora): una sezione modulare in stile Eurorack, dove i circuiti creati diventano moduli collegabili con cavi di patch.
 
 ## Principi
 
@@ -34,7 +34,9 @@ In seguito: una sezione modulare in stile Eurorack, dove i circuiti creati diven
 | 5    | Pannello esterno generato automaticamente                                               |
 | 5.1  | Banco di misura: sonde su qualsiasi nodo, oscilloscopio, spettro, risposta in frequenza |
 | 6    | Sottocircuiti e importazione SPICE                                                      |
-| 7    | Sezione modulare, transistor, importazione KiCad (dopo il MVP)                          |
+| 7    | Transistor, pedaliera (assiemi di pedali), importazione KiCad (dopo il MVP)             |
+| 8    | Migliorie grafiche di tutta la pagina (milestone su GitHub)                             |
+| 9    | Sezione modulare in stile Eurorack (idea sospesa per ora, da definire)                  |
 
 ## Struttura del repository
 

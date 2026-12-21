@@ -21,6 +21,10 @@
     /** Move a pedal along the chain by `delta` places. */
     onmove: (id: string, delta: number) => void;
     onremove: (id: string) => void;
+    /** Open the circuit of a pedal in the editor. */
+    onedit: (id: string) => void;
+    /** Ask for a circuit file to put in place of a pedal. */
+    onupdate: (id: string) => void;
     guitarSummary: string;
     labels: {
       guitar: string;
@@ -30,11 +34,24 @@
       up: (id: string) => string;
       down: (id: string) => string;
       remove: (id: string) => string;
+      edit: (id: string) => string;
+      update: (id: string) => string;
       panel: { title: string; on: string; off: string; press: string };
     };
   }
-  let { board, controls, levels, skin, onchange, onmove, onremove, guitarSummary, labels }: Props =
-    $props();
+  let {
+    board,
+    controls,
+    levels,
+    skin,
+    onchange,
+    onmove,
+    onremove,
+    onedit,
+    onupdate,
+    guitarSummary,
+    labels,
+  }: Props = $props();
 </script>
 
 <section class="board-view" aria-label={labels.panel.title}>
@@ -50,6 +67,18 @@
       <header>
         <span class="title"
           ><strong>{entry.file.meta.name || entry.id}</strong> <small>{entry.id}</small></span
+        >
+        <button
+          type="button"
+          aria-label={labels.edit(entry.id)}
+          title={labels.edit(entry.id)}
+          onclick={() => onedit(entry.id)}>✎</button
+        >
+        <button
+          type="button"
+          aria-label={labels.update(entry.id)}
+          title={labels.update(entry.id)}
+          onclick={() => onupdate(entry.id)}>↻</button
         >
         <button
           type="button"

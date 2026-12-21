@@ -96,6 +96,30 @@ export function addPedal(state: BoardState, file: CircuitFile): BoardResult<Boar
   return { ok: true, value: { ...state, entries: [...state.entries, entry] }, warnings: [] };
 }
 
+/**
+ * Puts another circuit in place of a pedal (it was edited, or its file was updated). The settings of
+ * the controls that the new circuit still has are kept; the others start from the circuit's own.
+ */
+export function replacePedal(
+  state: BoardState,
+  id: string,
+  file: CircuitFile,
+): BoardResult<BoardState> {
+  const made = pedalOf(file, 'check');
+  if (!made.ok) return made;
+  const still = new Set((made.value.definition.params ?? []).map((p) => p.id));
+  const entries = state.entries.map((e) =>
+    e.id === id
+      ? {
+          ...e,
+          file,
+          params: Object.fromEntries(Object.entries(e.params).filter(([k]) => still.has(k))),
+        }
+      : e,
+  );
+  return { ok: true, value: { ...state, entries }, warnings: made.warnings };
+}
+
 export function removePedal(state: BoardState, id: string): BoardState {
   return { ...state, entries: state.entries.filter((e) => e.id !== id) };
 }

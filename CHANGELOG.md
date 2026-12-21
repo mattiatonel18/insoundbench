@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Pickup model for the board's guitar: coil inductance, series resistance and cable capacitance, each of which can be switched off or edited, with single coil, humbucker and ideal-source presets.
 - White noise as an audio input source, to hear and measure how a circuit treats every frequency at once.
 - Seven dry guitar recordings as an audio input source, from DryGuitarSamples by Mike Oliphant (CC BY 4.0).
+- Pedal | Pedalboard mode switch: the pedal you are drawing is kept while you look at the board.
+- Edit a pedal from the pedalboard, then apply the changes to the board or discard them.
+- Update a pedal of the pedalboard from a circuit file, keeping the settings of the controls it still has.
+- Optional `appearance` block in the circuit file (case color, knob style, backplate, footswitch style, printed name) for the look of a pedal; read with validation and written back when saving.
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.
@@ -21,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - A new pedalboard starts with a single-coil pickup and cable instead of a 10 kΩ resistor.
 - The virtual guitar is played on its strings: click a string to pluck it, or drag across several to strum, harder when faster.
 - Opening the pedalboard now shows the pedalboard view: the guitar, each pedal as a box with its own knobs, bypass footswitch and LED, and the output, in chain order, with the order changed by moving pedals; the schematic is one button away.
+- Applying an edited pedal to the board keeps the settings of the controls that still exist.
 
 ## [0.7.1] - 2026-12-19
 ### Added

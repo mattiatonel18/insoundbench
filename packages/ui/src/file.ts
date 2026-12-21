@@ -40,7 +40,7 @@ export class FileError extends Error {
 }
 
 /** What of a loaded file the editor does not edit, kept to be written back when saving. */
-export type FileExtras = Pick<CircuitFile, 'subcircuits' | 'panel'> & {
+export type FileExtras = Pick<CircuitFile, 'subcircuits' | 'panel' | 'appearance'> & {
   meta?: CircuitMeta;
   /** Layouts of the definitions other than the main circuit. */
   otherLayouts?: Record<string, DefinitionLayout>;
@@ -93,6 +93,7 @@ export function toFile(s: Schematic, kinds: KindLookup, extras: FileExtras = {})
     circuit: analysis.circuit,
   };
   if (extras.subcircuits !== undefined) file.subcircuits = extras.subcircuits;
+  if (extras.appearance !== undefined) file.appearance = extras.appearance;
   if (extras.panel !== undefined) {
     // A control whose component is gone (deleted, or renamed and then undone) would make an
     // invalid file: it is left out.
@@ -156,6 +157,7 @@ export function parseFile(text: string): CircuitFile {
     );
   }
   structure(data['layout'] === undefined || isObject(data['layout']), 'layout');
+  structure(data['appearance'] === undefined || isObject(data['appearance']), 'appearance');
   if (!isObject(data['meta']) || typeof data['meta']['name'] !== 'string') {
     data['meta'] = { ...(isObject(data['meta']) ? data['meta'] : {}), name: 'Untitled' };
   }
@@ -180,6 +182,7 @@ export function fromFile(file: CircuitFile, kinds: KindLookup): OpenedFile {
   const extras: FileExtras = { meta: file.meta };
   if (file.subcircuits !== undefined) extras.subcircuits = file.subcircuits;
   if (file.panel !== undefined) extras.panel = file.panel;
+  if (file.appearance !== undefined) extras.appearance = file.appearance;
   if (Object.keys(otherLayouts).length > 0) extras.otherLayouts = otherLayouts;
 
   if (main !== undefined && file.circuit.components.every((c) => main.components?.[c.id])) {

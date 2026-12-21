@@ -41,6 +41,31 @@ export interface CircuitFile {
   panel?: PanelDefinition;
   /** Drawing data for the editor, by definition: `@main` or a subcircuit id. */
   layout?: Record<string, DefinitionLayout>;
+  /** How the pedal looks (case, knobs, footswitch). It does not change the simulation. */
+  appearance?: PedalAppearance;
+}
+
+/** The knobs of a pedal: bare metal, black plastic with a pointer, or a chicken-head pointer. */
+export const KNOB_STYLES = ['metal', 'plastic', 'chickenhead'] as const;
+export type KnobStyle = (typeof KNOB_STYLES)[number];
+
+/** What is behind the knobs: nothing, a black plastic plate, or brushed metal. */
+export const BACKPLATES = ['none', 'black-plastic', 'brushed-metal'] as const;
+export type Backplate = (typeof BACKPLATES)[number];
+
+/** The footswitch: a small push button, or a large black one. */
+export const FOOTSWITCH_STYLES = ['push-small', 'stomp-large'] as const;
+export type FootswitchStyle = (typeof FOOTSWITCH_STYLES)[number];
+
+/** The look of a pedal. Every field is optional; what is missing is the default of the skin. */
+export interface PedalAppearance {
+  /** Color of the case, `#rrggbb`. */
+  caseColor?: string;
+  knobStyle?: KnobStyle;
+  backplate?: Backplate;
+  footswitch?: FootswitchStyle;
+  /** The name printed on the case; the name of the circuit when missing. */
+  label?: string;
 }
 
 export interface CircuitMeta {

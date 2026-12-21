@@ -27,6 +27,7 @@ explains them.
 | `subcircuits`   | no       | Reusable definitions by id (see below).                               |
 | `panel`         | no       | Front panel controls. If missing, a panel is generated automatically. |
 | `layout`        | no       | Drawing data by definition: `@main` or a subcircuit id.               |
+| `appearance`    | no       | How the pedal looks (see below). It does not change the simulation.   |
 
 ## Components
 
@@ -116,6 +117,19 @@ instance, one of its exposed parameters):
 `kind` is `knob`, `switch`, `button` or `led` (a light that shows the current of an LED; its target is the `panel` parameter of the diode). `label` is the name shown under the control. `position` (optional) is the centre of the control on the panel, in panel units (a control is 96 by 112 units; the editor snaps to 8).
 
 The editor draws a control for each potentiometer, switch, pushbutton and LED of the circuit, whether the file lists it or not. An entry only gives the label and the position of its control; a control with no entry is named after its component and placed automatically. The editor keeps the entries it does not draw.
+
+## Appearance
+
+`appearance` is the look of a pedal, so that it is the same on every pedalboard. Every field is
+optional, and one that is missing or not valid is ignored (the look of the panel skin is used).
+
+| Field        | Values                                   | Meaning                                   |
+| ------------ | ---------------------------------------- | ----------------------------------------- |
+| `caseColor`  | `#rrggbb`                                | Color of the case                         |
+| `knobStyle`  | `metal`, `plastic`, `chickenhead`        | The knobs                                 |
+| `backplate`  | `none`, `black-plastic`, `brushed-metal` | What is behind the knobs                  |
+| `footswitch` | `push-small`, `stomp-large`              | A small push button, or a large black one |
+| `label`      | text, at most 32 characters              | The name printed on the case              |
 
 ## Layout
 
