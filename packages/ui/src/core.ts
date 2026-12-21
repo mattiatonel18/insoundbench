@@ -51,6 +51,7 @@ export type {
   Backplate,
   BoardResult,
   FootswitchStyle,
+  KnobDisplay,
   KnobStyle,
   PedalAppearance,
   CircuitDefinition,

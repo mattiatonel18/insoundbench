@@ -344,3 +344,35 @@ describe('replacing a pedal that was edited', () => {
     expect(r.ok).toBe(false);
   });
 });
+
+describe('the look of a pedal control on the board', () => {
+  it('shows the label and the rocker that the pedal file chose', () => {
+    const file = {
+      ...files.fuzz,
+      panel: {
+        controls: [
+          {
+            id: 'Fuzz',
+            kind: 'knob',
+            label: 'Wah',
+            display: 'treadle',
+            target: { component: 'Fuzz', param: 'position' },
+          },
+        ],
+      },
+    } as unknown as typeof files.fuzz;
+    const added = addPedal(emptyBoard, file);
+    if (!added.ok) throw new Error(added.issues.join(', '));
+    const entry = added.value.entries[0]!;
+    const control = {
+      component: entry.id,
+      kind: 'knob' as const,
+      param: 'Fuzz_position',
+      value: 0.5,
+      name: `${entry.id} Fuzz`,
+    };
+    const [shown] = pedalControls(entry, [control]);
+    expect(shown!.display).toBe('treadle');
+    expect(shown!.name).toBe('Wah');
+  });
+});

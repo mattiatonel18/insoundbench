@@ -93,6 +93,7 @@
     panelForFile,
     renameSetting,
     resetPositions,
+    setDisplay,
     setLabel,
     setPosition,
     settingsFromPanel,
@@ -2313,6 +2314,21 @@
                         ))}
                     />
                   </label>
+                  {#if control.kind === 'knob'}
+                    <select
+                      aria-label={t('panel.display', { name: control.name ?? control.component })}
+                      value={panelSettings[controlKey(control)]?.display ?? 'knob'}
+                      onchange={(event) =>
+                        (panelSettings = setDisplay(
+                          panelSettings,
+                          controlKey(control),
+                          event.currentTarget.value === 'treadle' ? 'treadle' : undefined,
+                        ))}
+                    >
+                      <option value="knob">{t('panel.display.knob')}</option>
+                      <option value="treadle">{t('panel.display.treadle')}</option>
+                    </select>
+                  {/if}
                 </li>
               {/each}
             </ul>

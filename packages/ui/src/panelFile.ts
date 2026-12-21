@@ -11,6 +11,8 @@ import { controlKey, type PanelControl } from './panel';
 export interface PanelSetting {
   label?: string;
   position?: Point;
+  /** Draw a knob as a rocker pedal. */
+  display?: 'treadle';
 }
 
 /** The settings by component id. */
@@ -37,7 +39,12 @@ export function settingsFromPanel(panel: PanelDefinition | undefined): PanelSett
     }
     if (isPoint(control.position))
       setting.position = { x: control.position.x, y: control.position.y };
-    if (setting.label !== undefined || setting.position !== undefined)
+    if (control.kind === 'knob' && control.display === 'treadle') setting.display = 'treadle';
+    if (
+      setting.label !== undefined ||
+      setting.position !== undefined ||
+      setting.display !== undefined
+    )
       settings[component] = setting;
   }
   return settings;
@@ -54,6 +61,9 @@ export function applySettings(
       ...control,
       label: setting?.label ?? control.name ?? controlKey(control),
       ...(setting?.position === undefined ? {} : { position: setting.position }),
+      ...(setting?.display === undefined || control.kind !== 'knob'
+        ? {}
+        : { display: setting.display }),
     };
   });
 }
@@ -83,6 +93,9 @@ export function panelForFile(
         label: setting.label ?? control.name ?? key,
         target: { component: control.component, param: control.param },
         ...(setting.position === undefined ? {} : { position: { ...setting.position } }),
+        ...(setting.display === undefined || control.kind !== 'knob'
+          ? {}
+          : { display: setting.display }),
       } as FileControl,
     ];
   });
@@ -101,18 +114,21 @@ function withSetting(
   setting: PanelSetting,
 ): PanelSettings {
   const rest = without(settings, component);
-  return setting.label === undefined && setting.position === undefined
+  return setting.label === undefined &&
+    setting.position === undefined &&
+    setting.display === undefined
     ? rest
     : { ...rest, [component]: setting };
 }
 
 /** Names a control. A blank label goes back to the name of the component. */
 export function setLabel(settings: PanelSettings, component: string, label: string): PanelSettings {
-  const { position } = settings[component] ?? {};
+  const { position, display } = settings[component] ?? {};
   const text = label.trim();
   return withSetting(settings, component, {
     ...(text === '' ? {} : { label }),
     ...(position === undefined ? {} : { position }),
+    ...(display === undefined ? {} : { display }),
   });
 }
 
@@ -122,10 +138,25 @@ export function setPosition(
   component: string,
   position: Point | null,
 ): PanelSettings {
-  const { label } = settings[component] ?? {};
+  const { label, display } = settings[component] ?? {};
   return withSetting(settings, component, {
     ...(label === undefined ? {} : { label }),
     ...(position === null ? {} : { position }),
+    ...(display === undefined ? {} : { display }),
+  });
+}
+
+/** Draws a knob as a rocker pedal (`'treadle'`), or as a knob again (`undefined`). */
+export function setDisplay(
+  settings: PanelSettings,
+  component: string,
+  display: 'treadle' | undefined,
+): PanelSettings {
+  const { label, position } = settings[component] ?? {};
+  return withSetting(settings, component, {
+    ...(label === undefined ? {} : { label }),
+    ...(position === undefined ? {} : { position }),
+    ...(display === undefined ? {} : { display }),
   });
 }
 
@@ -153,9 +184,10 @@ function renameKey(settings: PanelSettings, from: string, to: string): PanelSett
   const setting = settings[from];
   if (setting === undefined || from === to) return settings;
   const rest = without(settings, from);
-  const { label, position } = setting;
+  const { label, position, display } = setting;
   return withSetting(rest, to, {
     ...(label === undefined || label === from ? {} : { label }),
     ...(position === undefined ? {} : { position }),
+    ...(display === undefined ? {} : { display }),
   });
 }

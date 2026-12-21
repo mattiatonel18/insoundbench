@@ -118,6 +118,13 @@
     onchange(control.component, control.param, dragValue(dragging.startValue, dy));
   }
 
+  /** A rocker is pressed with the toe: dragging down raises the value. */
+  function treadleMove(event: PointerEvent, control: PanelControl) {
+    if (dragging === null || dragging.component !== controlKey(control)) return;
+    const dy = event.clientY - dragging.startY;
+    onchange(control.component, control.param, dragValue(dragging.startValue, -dy));
+  }
+
   function knobKey(event: KeyboardEvent, control: PanelControl) {
     const next = keyValue(Number(control.value), event.key, event.shiftKey);
     if (next === null) return;
@@ -186,7 +193,36 @@
   {#each layout.items as item (controlKey(item.control))}
     {@const control = item.control}
     <g transform="translate({item.x} {item.y - 12})">
-      {#if control.kind === 'knob'}
+      {#if control.kind === 'knob' && control.display === 'treadle'}
+        {@const value = Number(control.value)}
+        <g
+          class="control treadle"
+          role="slider"
+          tabindex="0"
+          aria-label={nameOf(control)}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={Math.round(value * 100)}
+          aria-valuetext={percent(value)}
+          onpointerdown={(event) => knobDown(event, control)}
+          onpointermove={(event) => treadleMove(event, control)}
+          onpointerup={() => (dragging = null)}
+          onpointercancel={() => (dragging = null)}
+          onkeydown={(event) => knobKey(event, control)}
+        >
+          <rect x="-44" y="-34" width="88" height="68" class="hit" />
+          <rect x="-40" y="16" width="80" height="10" rx="3" class="t-base" />
+          <g transform="rotate({(value - 1) * 18} -34 14)">
+            <rect x="-38" y="2" width="76" height="12" rx="4" class="t-plank" />
+            {#each [-14, -6, 2, 10, 18, 26] as gx (gx)}
+              <line x1={gx} y1="5" x2={gx} y2="11" class="t-grip" />
+            {/each}
+          </g>
+          <circle cx="-34" cy="14" r="4" class="t-hinge" />
+        </g>
+        <text y="44" class="name">{nameOf(control)}</text>
+        <text y="58" class="value">{percent(value)}</text>
+      {:else if control.kind === 'knob'}
         {@const value = Number(control.value)}
         {@const angle = knobAngle(value)}
         {@const tip = polar(0, 0, 24, angle)}
@@ -535,6 +571,25 @@
     fill: var(--p-knob);
     stroke: var(--p-pointer);
     stroke-width: 1.5;
+  }
+  .t-base,
+  .t-plank {
+    fill: var(--p-knob);
+    stroke: var(--p-pointer);
+    stroke-width: 1.5;
+  }
+  .t-grip {
+    stroke: var(--p-pointer);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .t-hinge {
+    fill: var(--p-knob-high);
+    stroke: var(--p-pointer);
+    stroke-width: 1.5;
+  }
+  .treadle {
+    cursor: ns-resize;
   }
   .pointer {
     stroke: var(--p-pointer);

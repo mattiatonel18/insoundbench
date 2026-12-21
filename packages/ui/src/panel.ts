@@ -53,6 +53,8 @@ export interface PanelControl {
   value: number | boolean;
   /** The name shown under the control (see `panelFile.ts`). Default: the component. */
   label?: string;
+  /** A knob can be drawn as a rocker pedal (see `panelFile.ts`). Default: a knob. */
+  display?: 'treadle';
   /** Where the control is on the panel, if a person placed it. Default: automatic. */
   position?: { x: number; y: number };
 }

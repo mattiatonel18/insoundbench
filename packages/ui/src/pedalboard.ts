@@ -10,6 +10,7 @@ import { assembleBoard, pedalOf } from './core';
 import { parseFile } from './file';
 import type { BoardResult, CircuitFile, ParamValue } from './core';
 import type { PanelControl } from './panel';
+import { settingsFromPanel } from './panelFile';
 
 export interface BoardEntry {
   /** Id of the instance on the board (`P1`, `P2`, ...). */
@@ -181,12 +182,20 @@ export function pedalControls(
   entry: BoardEntry,
   controls: readonly PanelControl[],
 ): PanelControl[] {
+  const settings = settingsFromPanel(entry.file.panel);
   return controls
     .filter((c) => c.component === entry.id && c.kind !== 'led')
     .map((c) => {
       const prefix = `${entry.id} `;
       const name = c.name?.startsWith(prefix) ? c.name.slice(prefix.length) : c.name;
-      return name === undefined ? c : { ...c, name };
+      const shown = name === undefined ? c : { ...c, name };
+      // The control is exposed as `<component>_<param>`; the pedal keeps its look under the component.
+      const setting = settings[c.param.slice(0, Math.max(0, c.param.lastIndexOf('_')))];
+      if (setting === undefined) return shown;
+      const look: PanelControl = { ...shown };
+      if (setting.label !== undefined) look.name = setting.label;
+      if (setting.display !== undefined && c.kind === 'knob') look.display = setting.display;
+      return look;
     });
 }
 
