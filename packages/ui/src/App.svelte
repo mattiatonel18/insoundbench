@@ -46,6 +46,7 @@
   import { findPorts } from './ports';
   import Panel from './Panel.svelte';
   import GuitarStrings from './GuitarStrings.svelte';
+  import AppearanceEditor from './AppearanceEditor.svelte';
   import { sanitizeAppearance, skinFor } from './appearance';
   import PedalboardPanel from './PedalboardPanel.svelte';
   import PedalboardView from './PedalboardView.svelte';
@@ -295,7 +296,7 @@
 
   // Saving and opening. `extras` is what the file has that the editor does not edit.
   let circuitName = $state('Untitled');
-  let extras: FileExtras = {};
+  let extras = $state.raw<FileExtras>({});
   // What the panel keeps in the file: the label and the place of each control.
   let panelSettings = $state<PanelSettings>({});
   let editingPanel = $state(false);
@@ -2274,6 +2275,16 @@
               {/each}
             </select>
           </label>
+          <AppearanceEditor
+            {locale}
+            appearance={sanitizeAppearance(extras.appearance)}
+            {circuitName}
+            onchange={(next) => {
+              const updated = { ...extras };
+              delete updated.appearance;
+              extras = next === undefined ? updated : { ...updated, appearance: next };
+            }}
+          />
           <button
             type="button"
             class="panel-edit"

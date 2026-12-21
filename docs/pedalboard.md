@@ -136,5 +136,13 @@ editor and on the board: the color of the case, the knobs (bare metal, black pla
 pointer, or a chicken-head pointer), a black plastic or brushed-metal plate behind the controls
 (the names and scale marks change color to be read on it) and the footswitch (the `engaged` switch
 of the pedal) as a small push button or a large black one with a ring that lights when the pedal is
-on. The name printed in the title of the pedal on the board is the `label` of the look. Still to do:
-an editor to choose the look, and the cable between pedals.
+on. The name printed in the title of the pedal on the board is the `label` of the look. The look is chosen in
+the **Look of the pedal** group of the panel in _Pedal_ mode (color, knobs, plate, footswitch, printed
+name; _Default_ leaves a field to the style of the panel, _Reset the look_ takes them all away) and
+it is saved in the file of the pedal.
+
+The **cable** is drawn on the board between the boxes in the order of the chain: from the output jack
+of the guitar to the input of the first pedal, from its output to the next, up to the output. It is
+a curve that hangs a little, with a plug at each end (`packages/ui/src/cable.ts`); when the boxes
+wrap onto another row the cable follows them. The cable does not carry anything the circuit does not
+have: the chain is the order of the boxes, and moving a pedal moves its cables.

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { parseFile, toFile } from '../src/file';
-import { darken, luminance, printedName, sanitizeAppearance, skinFor } from '../src/appearance';
+import {
+  darken,
+  luminance,
+  printedName,
+  sanitizeAppearance,
+  skinFor,
+  withLook,
+} from '../src/appearance';
 import { PLAIN, STOMPBOX } from '../src/panelSkin';
 import { emptySchematic } from '../src/editor/schematic';
 import { coreKinds } from '../src/core';
@@ -113,5 +120,29 @@ describe('the look in a file', () => {
   it('is refused when it is not an object, and a file without one is fine', () => {
     expect(() => parseFile(file('blue'))).toThrow();
     expect(parseFile(file(undefined)).appearance).toBeUndefined();
+  });
+});
+
+describe('withLook', () => {
+  it('changes a field and keeps the others', () => {
+    const look = withLook({ caseColor: '#336699' }, { knobStyle: 'plastic' });
+    expect(look).toEqual({ caseColor: '#336699', knobStyle: 'plastic' });
+    expect(withLook(undefined, { footswitch: 'stomp-large' })).toEqual({
+      footswitch: 'stomp-large',
+    });
+  });
+
+  it('takes a field away, and is nothing when no field is left', () => {
+    expect(withLook({ caseColor: '#336699', backplate: 'none' }, { caseColor: undefined })).toEqual(
+      {
+        backplate: 'none',
+      },
+    );
+    expect(withLook({ caseColor: '#336699' }, { caseColor: undefined })).toBeUndefined();
+  });
+
+  it('does not take a value that is not valid', () => {
+    expect(withLook({ knobStyle: 'metal' }, { caseColor: 'red' })).toEqual({ knobStyle: 'metal' });
+    expect(withLook(undefined, { label: '   ' })).toBeUndefined();
   });
 });
