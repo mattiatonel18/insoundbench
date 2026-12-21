@@ -9,6 +9,9 @@ import {
   CircuitSolver,
   FORMAT_ID,
   FORMAT_VERSION,
+  BACKPLATES,
+  FOOTSWITCH_STYLES,
+  KNOB_STYLES,
   GROUND_NET,
   MAIN_LAYOUT_KEY,
   SingularMatrixError,
@@ -25,6 +28,9 @@ import type { ComponentPlugin } from '../../core/src/index';
 import { lookupFromPlugins } from './editor';
 
 export {
+  BACKPLATES,
+  FOOTSWITCH_STYLES,
+  KNOB_STYLES,
   CircuitError,
   CircuitSolver,
   FORMAT_ID,
@@ -42,7 +48,11 @@ export {
   registerCorePlugins,
 };
 export type {
+  Backplate,
   BoardResult,
+  FootswitchStyle,
+  KnobStyle,
+  PedalAppearance,
   CircuitDefinition,
   CircuitFile,
   CircuitMeta,

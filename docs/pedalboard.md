@@ -85,3 +85,48 @@ can each be switched off (their value is kept, to switch them on again), or edit
 preset: single coil (6 kΩ, 2.5 H), humbucker (8 kΩ, 4.5 H), both with 500 pF of cable, or an ideal
 source. The values are typical, not measured on a pickup; the model has no resonance damping from eddy
 currents or core losses. A board file saved before the coil existed is read as a resistance alone.
+
+## Parts and assemblies
+
+The model follows CAD: a **part** is a pedal, an **assembly** is a pedalboard.
+
+- **Part file.** The circuit file (`insoundbench-circuit`) of a pedal: schematic, front panel and, later,
+  its graphics (enclosure color, printed name, knob style) so that it looks the same on every board.
+- **Assembly file.** The board file (`insoundbench-board`): the order of the pedals, their settings and
+  the guitar. It holds a **copy** of each pedal (decided: one file that opens anywhere, also on the
+  web, where there is no shared disk), as the format does today.
+- **Updating** (done). If the part changes on disk, the assembly does not change by itself: the arrow
+  ↻ in the title of a pedal asks for a circuit file and puts it in place of that pedal, keeping the
+  settings of the controls that the new circuit still has.
+- **Two modes.** _Pedal_ mode is the schematic editor. _Pedalboard_ mode is the board view. A switch at
+  the top changes the mode, and _Edit pedal_ in the board opens the schematic of that pedal and
+  brings back the changes to the board (as in-place editing of a part in an assembly).
+- **Free wiring.** The chain is linear for now; cables between any pedals (loops, parallel) come later,
+  and are a step towards a possible Eurorack-style modular section. That idea is on hold for now (phase 9 of the
+  roadmap, not scheduled).
+
+### How the two modes work
+
+The **Pedal | Pedalboard** switch in the toolbar changes the mode. Going to the pedalboard keeps the
+pedal that is in the editor and puts it back when you return to _Pedal_. The pencil in the title of a
+pedal on the board (_Edit_) opens that pedal's circuit in the editor, with a bar at the top:
+_Apply and return to the pedalboard_ puts the changed circuit in place of the pedal (the settings of the controls that it
+still has are kept, the others start from the circuit's own) or says why it cannot be a pedal;
+_Discard changes_ goes back with the pedal as it was. Changes to a pedal are in the board's copy: the
+file of the pedal is not changed (save it from the editor if you want that).
+
+## Look of the pedals (plan)
+
+This is part of the pedalboard work, not of phase 8 (which is the graphics of the whole page). What
+the player can choose for each pedal, stored in the pedal's file so it looks the same on every board:
+
+- the color of the case;
+- the knobs (several types), and what is behind them: nothing, a black plastic plate, or other effects;
+- the footswitch: a small push button or a large black one;
+- the printed name.
+
+On the board the pedals are drawn with this look, and the **cable** between pedals is drawn in the
+order of the chain: guitar, pedal 1, pedal 2, ..., output.
+
+Later, a wah pedal: a circuit with an inductor and transistors (the parts are there) and a rocker
+(treadle) as its control, which is a continuous control drawn as a pedal that tilts.

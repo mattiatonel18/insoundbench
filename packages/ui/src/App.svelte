@@ -48,7 +48,15 @@
   import GuitarStrings from './GuitarStrings.svelte';
   import PedalboardPanel from './PedalboardPanel.svelte';
   import PedalboardView from './PedalboardView.svelte';
-  import { buildBoard, emptyBoard, keepControls, movePedal, pedalLeds, removePedal } from './pedalboard';
+  import {
+    buildBoard,
+    emptyBoard,
+    keepControls,
+    movePedal,
+    pedalLeds,
+    removePedal,
+    replacePedal,
+  } from './pedalboard';
   import type { BoardState } from './pedalboard';
   import { loadExamples } from './examples';
   import {
@@ -306,11 +314,17 @@
 
   function newCircuit() {
     if (!confirmDiscard('file.confirmNew')) return;
+    editingPart = null;
+    pedalDraft = null;
+    resetCircuit();
+  }
+
+  /** An empty circuit in the editor, without asking. */
+  function resetCircuit() {
     void stopSound();
+    isBoard = false;
     frames = [];
     editor.load(emptySchematic);
-    isBoard = false;
-    showBoard = false;
     subcircuits = {};
     extras = {};
     panelSettings = {};
@@ -392,7 +406,8 @@
     if (done) fileMessage = { kind: 'info', text: t('subcircuit.made', { name, instance }) };
   }
 
-  function saveCircuit() {
+  /** The circuit in the editor as a file (the pedal that is being drawn). */
+  function currentFile(): CircuitFile {
     closeAllSubcircuits();
     const panel = panelForFile(view.controls, panelSettings, extras.panel);
     const used = usedSubcircuits(editor.schematic.components, subcircuits);
@@ -403,12 +418,16 @@
         Object.entries(kept.otherLayouts).filter(([id]) => id in used),
       );
     }
-    const file = toFile(editor.schematic, coreKinds, {
+    return toFile(editor.schematic, coreKinds, {
       ...kept,
       ...(Object.keys(used).length === 0 ? {} : { subcircuits: used }),
       ...(panel === undefined ? {} : { panel }),
       meta: { ...extras.meta, name: circuitName.trim() || 'Untitled' },
     });
+  }
+
+  function saveCircuit() {
+    const file = currentFile();
     const blob = new Blob([JSON.stringify(file, null, 2) + '\n'], { type: 'application/json' });
     const link = document.createElement('a');
     const base = (file.meta.name || 'circuit').replace(/[^\p{L}\p{N}_-]+/gu, '-').toLowerCase();
@@ -440,7 +459,6 @@
     }
     void stopSound();
     isBoard = false;
-    showBoard = false;
     frames = [];
     editor.load(opened.schematic);
     extras = opened.extras;
@@ -452,10 +470,14 @@
     return true;
   }
 
-  // The pedalboard: the chain the person built, and whether the circuit that is open is its board.
+  // The pedalboard is an assembly of pedals, and a pedal is a part: the editor holds one of them.
   let board = $state<BoardState>(emptyBoard);
+  /** The circuit in the editor is the board (the pedalboard mode); otherwise it is a pedal. */
   let isBoard = $state(false);
-  let showBoard = $state(false);
+  /** The pedal that was in the editor when the board was opened, put back when it is closed. */
+  let pedalDraft = $state.raw<CircuitFile | null>(null);
+  /** The id of the pedal of the board that the editor holds (to apply or discard), if any. */
+  let editingPart = $state<string | null>(null);
 
   /** The parameters of a pedal in the open circuit, if that circuit is the board. */
   function boardParams(id: string) {
@@ -464,26 +486,103 @@
     return part !== undefined && part.type.startsWith('sub:') ? part.params : undefined;
   }
 
-  /**
-   * Builds the circuit of the board and opens it, as the pedalboard view the first time. Gives the
-   * text of the problem, or nothing. `keep`: take the knobs from the circuit that is open.
-   */
+  /** Builds the circuit of the board and opens it. Gives the text of the problem, or nothing. */
   function rebuildBoard(keep: boolean): string | null {
     const state = keep ? keepControls(board, boardParams) : board;
     const built = buildBoard(state, t('board.title'));
     if (!built.ok) return t('board.failed', { problems: built.issues.slice(0, 2).join(' · ') });
     board = state;
-    const wasBoard = isBoard;
-    const wasShown = showBoard;
     try {
-      if (openCircuitFile(built.value, { kind: 'info', text: t('board.opened') }, { confirm: !wasBoard })) {
+      if (openCircuitFile(built.value, { kind: 'info', text: t('board.opened') }, { confirm: false })) {
         isBoard = true;
-        showBoard = wasBoard ? wasShown : true;
       }
     } catch {
       return t('board.unreadable');
     }
     return null;
+  }
+
+  /**
+   * The pedalboard mode. The pedal in the editor is kept to be put back; a pedal that was being
+   * edited from the board is applied to it first.
+   */
+  function enterBoard(): string | null {
+    if (isBoard) return null;
+    if (editingPart !== null) {
+      const applied = replacePedal(board, editingPart, currentFile());
+      if (!applied.ok) {
+        return t('part.invalid', { problems: applied.issues.slice(0, 2).join(' · ') });
+      }
+      board = applied.value;
+      editingPart = null;
+    } else {
+      pedalDraft = editor.schematic.components.length > 0 ? currentFile() : null;
+    }
+    const problem = rebuildBoard(false);
+    if (problem !== null && pedalDraft === null) resetCircuit();
+    return problem;
+  }
+
+  /** The pedal mode: the pedal that was in the editor comes back. */
+  function enterPedal() {
+    if (!isBoard) return;
+    keepBoardControls();
+    const draft = pedalDraft;
+    pedalDraft = null;
+    if (draft === null) resetCircuit();
+    else openCircuitFile(draft, undefined, { confirm: false });
+  }
+
+  function keepBoardControls() {
+    board = keepControls(board, boardParams);
+  }
+
+  /** Opens the circuit of a pedal of the board in the editor, to change it (the part of the assembly). */
+  function editBoardPedal(id: string) {
+    const entry = board.entries.find((e) => e.id === id);
+    if (entry === undefined) return;
+    keepBoardControls();
+    if (openCircuitFile(entry.file, undefined, { confirm: false })) editingPart = id;
+  }
+
+  let pedalFileInput = $state<HTMLInputElement | null>(null);
+  let updateTarget: string | null = null;
+
+  /** Asks for a circuit file to put in place of the pedal `id` (the part changed on disk). */
+  function askPedalFile(id: string) {
+    updateTarget = id;
+    pedalFileInput?.click();
+  }
+
+  async function onPedalFileChosen(event: Event & { currentTarget: HTMLInputElement }) {
+    const input = event.currentTarget;
+    const chosen = input.files?.[0];
+    input.value = '';
+    const id = updateTarget;
+    updateTarget = null;
+    if (!chosen || id === null) return;
+    try {
+      const replaced = replacePedal(keepControls(board, boardParams), id, parseFile(await chosen.text()));
+      if (!replaced.ok) {
+        fileMessage = {
+          kind: 'error',
+          text: t('part.invalid', { problems: replaced.issues.slice(0, 2).join(' · ') }),
+        };
+        return;
+      }
+      board = replaced.value;
+      onBoardEdit(false);
+      fileMessage = { kind: 'info', text: t('part.updated', { name: id }) };
+    } catch {
+      fileMessage = { kind: 'error', text: t('file.error.read') };
+    }
+  }
+
+  /** Leaves the pedal that was edited from the board as it was. */
+  function discardPart() {
+    editingPart = null;
+    const problem = rebuildBoard(false);
+    if (problem !== null) fileMessage = { kind: 'error', text: problem };
   }
 
   /** A change in the chain or the guitar builds the board again, if it is the one that is open. */
@@ -1537,11 +1636,17 @@
       aria-label={t('action.redo')}
     ><Icon name="redo" /></button
     >
-    {#if isBoard}
-      <button type="button" aria-pressed={showBoard} onclick={() => (showBoard = !showBoard)}>
-        {showBoard ? t('board.view.schematic') : t('board.view.board')}
-      </button>
-    {/if}
+    <div class="mode" role="group" aria-label={t('mode.label')}>
+      <button type="button" aria-pressed={!isBoard} onclick={enterPedal}>{t('mode.pedal')}</button>
+      <button
+        type="button"
+        aria-pressed={isBoard}
+        onclick={() => {
+          const problem = enterBoard();
+          if (problem !== null) fileMessage = { kind: 'error', text: problem };
+        }}>{t('mode.board')}</button
+      >
+    </div>
     <span class="separator"></span>
     {#if playing}
       <button type="button" onclick={() => stopSound()}>{t('audio.stop')}</button>
@@ -1577,7 +1682,7 @@
         {examples}
         bind:board
         paramsOf={boardParams}
-        onopen={() => rebuildBoard(true)}
+        onopen={enterBoard}
         onedit={onBoardEdit}
       />
 
@@ -1704,7 +1809,14 @@
       </aside>
     {/if}
 
-    {#if isBoard && showBoard}
+    {#if isBoard}
+      <input
+        bind:this={pedalFileInput}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onchange={onPedalFileChosen}
+      />
       <div class="workspace">
         <PedalboardView
           {board}
@@ -1714,6 +1826,8 @@
           onchange={(component, param, value) => controller.setLiveParam(component, param, value)}
           onmove={moveBoardPedal}
           onremove={removeBoardPedal}
+          onedit={editBoardPedal}
+          onupdate={askPedalFile}
           guitarSummary={guitarSummary(board)}
           labels={{
             guitar: t('board.view.guitar'),
@@ -1723,6 +1837,8 @@
             up: (id) => t('board.view.up', { name: id }),
             down: (id) => t('board.view.down', { name: id }),
             remove: (id) => t('board.remove', { name: id }),
+            edit: (id) => t('board.view.edit', { name: id }),
+            update: (id) => t('board.view.update', { name: id }),
             panel: {
               title: t('panel.title'),
               on: t('panel.on'),
@@ -1782,6 +1898,19 @@
     </nav>
 
     <div class="canvas-column">
+      {#if editingPart !== null}
+        <div class="editing-sub" role="status">
+          <span>{t('part.editing', { name: editingPart })}</span>
+          <button
+            type="button"
+            onclick={() => {
+              const problem = enterBoard();
+              if (problem !== null) fileMessage = { kind: 'error', text: problem };
+            }}>{t('part.apply')}</button
+          >
+          <button type="button" onclick={discardPart}>{t('part.discard')}</button>
+        </div>
+      {/if}
       {#if frame}
         <div class="editing-sub" role="status">
           <span>{t('subcircuit.editing', { name: frame.edit.name })}</span>
@@ -2588,6 +2717,11 @@
   }
 
   .group {
+    display: inline-flex;
+    gap: 0.25rem;
+  }
+
+  .mode {
     display: inline-flex;
     gap: 0.25rem;
   }

@@ -13,7 +13,7 @@
 3. See the circuit as an "outer" module: a panel with knobs and switches wired to the schematic's potentiometers and switches.
 4. Play a real or virtual guitar through the simulator and hear the circuit.
 
-Later: a modular (Eurorack-style) section where the circuits you create become patchable modules.
+Possibly later (on hold for now): a modular (Eurorack-style) section where the circuits you create become patchable modules.
 
 ## Principles
 
@@ -34,7 +34,9 @@ Later: a modular (Eurorack-style) section where the circuits you create become p
 | 5     | Automatically generated front panel                                               |
 | 5.1   | Measurement bench: probes on any node, oscilloscope, spectrum, frequency response |
 | 6     | Subcircuits and SPICE import                                                      |
-| 7     | Modular section, transistors, KiCad import (after MVP)                            |
+| 7     | Transistors, pedalboard (assemblies of pedals), KiCad import (after MVP)          |
+| 8     | Graphics improvements of the whole page (milestone on GitHub)                     |
+| 9     | Eurorack-style modular section (idea on hold, to be defined)                      |
 
 ## Repository layout
 

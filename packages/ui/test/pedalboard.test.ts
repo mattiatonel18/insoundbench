@@ -19,6 +19,7 @@ import {
   serializeBoard,
   pedalIssues,
   removePedal,
+  replacePedal,
 } from '../src/pedalboard';
 import type { BoardState } from '../src/pedalboard';
 import { solveOperatingPoint } from '../src/simulate';
@@ -314,5 +315,32 @@ describe('the panel of a pedal on the board', () => {
     const mine = pedalControls(added.value.entries[0]!, controls);
     expect(mine.map((c) => [c.kind, c.param])).toEqual([['switch', 'FS1_engaged']]);
     expect(mine[0]!.name).toBe('FS1');
+  });
+});
+
+describe('replacing a pedal that was edited', () => {
+  it('takes the new circuit, and drops the settings of controls it does not have', () => {
+    const state = keepControls(board('fuzz', 'boost'), (id) =>
+      id === 'Fuzz1' ? { Fuzz_position: 0.9 } : undefined,
+    );
+    const r = replacePedal(state, 'Fuzz1', files.boost);
+    if (!r.ok) throw new Error(r.issues.join(', '));
+    expect(r.value.entries[0]!.file).toBe(files.boost);
+    expect(r.value.entries[0]!.params).toEqual({});
+    expect(r.value.entries[0]!.id).toBe('Fuzz1');
+    expect(r.value.entries[1]).toBe(state.entries[1]);
+  });
+
+  it('keeps the settings of the controls that the new circuit still has', () => {
+    const state = keepControls(board('fuzz'), () => ({ Fuzz_position: 0.9, Gone_position: 0.2 }));
+    const r = replacePedal(state, 'Fuzz1', files.fuzz);
+    if (!r.ok) throw new Error(r.issues.join(', '));
+    expect(r.value.entries[0]!.params).toEqual({ Fuzz_position: 0.9 });
+  });
+
+  it('refuses a circuit that cannot be a pedal and leaves the board alone', () => {
+    const noAudio = parseFile(JSON.stringify(divider));
+    const r = replacePedal(board('fuzz'), 'Fuzz1', noAudio);
+    expect(r.ok).toBe(false);
   });
 });

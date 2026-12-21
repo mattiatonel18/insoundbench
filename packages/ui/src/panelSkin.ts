@@ -1,3 +1,4 @@
+import type { Backplate, FootswitchStyle, KnobStyle } from './core';
 import type { TextStorage } from './themeStore';
 
 /**
@@ -12,6 +13,10 @@ export interface PanelSkin {
   id: string;
   /** Screws, scale marks, metal knobs, a chrome footswitch and a bezel on the LEDs. */
   detailed: boolean;
+  /** The knobs, what is behind them and the footswitch, when the look of a pedal asks for one. */
+  knobStyle?: KnobStyle;
+  backplate?: Backplate;
+  footswitch?: FootswitchStyle;
   /** The CSS custom properties of the panel (all of them are set by every skin). */
   vars: Readonly<Record<SkinVar, string>>;
 }
