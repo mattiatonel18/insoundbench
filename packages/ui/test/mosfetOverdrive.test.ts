@@ -60,10 +60,17 @@ describe('mosfet-overdrive.json', () => {
     const id = (lo + hi) / 2;
     const op = solveOperatingPoint(file.circuit);
     if (!op.ok) throw new Error(op.message);
-    const v = (net: string) => op.voltages.find((x) => x.net === net)!.volts;
-    expect(Math.abs(v('gate') - vg)).toBeLessThan(1e-3);
-    expect(Math.abs(v('source') - id * rs)).toBeLessThan(1e-3);
-    expect(Math.abs(v('drain') - (9 - id * rd))).toBeLessThan(2e-3);
+    // The nets have no names in the drawing, so a net is found by one of its pins.
+    const v = (pin: string): number => {
+      const [component, name] = pin.split('.');
+      const net = file.circuit.nets.find((n) =>
+        n.pins.some((p) => p.component === component && p.pin === name),
+      )!;
+      return op.voltages.find((x) => x.net === net.id)!.volts;
+    };
+    expect(Math.abs(v('M1.g') - vg)).toBeLessThan(1e-3);
+    expect(Math.abs(v('M1.s') - id * rs)).toBeLessThan(1e-3);
+    expect(Math.abs(v('M1.d') - (9 - id * rd))).toBeLessThan(2e-3);
   });
 
   it('Drive turned up gives more than twice the gain of Drive turned down', () => {

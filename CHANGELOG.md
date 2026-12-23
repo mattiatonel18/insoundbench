@@ -31,6 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Opening the pedalboard now shows the pedalboard view: the guitar, each pedal as a box with its own knobs, bypass footswitch and LED, and the output, in chain order, with the order changed by moving pedals; the schematic is one button away.
 - Applying an edited pedal to the board keeps the settings of the controls that still exist.
 - Faster Newton iterations: the Jacobian only combines the outputs of each device with its own controls.
+- The footswitch symbol is a box with every pin named and the state (ON / BYPASS) written in it.
+- The fuzz, JFET booster and MOSFET overdrive examples have a bypass footswitch and a status LED, and are drawn with wires instead of net labels (only ground and supply keep their symbols).
 
 ### Fixed
 - Two or more pedals in a row no longer make the audio stutter: the solver stopped halving the Newton step of diodes, JFETs and MOSFETs, which made it divide time steps and need up to 36 iterations per sample. A JFET after a fuzz now converges in about 4.

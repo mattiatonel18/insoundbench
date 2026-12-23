@@ -15,14 +15,26 @@ import { CONTACT_OFF, CONTACT_ON } from './switch';
  * `engaged` can change while the circuit runs.
  */
 function routing(engaged: boolean): string {
-  const lines = engaged
-    ? 'M0 10H20V70M80 10H60V70M0 40H10M70 40H80'
-    : 'M0 10H80M20 70V58M60 70V58M0 40H10M70 40H80';
-  const lamp = engaged ? 'M10 40H70' : 'M10 40L66 28';
+  // A plain box with the name of every pin written next to it, and the state in the middle.
+  const text = (x: number, y: number, label: string, anchor = 'start') =>
+    `<text x="${x}" y="${y}" text-anchor="${anchor}">${label}</text>`;
   return (
-    '<g fill="none" stroke="currentColor" stroke-width="2">' +
-    `<path d="${lines}${lamp}"/>` +
-    '<circle cx="10" cy="40" r="2"/><circle cx="70" cy="40" r="2"/></g>'
+    '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+    '<rect x="12" y="-2" width="56" height="64" rx="5" stroke-width="1.5"/>' +
+    '<path d="M0 10H12M68 10H80M0 40H12M68 40H80M20 62V70M60 62V70"/>' +
+    `<circle cx="40" cy="45" r="4"${engaged ? ' fill="currentColor"' : ''}/>` +
+    '</g>' +
+    '<g fill="currentColor" font-size="8" font-family="sans-serif">' +
+    text(16, 13, 'IN') +
+    text(64, 13, 'OUT', 'end') +
+    text(16, 43, 'LED') +
+    text(64, 43, 'LED', 'end') +
+    text(15, 57, 'SEND') +
+    text(65, 57, 'RET', 'end') +
+    '</g>' +
+    '<g fill="currentColor" font-size="9" font-weight="bold" font-family="sans-serif">' +
+    text(40, 27, engaged ? 'ON' : 'BYPASS', 'middle') +
+    '</g>'
   );
 }
 

@@ -359,7 +359,9 @@ describe('assembleBoard: the example pedals of the repository', () => {
     files.forEach((f, k) => {
       const alone = dc(f, 0);
       for (const n of f.circuit.nets) {
-        if (n.id === 'gnd' || n.id === 'in' || n.id === 'out') continue;
+        // The nets of the guitar and of the output are the ones of the board.
+        if (n.id === 'gnd' || n.pins.some((p) => p.component === 'IN1' || p.component === 'OUT1'))
+          continue;
         const inner = `P${k + 1}.${n.id}`;
         expect(Math.abs(together.netVoltage(inner) - alone.netVoltage(n.id))).toBeLessThan(1e-6);
       }
@@ -387,6 +389,32 @@ describe('assembleBoard: the example pedals of the repository', () => {
     expect(peak).toBeGreaterThan(0.01);
     expect(peak).toBeLessThan(10);
   });
+});
+
+describe('the example pedals have a bypass footswitch and an LED', () => {
+  for (const [name, file] of [
+    ['fuzz', fuzzJson],
+    ['booster', boosterJson],
+    ['overdrive', overdriveJson],
+  ] as const) {
+    it(`${name}: engaged it works and the LED is on; bypassed the signal goes through and the LED is off`, () => {
+      const made = board([{ id: 'A', file: file as unknown as CircuitFile }], {
+        guitarResistance: 0,
+        guitarInductance: 0,
+        guitarCapacitance: 0,
+      });
+      const s = solverOf(made);
+      s.setParam('IN1', 'signal', 0.1);
+      s.solveDc();
+      const engagedLed = s.portCurrent('A.LED1');
+      expect(engagedLed).toBeGreaterThan(0.5e-3);
+      expect(engagedLed).toBeLessThan(3e-3);
+      s.setParam('A.FS1', 'engaged', false);
+      s.solveDc();
+      expect(Math.abs(s.netVoltage('out') - 0.1)).toBeLessThan(1e-3);
+      expect(Math.abs(s.portCurrent('A.LED1'))).toBeLessThan(1e-9);
+    });
+  }
 });
 
 describe('assembleBoard: the work of the solver on a board', () => {
