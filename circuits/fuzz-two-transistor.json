@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "meta": {
     "name": "Two-transistor fuzz",
-    "description": "Two germanium PNP transistors, direct coupled, with a feedback resistor from the emitter of the second to the base of the first that sets the bias (the collector of Q2 rests near -4.7 V). Fuzz is a level control in front of the first stage: low, the sound stays clean; high, the stage clips and makes both even and odd harmonics. Volume is a log pot on the output. Try it with the guitar sound or measure it in the Spectrum and distortion section (1 kHz, 100 mV peak). See docs/validation.md for the transistor model and its limits.",
+    "description": "Two germanium PNP transistors, direct coupled, with a feedback resistor from the emitter of the second to the base of the first that sets the bias (the collector of Q2 rests near -4.7 V). Fuzz is a level control in front of the first stage: low, the sound stays clean; high, the stage clips and makes both even and odd harmonics. Volume is a log pot on the output. Try it with the guitar sound or measure it in the Spectrum and distortion section (1 kHz, 100 mV peak). See docs/validation.md for the transistor model and its limits. FS1 is the bypass footswitch (true bypass: engaged runs the pedal, bypassed sends the input straight to the output) and LED1 lights while it is engaged; on the panel it is the switch and the light.",
     "license": "GPL-3.0-or-later"
   },
   "circuit": {
@@ -96,6 +96,27 @@
           "position": 0.5,
           "taper": "log"
         }
+      },
+      {
+        "id": "FS1",
+        "type": "core/footswitch",
+        "params": {
+          "engaged": true
+        }
+      },
+      {
+        "id": "RL",
+        "type": "core/resistor",
+        "params": {
+          "resistance": 4700
+        }
+      },
+      {
+        "id": "LED1",
+        "type": "core/diode",
+        "params": {
+          "model": "led"
+        }
       }
     ],
     "nets": [
@@ -125,6 +146,10 @@
           {
             "component": "Volume",
             "pin": "a"
+          },
+          {
+            "component": "FS1",
+            "pin": "lamp_a"
           }
         ]
       },
@@ -142,24 +167,28 @@
           {
             "component": "R2",
             "pin": "b"
+          },
+          {
+            "component": "LED1",
+            "pin": "cathode"
           }
         ]
       },
       {
-        "id": "in",
+        "id": "n1",
         "pins": [
           {
             "component": "IN1",
             "pin": "plus"
           },
           {
-            "component": "Fuzz",
-            "pin": "b"
+            "component": "FS1",
+            "pin": "in"
           }
         ]
       },
       {
-        "id": "tap",
+        "id": "n2",
         "pins": [
           {
             "component": "Fuzz",
@@ -172,7 +201,7 @@
         ]
       },
       {
-        "id": "b1",
+        "id": "n3",
         "pins": [
           {
             "component": "C1",
@@ -189,7 +218,7 @@
         ]
       },
       {
-        "id": "e2",
+        "id": "n4",
         "pins": [
           {
             "component": "Q2",
@@ -206,7 +235,7 @@
         ]
       },
       {
-        "id": "c1",
+        "id": "n5",
         "pins": [
           {
             "component": "Q1",
@@ -223,7 +252,7 @@
         ]
       },
       {
-        "id": "c2",
+        "id": "n6",
         "pins": [
           {
             "component": "Q2",
@@ -240,7 +269,7 @@
         ]
       },
       {
-        "id": "vol",
+        "id": "n7",
         "pins": [
           {
             "component": "C2",
@@ -253,15 +282,67 @@
         ]
       },
       {
-        "id": "out",
+        "id": "n8",
+        "pins": [
+          {
+            "component": "OUT1",
+            "pin": "signal"
+          },
+          {
+            "component": "FS1",
+            "pin": "out"
+          }
+        ]
+      },
+      {
+        "id": "n9",
+        "pins": [
+          {
+            "component": "Fuzz",
+            "pin": "b"
+          },
+          {
+            "component": "FS1",
+            "pin": "send"
+          }
+        ]
+      },
+      {
+        "id": "n10",
         "pins": [
           {
             "component": "Volume",
             "pin": "w"
           },
           {
-            "component": "OUT1",
-            "pin": "signal"
+            "component": "FS1",
+            "pin": "ret"
+          }
+        ]
+      },
+      {
+        "id": "n11",
+        "pins": [
+          {
+            "component": "FS1",
+            "pin": "lamp_b"
+          },
+          {
+            "component": "RL",
+            "pin": "a"
+          }
+        ]
+      },
+      {
+        "id": "n12",
+        "pins": [
+          {
+            "component": "RL",
+            "pin": "b"
+          },
+          {
+            "component": "LED1",
+            "pin": "anode"
           }
         ]
       }
@@ -272,216 +353,441 @@
       "components": {
         "IN1": {
           "x": 40,
-          "y": 60,
+          "y": 100,
           "rotation": 0
         },
-        "Fuzz": {
-          "x": 280,
-          "y": 60,
+        "FS1": {
+          "x": 140,
+          "y": 90,
           "rotation": 0
         },
-        "C1": {
-          "x": 520,
-          "y": 60,
+        "RL": {
+          "x": 260,
+          "y": 120,
           "rotation": 0
         },
-        "Q1": {
-          "x": 760,
-          "y": 60,
-          "rotation": 0
-        },
-        "Q2": {
-          "x": 1000,
-          "y": 60,
-          "rotation": 0
-        },
-        "R1": {
-          "x": 40,
-          "y": 260,
-          "rotation": 0
-        },
-        "R2": {
-          "x": 280,
-          "y": 260,
-          "rotation": 0
-        },
-        "R3": {
-          "x": 520,
-          "y": 260,
-          "rotation": 0
-        },
-        "R4": {
-          "x": 760,
-          "y": 260,
-          "rotation": 0
-        },
-        "C2": {
-          "x": 1000,
-          "y": 260,
-          "rotation": 0
-        },
-        "Volume": {
-          "x": 40,
-          "y": 460,
+        "LED1": {
+          "x": 340,
+          "y": 115,
           "rotation": 0
         },
         "OUT1": {
-          "x": 280,
-          "y": 460,
+          "x": 700,
+          "y": 90,
           "rotation": 0
         },
-        "V1": {
-          "x": 520,
+        "Fuzz": {
+          "x": 140,
+          "y": 330,
+          "rotation": 90,
+          "mirrored": true
+        },
+        "C1": {
+          "x": 220,
+          "y": 335,
+          "rotation": 0
+        },
+        "Q1": {
+          "x": 300,
+          "y": 320,
+          "rotation": 0
+        },
+        "R1": {
+          "x": 310,
+          "y": 430,
+          "rotation": 90
+        },
+        "Q2": {
+          "x": 400,
+          "y": 370,
+          "rotation": 0
+        },
+        "R4": {
+          "x": 410,
+          "y": 320,
+          "rotation": 270
+        },
+        "R3": {
+          "x": 400,
+          "y": 240,
+          "rotation": 180
+        },
+        "R2": {
+          "x": 410,
           "y": 460,
+          "rotation": 90
+        },
+        "C2": {
+          "x": 500,
+          "y": 415,
+          "rotation": 0
+        },
+        "Volume": {
+          "x": 560,
+          "y": 440,
+          "rotation": 90,
+          "mirrored": true
+        },
+        "V1": {
+          "x": 740,
+          "y": 300,
           "rotation": 0
         }
       },
-      "wires": [],
+      "wires": [
+        {
+          "net": "n1",
+          "points": [
+            {
+              "x": 60,
+              "y": 100
+            },
+            {
+              "x": 140,
+              "y": 100
+            }
+          ]
+        },
+        {
+          "net": "n8",
+          "points": [
+            {
+              "x": 220,
+              "y": 100
+            },
+            {
+              "x": 700,
+              "y": 100
+            }
+          ]
+        },
+        {
+          "net": "lamp0",
+          "points": [
+            {
+              "x": 140,
+              "y": 130
+            },
+            {
+              "x": 120,
+              "y": 130
+            }
+          ]
+        },
+        {
+          "net": "n11",
+          "points": [
+            {
+              "x": 220,
+              "y": 130
+            },
+            {
+              "x": 260,
+              "y": 130
+            }
+          ]
+        },
+        {
+          "net": "n12",
+          "points": [
+            {
+              "x": 320,
+              "y": 130
+            },
+            {
+              "x": 340,
+              "y": 130
+            }
+          ]
+        },
+        {
+          "net": "n9",
+          "points": [
+            {
+              "x": 160,
+              "y": 160
+            },
+            {
+              "x": 160,
+              "y": 320
+            }
+          ]
+        },
+        {
+          "net": "n2",
+          "points": [
+            {
+              "x": 190,
+              "y": 350
+            },
+            {
+              "x": 220,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "net": "n3",
+          "points": [
+            {
+              "x": 260,
+              "y": 350
+            },
+            {
+              "x": 280,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "net": "n3",
+          "points": [
+            {
+              "x": 280,
+              "y": 350
+            },
+            {
+              "x": 300,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "net": "n3",
+          "points": [
+            {
+              "x": 280,
+              "y": 350
+            },
+            {
+              "x": 280,
+              "y": 250
+            },
+            {
+              "x": 400,
+              "y": 250
+            }
+          ]
+        },
+        {
+          "net": "n5",
+          "points": [
+            {
+              "x": 340,
+              "y": 370
+            },
+            {
+              "x": 340,
+              "y": 400
+            }
+          ]
+        },
+        {
+          "net": "n5",
+          "points": [
+            {
+              "x": 340,
+              "y": 400
+            },
+            {
+              "x": 340,
+              "y": 410
+            }
+          ]
+        },
+        {
+          "net": "n5",
+          "points": [
+            {
+              "x": 340,
+              "y": 400
+            },
+            {
+              "x": 400,
+              "y": 400
+            }
+          ]
+        },
+        {
+          "net": "n4",
+          "points": [
+            {
+              "x": 440,
+              "y": 380
+            },
+            {
+              "x": 440,
+              "y": 370
+            }
+          ]
+        },
+        {
+          "net": "n4",
+          "points": [
+            {
+              "x": 440,
+              "y": 370
+            },
+            {
+              "x": 440,
+              "y": 360
+            }
+          ]
+        },
+        {
+          "net": "n4",
+          "points": [
+            {
+              "x": 440,
+              "y": 370
+            },
+            {
+              "x": 480,
+              "y": 370
+            },
+            {
+              "x": 480,
+              "y": 250
+            },
+            {
+              "x": 460,
+              "y": 250
+            }
+          ]
+        },
+        {
+          "net": "n6",
+          "points": [
+            {
+              "x": 440,
+              "y": 420
+            },
+            {
+              "x": 440,
+              "y": 430
+            }
+          ]
+        },
+        {
+          "net": "n6",
+          "points": [
+            {
+              "x": 440,
+              "y": 430
+            },
+            {
+              "x": 440,
+              "y": 440
+            }
+          ]
+        },
+        {
+          "net": "n6",
+          "points": [
+            {
+              "x": 440,
+              "y": 430
+            },
+            {
+              "x": 500,
+              "y": 430
+            }
+          ]
+        },
+        {
+          "net": "n7",
+          "points": [
+            {
+              "x": 540,
+              "y": 430
+            },
+            {
+              "x": 580,
+              "y": 430
+            }
+          ]
+        },
+        {
+          "net": "n10",
+          "points": [
+            {
+              "x": 610,
+              "y": 460
+            },
+            {
+              "x": 640,
+              "y": 460
+            },
+            {
+              "x": 640,
+              "y": 190
+            },
+            {
+              "x": 200,
+              "y": 190
+            },
+            {
+              "x": 200,
+              "y": 160
+            }
+          ]
+        }
+      ],
       "labels": [
         {
           "name": "gnd",
+          "x": 120,
+          "y": 130
+        },
+        {
+          "name": "neg",
+          "x": 380,
+          "y": 130
+        },
+        {
+          "name": "gnd",
           "x": 60,
-          "y": 120
+          "y": 160
         },
         {
           "name": "gnd",
-          "x": 540,
-          "y": 460
-        },
-        {
-          "name": "gnd",
-          "x": 800,
-          "y": 70
-        },
-        {
-          "name": "gnd",
-          "x": 820,
-          "y": 270
-        },
-        {
-          "name": "gnd",
-          "x": 280,
-          "y": 90
-        },
-        {
-          "name": "gnd",
-          "x": 40,
-          "y": 490
-        },
-        {
-          "name": "neg",
-          "x": 540,
-          "y": 520
-        },
-        {
-          "name": "neg",
-          "x": 100,
-          "y": 270
-        },
-        {
-          "name": "neg",
-          "x": 340,
-          "y": 270
-        },
-        {
-          "name": "in",
-          "x": 60,
-          "y": 60
-        },
-        {
-          "name": "in",
-          "x": 340,
-          "y": 90
-        },
-        {
-          "name": "tap",
-          "x": 310,
-          "y": 60
-        },
-        {
-          "name": "tap",
-          "x": 520,
-          "y": 75
-        },
-        {
-          "name": "b1",
-          "x": 560,
-          "y": 75
-        },
-        {
-          "name": "b1",
           "x": 760,
-          "y": 90
+          "y": 300
         },
         {
-          "name": "b1",
+          "name": "gnd",
+          "x": 340,
+          "y": 330
+        },
+        {
+          "name": "gnd",
+          "x": 440,
+          "y": 300
+        },
+        {
+          "name": "gnd",
+          "x": 160,
+          "y": 380
+        },
+        {
+          "name": "gnd",
           "x": 580,
-          "y": 270
-        },
-        {
-          "name": "e2",
-          "x": 1040,
-          "y": 70
-        },
-        {
-          "name": "e2",
-          "x": 760,
-          "y": 270
-        },
-        {
-          "name": "e2",
-          "x": 520,
-          "y": 270
-        },
-        {
-          "name": "c1",
-          "x": 800,
-          "y": 110
-        },
-        {
-          "name": "c1",
-          "x": 40,
-          "y": 270
-        },
-        {
-          "name": "c1",
-          "x": 1000,
-          "y": 90
-        },
-        {
-          "name": "c2",
-          "x": 1040,
-          "y": 110
-        },
-        {
-          "name": "c2",
-          "x": 280,
-          "y": 270
-        },
-        {
-          "name": "c2",
-          "x": 1000,
-          "y": 275
-        },
-        {
-          "name": "vol",
-          "x": 1040,
-          "y": 275
-        },
-        {
-          "name": "vol",
-          "x": 100,
           "y": 490
         },
         {
-          "name": "out",
-          "x": 70,
-          "y": 460
+          "name": "neg",
+          "x": 760,
+          "y": 360
         },
         {
-          "name": "out",
-          "x": 280,
+          "name": "neg",
+          "x": 340,
           "y": 470
+        },
+        {
+          "name": "neg",
+          "x": 440,
+          "y": 500
         }
       ]
     }

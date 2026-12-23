@@ -83,7 +83,7 @@ Kinds of model:
   (output `j` with respect to control `c`) for the control voltages `v`. It must not allocate memory.
   `ctx` is a `NonlinearContext`: the parameters, `dt`, the pin voltages of the last linear solve and
   `state` (read it here, update it in `commit`).
-- `damping` (optional, default true): set it to false if the model has junctions, to leave its controls out of the check that halves a Newton step that makes the residual bigger.
+- `damping` (optional, default true): set it to false if the model has junctions or a transistor (the built-in diode, BJT, JFET and MOSFET do), to leave its controls out of the check that halves a Newton step that makes the residual bigger.
 - `limit(ctx, control, vNew, vOld)` (optional): limits a Newton step, for example `pnjlim` for
   diodes. Return `vNew` to leave it unchanged.
 

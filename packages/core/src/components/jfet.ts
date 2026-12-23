@@ -110,6 +110,7 @@ function jfet(polarity: Polarity): ComponentPlugin {
               { plus: 's', minus: 'd' },
             ],
         outputs: [n ? { from: 'd', to: 's' } : { from: 's', to: 'd' }],
+        damping: false,
         evaluate(ctx, v, i, jac) {
           // The threshold is given as a negative number for both polarities (the P-channel mirror).
           const vto = -Math.abs(value(ctx, 'vto'));

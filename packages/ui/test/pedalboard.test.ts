@@ -294,7 +294,8 @@ describe('the panel of a pedal on the board', () => {
     const entry = added.value.entries[0]!;
     expect(entry.id).toBe('Lamp1');
     expect(pedalLeds(entry).map((c) => c.component)).toEqual(['Lamp1.D1']);
-    expect(pedalLeds(lamp.entries[0]!)).toEqual([]);
+    // The fuzz has its own LED, the one of its footswitch.
+    expect(pedalLeds(lamp.entries[0]!).map((c) => c.component)).toEqual(['Fuzz1.LED1']);
   });
 
   it('is found in the circuit of the board as that name, with the footswitch among its controls', () => {

@@ -113,6 +113,7 @@ function mosfet(polarity: Polarity): ComponentPlugin {
               { plus: 's', minus: 'd' },
             ],
         outputs: [n ? { from: 'd', to: 's' } : { from: 's', to: 'd' }],
+        damping: false,
         evaluate(ctx, v, i, jac) {
           const vto = Math.abs(value(ctx, 'vto')); // a magnitude for both polarities
           const beta = value(ctx, 'kp') / 2;

@@ -41,15 +41,22 @@ describe('fuzz-two-transistor.json', () => {
   it('has the bias point of the hand calculation', () => {
     const op = solveOperatingPoint(file.circuit);
     if (!op.ok) throw new Error(op.message);
-    const v = (net: string) => op.voltages.find((x) => x.net === net)!.volts;
+    // The nets have no names in the drawing, so a net is found by one of its pins.
+    const v = (pin: string): number => {
+      const [component, name] = pin.split('.');
+      const net = file.circuit.nets.find((n) =>
+        n.pins.some((p) => p.component === component && p.pin === name),
+      )!;
+      return op.voltages.find((x) => x.net === net.id)!.volts;
+    };
     // Germanium base-emitter voltage about -0.2 V; Q1 collector 1 V below ground; Q2 collector
     // 9 V - Ic * 5.6 k with Ic = (e2 voltage) / 1 k.
-    expect(Math.abs(v('b1') + 0.2)).toBeLessThan(0.02);
-    expect(v('c1')).toBeLessThan(-0.9);
-    expect(v('c1')).toBeGreaterThan(-1.1);
-    expect(Math.abs(v('c2') + 4.7)).toBeLessThan(0.3);
-    const ie2 = -v('e2') / 1000;
-    expect(Math.abs(v('c2') - (-9 + ie2 * 5600)) / 5600).toBeLessThan(5e-5);
+    expect(Math.abs(v('Q1.b') + 0.2)).toBeLessThan(0.02);
+    expect(v('Q1.c')).toBeLessThan(-0.9);
+    expect(v('Q1.c')).toBeGreaterThan(-1.1);
+    expect(Math.abs(v('Q2.c') + 4.7)).toBeLessThan(0.3);
+    const ie2 = -v('Q2.e') / 1000;
+    expect(Math.abs(v('Q2.c') - (-9 + ie2 * 5600)) / 5600).toBeLessThan(5e-5);
   });
 
   it('the Fuzz knob makes more distortion as it goes up', () => {

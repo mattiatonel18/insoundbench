@@ -37,9 +37,20 @@ footswitch is a 3PDT true bypass:
 | `send`, `ret` | to the effect circuit input and from its output         |
 | `lamp_a/b`    | a third pole, closed when engaged, to switch the LED on |
 
+The symbol is a box with the name of every pin written in it and the state (`ON` or `BYPASS`) in the middle, and the dot is filled while it is engaged. To use it: the guitar side goes to `in`, the output to `out`, the circuit of the pedal sits between `send` (its input) and `ret` (its output), and for the LED the supply goes to `lamp_a` and `lamp_b` leads to the resistor and the LED. The pedals in `circuits/` (fuzz, JFET booster, MOSFET overdrive) are wired this way: open one to see it.
+
 Engaged: `in`–`send` and `ret`–`out` closed, `in`–`out` open. Bypassed: `in`–`out` closed, the effect
 is disconnected from both jacks (so it does not load the previous pedal). A closed contact is 10 mΩ,
 an open one is an open circuit. `engaged` is a live parameter: it can change while playing.
+
+A bypassed pedal costs almost nothing. The engine (`AudioEngine`, option `prune`, on by default) takes
+out of the calculation what a bypassed footswitch cuts off: the circuit of the pedal, its battery and
+its LED, which are joined to the audio only through the open contacts and through ground. When the
+footswitch is engaged again they are put back, starting from their operating point, which is where a
+real pedal sits while it is bypassed (it stays powered); the state of everything else (capacitors,
+voltages) is kept, so the sound does not restart. Probes on a net inside a bypassed pedal read 0 V and
+its LED carries no current. A part that the audio never reaches is left alone. Measured on three pedals
+with a footswitch each, at 1x: all engaged 67 % of real time, two of them bypassed 11 %.
 
 ## Convergence
 
