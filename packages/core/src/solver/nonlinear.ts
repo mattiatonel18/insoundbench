@@ -75,6 +75,9 @@ export class NonlinearNetwork {
   private readonly slots: Slot[] = [];
   private readonly ctrlSlot: Int32Array;
   private readonly ctrlLocal: Int32Array;
+  /** The outputs of the device of each control: `[outStart, outEnd)`. Only those depend on it. */
+  private readonly outStart: Int32Array;
+  private readonly outEnd: Int32Array;
   /** 1 for the controls of devices that take part in the damping of the Newton steps. */
   private readonly damped: Uint8Array;
   private readonly plus: Int32Array;
@@ -134,6 +137,8 @@ export class NonlinearNetwork {
 
     this.ctrlSlot = new Int32Array(nCtrl);
     this.ctrlLocal = new Int32Array(nCtrl);
+    this.outStart = new Int32Array(nCtrl);
+    this.outEnd = new Int32Array(nCtrl);
     this.damped = new Uint8Array(nCtrl);
     this.plus = new Int32Array(nCtrl);
     this.minus = new Int32Array(nCtrl);
@@ -143,6 +148,8 @@ export class NonlinearNetwork {
       for (let c = 0; c < slot.nc; c++) {
         this.ctrlSlot[slot.ctrlBase + c] = s;
         this.ctrlLocal[slot.ctrlBase + c] = c;
+        this.outStart[slot.ctrlBase + c] = slot.outBase;
+        this.outEnd[slot.ctrlBase + c] = slot.outBase + slot.no;
         this.damped[slot.ctrlBase + c] = slot.device.ports.damping === false ? 0 : 1;
         this.plus[slot.ctrlBase + c] = slot.device.controlPlus[c]!;
         this.minus[slot.ctrlBase + c] = slot.device.controlMinus[c]!;
@@ -273,8 +280,12 @@ export class NonlinearNetwork {
 
       for (let p = 0; p < P; p++) {
         for (let c = 0; c < P; c++) {
+          // The current of a device depends only on its own controls: the other terms are zero.
           let kj = 0;
-          for (let q = 0; q < Q; q++) kj += this.kMat[p * Q + q]! * this.jBig[q * P + c]!;
+          const end = this.outEnd[c]!;
+          for (let q = this.outStart[c]!; q < end; q++) {
+            kj += this.kMat[p * Q + q]! * this.jBig[q * P + c]!;
+          }
           this.jac[p * P + c] = (p === c ? 1 : 0) - kj;
         }
         this.delta[p] = -this.f[p]!;

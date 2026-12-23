@@ -30,6 +30,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The virtual guitar is played on its strings: click a string to pluck it, or drag across several to strum, harder when faster.
 - Opening the pedalboard now shows the pedalboard view: the guitar, each pedal as a box with its own knobs, bypass footswitch and LED, and the output, in chain order, with the order changed by moving pedals; the schematic is one button away.
 - Applying an edited pedal to the board keeps the settings of the controls that still exist.
+- Faster Newton iterations: the Jacobian only combines the outputs of each device with its own controls.
+
+### Fixed
+- Two or more pedals in a row no longer make the audio stutter: the solver stopped halving the Newton step of diodes, JFETs and MOSFETs, which made it divide time steps and need up to 36 iterations per sample. A JFET after a fuzz now converges in about 4.
 
 ## [0.7.1] - 2026-12-19
 ### Added

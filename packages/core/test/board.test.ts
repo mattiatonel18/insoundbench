@@ -389,6 +389,39 @@ describe('assembleBoard: the example pedals of the repository', () => {
   });
 });
 
+describe('assembleBoard: the work of the solver on a board', () => {
+  const pedals = { fuzz: fuzzJson, booster: boosterJson, overdrive: overdriveJson };
+
+  // A step that needs many Newton iterations, or is divided in smaller steps, is slow: two pedals
+  // in a row must not cost much more than the sum of the two alone, or the sound stutters.
+  for (const [first, second] of [
+    ['fuzz', 'booster'],
+    ['booster', 'fuzz'],
+    ['fuzz', 'overdrive'],
+    ['overdrive', 'fuzz'],
+  ] as const) {
+    it(`${first} then ${second} converge in a few iterations, without dividing the steps`, () => {
+      const made = board([
+        { id: 'A', file: pedals[first] as unknown as CircuitFile },
+        { id: 'B', file: pedals[second] as unknown as CircuitFile },
+      ]);
+      const s = solverOf(made);
+      s.solveDc();
+      let iterations = 0;
+      let solves = 0;
+      const steps = 4800;
+      for (let k = 0; k < steps; k++) {
+        s.setParam('IN1', 'signal', 0.2 * Math.sin((2 * Math.PI * 196 * k) / 48_000));
+        s.step();
+        iterations += s.newtonIterations;
+        solves += s.substeps;
+      }
+      expect(iterations / steps).toBeLessThan(8);
+      expect(solves / steps).toBeLessThan(1.3);
+    });
+  }
+});
+
 describe('assembleBoard: the pickup of the guitar', () => {
   /** Peak at `out` for a sine of `freq` Hz and 1 V on the guitar, after the start-up has passed. */
   function peak(options: Parameters<typeof assembleBoard>[1], freq: number): number {

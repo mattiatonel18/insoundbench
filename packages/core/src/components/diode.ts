@@ -108,6 +108,7 @@ export const diode: ComponentPlugin = {
     ports: {
       controls: [{ plus: 'anode', minus: 'cathode' }],
       outputs: [{ from: 'anode', to: 'cathode' }],
+      damping: false,
       evaluate(ctx, v, i, jac) {
         const is = saturationCurrent(ctx);
         const vt = slopeVoltage(ctx);
