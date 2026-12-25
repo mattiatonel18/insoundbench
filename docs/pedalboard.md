@@ -26,6 +26,25 @@ guitar --(LG)--(RG)--+-- P1 -- link1 -- P2 -- link2 -- P3 -- out
 input `IN1`, output `OUT1`, and the pickup: optional coil `LG`, series resistor `RG` and capacitor to ground `CG`, each left out when its value is zero or missing) or a list of issues: ids
 that are reserved or repeated, a pedal without input or output, a circuit that does not flatten.
 
+## Free cables
+
+By default the pedals are chained in the order given. With `options.cables` the wiring is free: a
+list of `{ from, to }`, where `from` is the guitar (`IN1`) or a pedal (its output jack) and `to` is the
+output (`OUT1`) or a pedal (its input jack). `chainCables(ids)` gives the cables of a chain.
+
+| Wiring                         | What the circuit gets                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| one cable into a jack          | the two jacks are one net (nets are named `<pedal>_out`)                              |
+| one output into several inputs | a Y cable: the nets are joined, so the loads add up and load the source               |
+| several cables into one input  | a passive mixer: each source through 10 k (`<id>_mix1`, `_mix2`…) into net `<id>_mix` |
+| nothing plugged into an input  | 10 MΩ to ground (`<id>_open`), so the matrix stays solvable                           |
+
+`signalPath(ids, cables)` tells which pedals can be reached from the guitar and which reach the
+output (`heard` is false when the guitar cannot reach the output; `assembleBoard` then adds a
+warning). A pedal that is not in the signal path is still in the circuit, with its knobs, but is not
+heard. A cable from a pedal to itself, from the output, to the guitar, or two equal cables, are
+refused. A loop of pedals (feedback) is allowed: it is electrically valid.
+
 ## Bypass: `core/footswitch`
 
 The bypass is a part of the pedal's own schematic, so it works however the pedal is built. The
@@ -74,7 +93,7 @@ not a usable pedal is refused with the reason). Adding, moving or removing a ped
 guitar, builds the board again and keeps the knobs and switches as they were left, for the pedals
 that are still there; the sound stops while it is built.
 
-The chain is linear for now. The state (`packages/ui/src/pedalboard.ts`) keeps each pedal as an
+The interface chains the pedals in a line for now (free cables are in the engine; see above). The state (`packages/ui/src/pedalboard.ts`) keeps each pedal as an
 entry with its own id, so that free wiring between pedals can be added later.
 
 ### Saving the board
