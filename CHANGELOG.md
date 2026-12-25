@@ -24,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `pruneBypassed` in the core, and `captureState` / `restoreState` in the solver: a circuit can leave out the parts that a bypassed footswitch cuts off and take over the state of the solver it replaces.
 - Component names and values are placed automatically in a free spot (away from wires, symbols and other text), can be dragged by hand (double-click to place them again) and can be hidden from the properties panel. The layout of a file may carry `nameLabel` / `valueLabel` for each component.
 - The op-amp slew rate is shown and typed in V/µs and accepts V/µs, V/ms, V/s and SI prefixes (`0.5 V/us`, `500 kV/s`).
+- Virtual guitar: a fret (0 to 12) can be pressed on every string, with buttons or with the keys Z X C V B N M , . / (frets 0 to 9), so the same string plays other notes; the string names show the note.
+- The strings shake and their key number flashes when plucked from the keyboard or the Strum button, and the Strum button animates.
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.

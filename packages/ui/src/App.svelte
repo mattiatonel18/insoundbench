@@ -168,6 +168,7 @@
 
   import { controlFor, formatParam, paramValue, parseParam, summary } from './params';
   import { stepInSeries } from './units';
+  import { fretOfKey } from './stringPick';
   import type { CircuitDefinition, ParamDefinition } from './core';
 
   const version = __APP_VERSION__;
@@ -748,22 +749,34 @@
   let sampleNumber = $state(1);
   const STRINGS = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 
+  // The fret that is pressed on the virtual guitar, and what moves on the screen when it is played.
+  let fret = $state(0);
+  let pluckCounts = $state<number[]>([]);
+  let strumming = $state(false);
+
   function pluck(string: number, velocity = 0.8) {
-    session?.pluck(string, velocity);
+    pluckCounts[string] = (pluckCounts[string] ?? 0) + 1;
+    session?.pluck(string, velocity, fret);
   }
 
   function strum() {
+    strumming = true;
+    setTimeout(() => (strumming = false), 350);
     STRINGS.forEach((_, string) => setTimeout(() => pluck(string, 0.7), string * 35));
   }
 
-  // The digits 1 to 6 pluck the strings of the virtual guitar.
+  // The digits 1 to 6 pluck the strings of the virtual guitar; the bottom row of letters (Z X C V B
+  // N M , . /) presses the frets 0 to 9.
   $effect(() => {
     if (!playing || inputDevice !== VIRTUAL_GUITAR) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.matches('input, select, textarea') || event.repeat) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       const string = '123456'.indexOf(event.key);
       if (string >= 0) pluck(string);
+      const pressed = event.shiftKey ? -1 : fretOfKey(event.key);
+      if (pressed >= 0) fret = pressed;
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1808,10 +1821,20 @@
                 names={STRINGS}
                 enabled={playing}
                 onpluck={pluck}
+                plucks={pluckCounts}
+                {fret}
+                onfret={(n) => (fret = n)}
+                fretLabel={t('audio.fretLabel')}
                 label={t('audio.guitar')}
               />
               <p class="note">{t('audio.pluckHint')}</p>
-              <button type="button" disabled={!playing} onclick={strum}>{t('audio.strum')}</button>
+              <button
+                type="button"
+                class="strum"
+                class:strummed={strumming}
+                disabled={!playing}
+                onclick={strum}>{t('audio.strum')}</button
+              >
             </div>
           {:else if inputDevice !== TEST_TONE &&
             inputDevice !== WHITE_NOISE}
@@ -2933,6 +2956,21 @@
     flex-wrap: wrap;
     gap: 1rem;
     align-items: flex-start;
+  }
+
+  .strum.strummed {
+    animation: strummed 0.35s ease-out;
+  }
+
+  @keyframes strummed {
+    0% {
+      transform: translateY(2px) scale(0.94);
+      box-shadow: 0 0 0 0 var(--accent, currentColor);
+    }
+    100% {
+      transform: none;
+      box-shadow: 0 0 0 8px transparent;
+    }
   }
 
   .instruments {

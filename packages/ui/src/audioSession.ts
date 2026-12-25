@@ -214,9 +214,12 @@ export class AudioSession {
     this.send({ type: 'probes', nets });
   }
 
-  /** Plucks a string of the virtual guitar (0 is the lowest). Does nothing without the guitar. */
-  pluck(string: number, velocity = 0.8): void {
-    const message: PluckMessage = { type: 'pluck', string, velocity };
+  /**
+   * Plucks a string of the virtual guitar (0 is the lowest), pressed at `fret` (0 is open). Does
+   * nothing without the guitar.
+   */
+  pluck(string: number, velocity = 0.8, fret = 0): void {
+    const message: PluckMessage = { type: 'pluck', string, velocity, fret };
     this.guitar?.port.postMessage(message);
   }
 

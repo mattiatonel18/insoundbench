@@ -40,3 +40,26 @@ export function pluckVelocity(speed: number): number {
   if (!Number.isFinite(speed) || speed <= 0) return 0.3;
   return Math.min(1, 0.3 + speed * 0.6);
 }
+
+/** The highest fret of the virtual guitar. */
+export const MAX_FRET = 12;
+
+/** The keys that choose the fret, as `event.key` values: the bottom row, from the open string. */
+export const FRET_KEYS: readonly string[] = ['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/'];
+
+/** The fret a key chooses, or -1. */
+export function fretOfKey(key: string): number {
+  return FRET_KEYS.indexOf(key.toLowerCase());
+}
+
+const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+
+/** The note of a string pressed at a fret: `noteAt('E2', 5)` is `A2`. Empty if `open` is not a note name. */
+export function noteAt(open: string, fret: number): string {
+  const match = /^([A-G])([♯#]?)(-?\d+)$/.exec(open);
+  if (match === null) return '';
+  const base = NOTES.indexOf(`${match[1]}${match[2] === '' ? '' : '♯'}`);
+  if (base < 0) return '';
+  const index = base + fret;
+  return `${NOTES[((index % 12) + 12) % 12]}${Number(match[3]) + Math.floor(index / 12)}`;
+}

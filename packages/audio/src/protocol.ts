@@ -104,4 +104,6 @@ export interface PluckMessage {
   string: number;
   /** 0 to 1. */
   velocity?: number;
+  /** Fret the string is pressed at: 0 (open, the default) to 12. */
+  fret?: number;
 }
