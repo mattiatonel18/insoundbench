@@ -5,49 +5,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
 ### Added
-- `core/footswitch`: 3PDT true-bypass block (`engaged`, live) with a lamp pole, for building the bypass inside a pedal's own schematic.
-- Pedalboard engine in core (`pedalOf`, `assembleBoard`): pedals chained in one circuit with the guitar and the output, each with its own controls (`docs/pedalboard.md`).
-- Pedalboard section in the side panel: chain pedals (from the examples or a circuit file), reorder them, set the guitar resistance, and open the board as one circuit with every pedal's controls in the front panel.
-- Save and load the pedalboard as a file (`*.board.json`): chain, controls and guitar resistance, with each pedal's circuit included.
-- Pickup model for the board's guitar: coil inductance, series resistance and cable capacitance, each of which can be switched off or edited, with single coil, humbucker and ideal-source presets.
-- White noise as an audio input source, to hear and measure how a circuit treats every frequency at once.
-- Seven dry guitar recordings as an audio input source, from DryGuitarSamples by Mike Oliphant (CC BY 4.0).
-- Pedal | Pedalboard mode switch: the pedal you are drawing is kept while you look at the board.
-- Edit a pedal from the pedalboard, then apply the changes to the board or discard them.
-- Update a pedal of the pedalboard from a circuit file, keeping the settings of the controls it still has.
-- Optional `appearance` block in the circuit file (case color, knob style, backplate, footswitch style, printed name) for the look of a pedal; read with validation and written back when saving.
-- The front panel draws the look of a pedal: case color, knob style (metal, black plastic, chicken-head), a black plastic or brushed-metal plate behind the controls, and a small or large footswitch; also on the pedalboard.
-- "Look of the pedal" group in the panel (Pedal mode) to choose the case color, knob style, plate behind the knobs, footswitch and printed name, saved in the pedal's file.
-- Patch cables drawn between the pedals of the pedalboard view, in chain order, from the guitar to the output.
-- Potentiometer controls on the front panel can be drawn as a rocker pedal (treadle) instead of a knob, chosen in the panel editor and saved in the pedal file. The pedalboard shows it, and the labels chosen in the pedal file, on each pedal.
-- `pruneBypassed` in the core, and `captureState` / `restoreState` in the solver: a circuit can leave out the parts that a bypassed footswitch cuts off and take over the state of the solver it replaces.
-- Component names and values are placed automatically in a free spot (away from wires, symbols and other text), can be dragged by hand (double-click to place them again) and can be hidden from the properties panel. The layout of a file may carry `nameLabel` / `valueLabel` for each component.
+- Pedalboard: pedals (from the examples or a circuit file) chained with the guitar and the output in one circuit, each with its own controls on the front panel; save and load it as `*.board.json`; edit a pedal from the board and apply or discard the changes; update a pedal from a file keeping the settings of its controls (`docs/pedalboard.md`).
+- Pedalboard view: the guitar, each pedal as a box with its knobs, bypass footswitch and LED, and the output, joined by patch cables. Boxes can be dragged anywhere, cables are plugged by dragging from jack to jack (Y cables, a passive mixer when several cables meet at an input, loops) and unplugged by clicking them; cables and places are saved in the board file, and pedals out of the signal path are faded. Pedal | Pedalboard mode switch.
+- Pickup model for the board's guitar: coil, series resistance and cable capacitance, each of which can be switched off or edited, with single coil, humbucker and ideal-source presets.
+- Look of a pedal: optional `appearance` block in the circuit file (case color, knob style, backplate, footswitch style, printed name), drawn on the front panel and on the board and edited in the "Look of the pedal" group; potentiometers can be drawn as a rocker pedal (treadle).
+- `core/footswitch`: 3PDT true-bypass block (`engaged`, live) with a lamp pole. The audio engine leaves out a bypassed pedal and puts it back from its operating point (`pruneBypassed`, `captureState` / `restoreState`, option `prune`).
+- Menu bar (File, Edit, Simulation, View, Help) with keyboard navigation; View > Measure shows or hides the oscilloscope, the spectrum and distortion and the frequency response. Help window with a guide, four short tutorials and the shortcuts, in Italian and English.
+- Virtual guitar: frets 0 to 12 on every string (buttons, or the keys Z X C V B N M , . / for frets 0 to 9), note names on the strings, and shaking strings and a Strum button animation when played from the screen or the keyboard.
+- White noise and seven dry guitar recordings (DryGuitarSamples by Mike Oliphant, CC BY 4.0) as audio input sources.
+- Component names and values are placed automatically in a free spot, can be dragged (double-click to place them again) and hidden; the layout may carry `nameLabel` / `valueLabel`.
 - The op-amp slew rate is shown and typed in V/µs and accepts V/µs, V/ms, V/s and SI prefixes (`0.5 V/us`, `500 kV/s`).
-- Virtual guitar: a fret (0 to 12) can be pressed on every string, with buttons or with the keys Z X C V B N M , . / (frets 0 to 9), so the same string plays other notes; the string names show the note.
-- The strings shake and their key number flashes when plucked from the keyboard or the Strum button, and the Strum button animates.
-- Pedalboard engine: free wiring between the jacks (`cables`), with Y cables, a passive mixer when several cables meet at an input, open jacks and `signalPath`.
-- Pedalboard view: boxes can be dragged anywhere, and patch cables are plugged by dragging from jack to jack (Y cables, mixer, loops); click a cable to unplug it. Cables and places are saved in the board file. Pedals that are not in the signal path are faded.
-- Example circuit: a wah filter ("Resonant wah") with an inductor, two NPN stages, a bypass footswitch and LED, and the Wah pot drawn as a treadle; the gain peak moves from about 400 Hz to 2.2 kHz.
+- Example circuits: a wah filter with an inductor and a treadle.
 
 ### Changed
-- DC solve falls back to source stepping when the first Newton solve does not converge.
-- Junction models (diode, BJT) keep their full Newton step when the residual check halves a step.
-- Pedals on the board are named after their circuit (`Fuzz1`, `Booster1`, …) and keep their knob and switch settings when the board is built again.
-- A new pedalboard starts with a single-coil pickup and cable instead of a 10 kΩ resistor.
-- The virtual guitar is played on its strings: click a string to pluck it, or drag across several to strum, harder when faster.
-- Opening the pedalboard now shows the pedalboard view: the guitar, each pedal as a box with its own knobs, bypass footswitch and LED, and the output, in chain order, with the order changed by moving pedals; the schematic is one button away.
-- Applying an edited pedal to the board keeps the settings of the controls that still exist.
-- Faster Newton iterations: the Jacobian only combines the outputs of each device with its own controls.
-- The footswitch symbol is a box with every pin named and the state (ON / BYPASS) written in it.
-- The fuzz, JFET booster and MOSFET overdrive examples have a bypass footswitch and a status LED, and are drawn with wires instead of net labels (only ground and supply keep their symbols).
-- The audio engine no longer calculates a pedal that is bypassed, and puts it back, from its operating point, when the footswitch is engaged again, keeping the state of the rest. Option `prune` (default on).
-- The footswitch symbol is a box with every pin named and the state (ON / BYPASS) written in it.
-- The fuzz, JFET booster and MOSFET overdrive examples have a bypass footswitch and a status LED.
-- The automatic volts per division of the oscilloscope changes more slowly: it widens after 0.6 s and narrows after 2.5 s, so the trace is steadier.
+- The fuzz, JFET booster and MOSFET overdrive examples have a bypass footswitch and a status LED, and are drawn with wires (only ground and supply keep their symbols). The footswitch symbol is a box with every pin named and the state (ON / BYPASS) written in it.
+- Pedals on the board are named after their circuit (`Fuzz1`, `Booster1`, …) and keep their settings when the board is built again; a new board starts with a single-coil pickup and cable.
+- The virtual guitar is played on its strings: click one to pluck it, or drag across several to strum, harder when faster.
+- File actions, the Pedal/Pedalboard switch and the theme controls moved from the toolbar and header into the menus.
+- The automatic volts per division of the oscilloscope changes more slowly (widens after 0.6 s, narrows after 2.5 s).
 
 ### Fixed
-- Two or more pedals in a row no longer make the audio stutter: the solver stopped halving the Newton step of diodes, JFETs and MOSFETs, which made it divide time steps and need up to 36 iterations per sample. A JFET after a fuzz now converges in about 4.
+- Two or more pedals in a row no longer make the audio stutter: the solver stopped halving the Newton step of diodes, JFETs and MOSFETs, and its iterations are faster (a JFET after a fuzz converges in about 4).
+- The DC solve falls back to source stepping when the first Newton solve does not converge.
 
 ## [0.7.1] - 2026-12-19
 ### Added
