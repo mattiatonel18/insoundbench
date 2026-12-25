@@ -3,6 +3,7 @@ import type { Point, Rotation as PlacedRotation } from './geometry';
 import type { Editor } from './history';
 import {
   allItems,
+  componentBounds,
   hitTest,
   isConnectionPoint,
   itemsInRect,
@@ -27,9 +28,10 @@ import {
   renameComponent,
   rotateComponent,
   setParam,
+  setTextPlacement,
   EditorError,
 } from './schematic';
-import type { ItemRef, ParamValue, Schematic } from './schematic';
+import type { ItemRef, ParamValue, Schematic, TextKind } from './schematic';
 
 export type Tool =
   | { kind: 'select' }
@@ -98,6 +100,9 @@ interface Band {
   additive: boolean;
 }
 
+/** A name or a value dragged by hand lands on a multiple of this (schematic units). */
+const TEXT_SNAP = 5;
+
 /** A rubber band smaller than this (schematic units) is a click. */
 const MIN_BAND = 4;
 
@@ -123,6 +128,10 @@ export class EditorController {
   /** The rubber band being drawn, as a rectangle. */
   band: { x: number; y: number; width: number; height: number; crossing: boolean } | null = null;
 
+  /** The name or value being dragged: where its center is so far. */
+  textDrag: { id: string; which: TextKind; x: number; y: number } | null = null;
+
+  private textState: { id: string; which: TextKind; grab: Point; center: Point } | null = null;
   private pointer: Point | null = null;
   private clipboard: Copied | null = null;
   private pastes = 0;
@@ -192,6 +201,17 @@ export class EditorController {
 
   pointerMove(p: Point): void {
     this.pointer = p;
+    const t = this.textState;
+    if (t !== null) {
+      this.textDrag = {
+        id: t.id,
+        which: t.which,
+        x: snap(t.center.x + (p.x - t.grab.x), TEXT_SNAP),
+        y: snap(t.center.y + (p.y - t.grab.y), TEXT_SNAP),
+      };
+      this.notify();
+      return;
+    }
     const d = this.dragState;
     if (d !== null) {
       if (d.component !== null) {
@@ -256,6 +276,24 @@ export class EditorController {
 
   pointerUp(p: Point): void {
     this.pointer = p;
+    const t = this.textState;
+    if (t !== null) {
+      const moved = this.textDrag;
+      this.textState = null;
+      this.textDrag = null;
+      const c = this.editor.schematic.components.find((x) => x.id === t.id);
+      const kind = c === undefined ? undefined : this.kinds(c.type);
+      if (moved !== null && c !== undefined && kind !== undefined) {
+        const body = componentBounds(kind, c);
+        const dx = moved.x - (body.x + body.width / 2);
+        const dy = moved.y - (body.y + body.height / 2);
+        if (moved.x !== t.center.x || moved.y !== t.center.y) {
+          this.editor.apply((s) => setTextPlacement(s, t.id, t.which, { dx, dy }));
+        }
+      }
+      this.notify();
+      return;
+    }
     const d = this.dragState;
     if (d !== null) {
       this.dragState = null;
@@ -311,7 +349,10 @@ export class EditorController {
     if (command) return false;
     switch (input.key) {
       case 'Escape':
-        if (this.dragState !== null || this.bandState !== null) {
+        if (this.textState !== null) {
+          this.textState = null;
+          this.textDrag = null;
+        } else if (this.dragState !== null || this.bandState !== null) {
           this.dragState = null;
           this.drag = null;
           this.bandState = null;
@@ -517,6 +558,38 @@ export class EditorController {
     }
     this.notify();
     return 'ok';
+  }
+
+  /**
+   * Takes hold of the name or the value of a component (its center is at `center`); the next pointer
+   * moves drag it and the release puts it there. The component becomes the selection.
+   */
+  startTextDrag(id: string, which: TextKind, p: Point, center: Point): void {
+    if (this.tool.kind !== 'select') return;
+    this.setSelected([{ kind: 'component', id }]);
+    this.textState = { id, which, grab: p, center };
+    this.textDrag = null;
+    this.notify();
+  }
+
+  /** Gives the name or the value back to the automatic placement (one step of the history). */
+  resetText(id: string, which: TextKind): void {
+    const c = this.editor.schematic.components.find((x) => x.id === id);
+    const current = which === 'name' ? c?.nameLabel : c?.valueLabel;
+    this.editor.apply((s) =>
+      setTextPlacement(s, id, which, current?.hidden === true ? { hidden: true } : null),
+    );
+  }
+
+  /** Shows or hides the name or the value of a component; where it was placed is kept. */
+  setTextVisible(id: string, which: TextKind, visible: boolean): void {
+    const c = this.editor.schematic.components.find((x) => x.id === id);
+    const current = (which === 'name' ? c?.nameLabel : c?.valueLabel) ?? {};
+    const { hidden, ...place } = current;
+    void hidden;
+    this.editor.apply((s) =>
+      setTextPlacement(s, id, which, visible ? place : { ...place, hidden: true }),
+    );
   }
 
   /** Changes a parameter of a component (one step of the history). */

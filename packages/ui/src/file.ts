@@ -18,7 +18,7 @@ import {
   isValidNetName,
   pinPosition,
 } from './editor';
-import type { KindLookup, Point, Rotation, Schematic } from './editor';
+import type { KindLookup, Point, Rotation, Schematic, TextPlacement } from './editor';
 
 export type FileErrorCode =
   | 'invalid-json'
@@ -77,7 +77,14 @@ export function toFile(s: Schematic, kinds: KindLookup, extras: FileExtras = {})
     components: Object.fromEntries(
       s.components.map((c) => [
         c.id,
-        { x: c.x, y: c.y, rotation: c.rotation, ...(c.mirrored ? { mirrored: true } : {}) },
+        {
+          x: c.x,
+          y: c.y,
+          rotation: c.rotation,
+          ...(c.mirrored ? { mirrored: true } : {}),
+          ...(c.nameLabel !== undefined ? { nameLabel: { ...c.nameLabel } } : {}),
+          ...(c.valueLabel !== undefined ? { valueLabel: { ...c.valueLabel } } : {}),
+        },
       ]),
     ),
     wires: s.wires.flatMap((w) => {
@@ -194,6 +201,20 @@ export function fromFile(file: CircuitFile, kinds: KindLookup): OpenedFile {
   return { schematic: autoLayout(file, kinds), redrawn: true, extras };
 }
 
+/** Reads the placement of a name or a value from a file, ignoring what is not a number or a flag. */
+function textOptions(
+  key: 'nameLabel' | 'valueLabel',
+  raw: unknown,
+): Partial<Record<'nameLabel' | 'valueLabel', TextPlacement>> {
+  if (typeof raw !== 'object' || raw === null) return {};
+  const r = raw as Record<string, unknown>;
+  const t: TextPlacement = {};
+  if (typeof r['dx'] === 'number' && Number.isFinite(r['dx'])) t.dx = r['dx'];
+  if (typeof r['dy'] === 'number' && Number.isFinite(r['dy'])) t.dy = r['dy'];
+  if (r['hidden'] === true) t.hidden = true;
+  return Object.keys(t).length === 0 ? {} : { [key]: t };
+}
+
 function drawFromLayout(
   file: CircuitFile,
   layout: DefinitionLayout,
@@ -213,6 +234,8 @@ function drawFromLayout(
           rotation: place.rotation as Rotation,
           mirrored: place.mirrored === true,
           params: comp.params ?? {},
+          ...textOptions('nameLabel', place.nameLabel),
+          ...textOptions('valueLabel', place.valueLabel),
         },
       );
     }

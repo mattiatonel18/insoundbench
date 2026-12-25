@@ -22,6 +22,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Patch cables drawn between the pedals of the pedalboard view, in chain order, from the guitar to the output.
 - Potentiometer controls on the front panel can be drawn as a rocker pedal (treadle) instead of a knob, chosen in the panel editor and saved in the pedal file. The pedalboard shows it, and the labels chosen in the pedal file, on each pedal.
 - `pruneBypassed` in the core, and `captureState` / `restoreState` in the solver: a circuit can leave out the parts that a bypassed footswitch cuts off and take over the state of the solver it replaces.
+- Component names and values are placed automatically in a free spot (away from wires, symbols and other text), can be dragged by hand (double-click to place them again) and can be hidden from the properties panel. The layout of a file may carry `nameLabel` / `valueLabel` for each component.
+- The op-amp slew rate is shown and typed in V/µs and accepts V/µs, V/ms, V/s and SI prefixes (`0.5 V/us`, `500 kV/s`).
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.
@@ -37,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The audio engine no longer calculates a pedal that is bypassed, and puts it back, from its operating point, when the footswitch is engaged again, keeping the state of the rest. Option `prune` (default on).
 - The footswitch symbol is a box with every pin named and the state (ON / BYPASS) written in it.
 - The fuzz, JFET booster and MOSFET overdrive examples have a bypass footswitch and a status LED.
+- The automatic volts per division of the oscilloscope changes more slowly: it widens after 0.6 s and narrows after 2.5 s, so the trace is steadier.
 
 ### Fixed
 - Two or more pedals in a row no longer make the audio stutter: the solver stopped halving the Newton step of diodes, JFETs and MOSFETs, which made it divide time steps and need up to 36 iterations per sample. A JFET after a fuzz now converges in about 4.

@@ -5,6 +5,7 @@ import {
   computeScopeView,
   findTriggerStart,
   measure,
+  AutoScale,
   suggestVoltsPerDiv,
   tracePoints,
   windowSamples,
@@ -254,5 +255,64 @@ describe('captureReady (what "single" waits for)', () => {
     const late = new Float32Array(560).fill(-1);
     late.fill(1, 500);
     expect(captureReady(fill(late), settings('rising', 0), rate)).toBe(false);
+  });
+});
+
+describe('AutoScale', () => {
+  it('starts at the volts per division that fits the peak', () => {
+    expect(new AutoScale().update(0.5, 0)).toBe(suggestVoltsPerDiv(0.5));
+  });
+
+  it('opens at once when the trace goes off the screen', () => {
+    const scale = new AutoScale();
+    scale.update(0.5, 0); // 0.2 V/div
+    expect(scale.update(3, 100)).toBe(suggestVoltsPerDiv(3));
+  });
+
+  it('keeps its scale while the peak wobbles, and zooms in only after a while', () => {
+    const scale = new AutoScale();
+    const start = scale.update(1, 0);
+    let now = 0;
+    // The peak falls to a third: a smaller scale fits, but not for long enough yet.
+    for (; now < 2000; now += 50) expect(scale.update(0.3, now)).toBe(start);
+    let last = start;
+    for (; now < 4000; now += 50) last = scale.update(0.3, now);
+    expect(last).toBeLessThan(start);
+  });
+
+  it('wobbling near a limit does not make it change', () => {
+    const scale = new AutoScale();
+    const seen = new Set<number>();
+    for (let now = 0; now < 10000; now += 50) {
+      seen.add(scale.update(now % 200 < 100 ? 0.92 : 1.05, now));
+    }
+    expect(seen.size).toBeLessThanOrEqual(2);
+    let changes = 0;
+    let previous = -1;
+    const again = new AutoScale();
+    for (let now = 0; now < 10000; now += 50) {
+      const v = again.update(now % 200 < 100 ? 0.92 : 1.05, now);
+      if (v !== previous) changes++;
+      previous = v;
+    }
+    expect(changes).toBeLessThanOrEqual(2);
+  });
+
+  it('takes a larger scale after the peak has asked for it for a moment', () => {
+    const scale = new AutoScale();
+    const start = scale.update(0.5, 0);
+    // Just over the margin, but still on the screen: it waits.
+    const peak = start * 3.8;
+    expect(scale.update(peak, 100)).toBe(start);
+    let now = 100;
+    let v = start;
+    for (; now < 1000; now += 50) v = scale.update(peak, now);
+    expect(v).toBeGreaterThan(start);
+  });
+
+  it('forgets after a pause (a new screen starts fresh)', () => {
+    const scale = new AutoScale();
+    scale.update(5, 0);
+    expect(scale.update(0.02, 5000)).toBe(suggestVoltsPerDiv(0.02));
   });
 });

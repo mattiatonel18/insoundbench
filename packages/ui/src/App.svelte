@@ -105,6 +105,7 @@
     TIME_PER_DIV,
     VOLTS_PER_DIV,
     captureReady,
+    AutoScale,
     computeScopeView,
     type ScopeSettings,
   } from './scope';
@@ -144,6 +145,7 @@
     emptySchematic,
     isValidNetName,
     junctionPoints,
+    layoutLabels,
     moveWithWires,
     pinPosition,
     type Point,
@@ -286,6 +288,7 @@
       wireStart: controller.wireStart,
       cursor: controller.cursor,
       drag: controller.drag,
+      textDrag: controller.textDrag,
       canUndo: editor.canUndo,
       canRedo: editor.canRedo,
     };
@@ -1031,8 +1034,11 @@
   // Changing a setting draws the screen again.
   $effect(() => {
     void [timePerDiv, voltsPerDiv, coupling, triggerEdge, triggerLevel];
+    autoScale.reset();
     scopeDirty = true;
   });
+
+  const autoScale = new AutoScale();
 
   function drawScopeScreen(canvas: HTMLCanvasElement, now: number, lastReadout: number): number {
     const width = Math.round(canvas.clientWidth);
@@ -1047,7 +1053,9 @@
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     const settings = scopeSettings();
     const screen =
-      scopeBuffer === null ? null : computeScopeView(scopeBuffer, settings, scopeRate, width);
+      scopeBuffer === null
+        ? null
+        : computeScopeView(scopeBuffer, settings, scopeRate, width, { scale: autoScale, now });
     drawScope(context, width, height, screen, settings.trigger);
     if (now - lastReadout < 150) return lastReadout;
     scopeTriggered = screen?.triggered ?? true;
@@ -1384,6 +1392,20 @@
       ? view.schematic
       : moveWithWires(view.schematic, coreKinds, controller.selected, d.dx, d.dy);
   });
+
+  // Where the name and the value of each component are written: free places, unless moved by hand.
+  const textSpots = $derived.by(() =>
+    layoutLabels(drawn, coreKinds, (c) =>
+      summary(pluginByType.get(c.type)?.params ?? [], c.params),
+    ),
+  );
+
+  function grabText(event: PointerEvent, id: string, which: 'name' | 'value', spot: Point) {
+    if (event.button !== 0 || spaceHeld) return;
+    event.stopPropagation();
+    svgElement?.setPointerCapture(event.pointerId);
+    controller.startTextDrag(id, which, toPoint(event), spot);
+  }
 
   const selected = $derived.by(() => {
     const selection = state.selection;
@@ -1989,15 +2011,30 @@
               <g transform={symbolTransform(pos, kind.width, kind.height)}>
                 {@html symbolOf(c.type, c.params)}
               </g>
-              <text x={bounds.x + bounds.width / 2} y={bounds.y - 4} text-anchor="middle" class="name"
-                >{c.id}</text
-              >
-              <text
-                x={bounds.x + bounds.width / 2}
-                y={bounds.y + bounds.height + 14}
-                text-anchor="middle"
-                class="name value">{summary(params, c.params)}</text
-              >
+              {#each ['name', 'value'] as const as which (which)}
+                {@const spot = textSpots.get(c.id)?.[which]}
+                {#if spot}
+                  {@const dragging =
+                    state.textDrag?.id === c.id && state.textDrag.which === which
+                      ? state.textDrag
+                      : null}
+                  <!-- svelte-ignore a11y_no_static_element_interactions -->
+                  <text
+                    x={dragging?.x ?? spot.x}
+                    y={dragging?.y ?? spot.y}
+                    text-anchor="middle"
+                    dominant-baseline="central"
+                    class="name movable"
+                    class:value={which === 'value'}
+                    class:moving={dragging !== null}
+                    onpointerdown={(event) => grabText(event, c.id, which, spot)}
+                    ondblclick={(event) => {
+                      event.stopPropagation();
+                      controller.resetText(c.id, which);
+                    }}>{spot.text}</text
+                  >
+                {/if}
+              {/each}
               {#each kind.pins as pin (pin.id)}
                 {@const at = pinPosition(kind, pos, pin.id)}
                 <circle
@@ -2158,6 +2195,27 @@
         {#if renameError}
           <p class="note" role="alert">{t(renameError)}</p>
         {/if}
+        <div class="param">
+          <label class="inline">
+            <input
+              type="checkbox"
+              checked={selected.nameLabel?.hidden !== true}
+              onchange={(event) =>
+                controller.setTextVisible(selected.id, 'name', event.currentTarget.checked)}
+            />
+            <span>{t('labels.showName')}</span>
+          </label>
+          <label class="inline">
+            <input
+              type="checkbox"
+              checked={selected.valueLabel?.hidden !== true}
+              onchange={(event) =>
+                controller.setTextVisible(selected.id, 'value', event.currentTarget.checked)}
+            />
+            <span>{t('labels.showValue')}</span>
+          </label>
+          <p class="note">{t('labels.hint')}</p>
+        </div>
         {#each selectedPlugin.params.filter((p) => p.hidden !== true) as def (def.id)}
           {@const value = paramValue(def, selected.params)}
           {@const control = controlFor(def)}
@@ -3137,6 +3195,14 @@
   .name {
     fill: currentColor;
     font-size: 12px;
+  }
+
+  .name.movable {
+    cursor: move;
+  }
+
+  .name.moving {
+    opacity: 0.6;
   }
 
   .ghost {
