@@ -133,7 +133,7 @@
   });
 </script>
 
-{#snippet list(items: readonly MenuItem[], depth: number)}
+{#snippet list(items: readonly MenuItem[], depth: number, parent: string | null)}
   <ul role="menu" class="dropdown" class:sub={depth > 0}>
     {#each items as item, index (index)}
       {#if item.kind === 'separator'}
@@ -155,7 +155,7 @@
             <span>{item.label}</span><span class="arrow" aria-hidden="true">▸</span>
           </button>
           {#if sub === item.id}
-            {@render list(item.items, depth + 1)}
+            {@render list(item.items, depth + 1, item.id)}
           {/if}
         </li>
       {:else}
@@ -167,7 +167,7 @@
             data-id={item.id}
             disabled={item.disabled}
             onclick={() => choose(item)}
-            onpointerenter={() => (sub = null)}
+            onpointerenter={() => (sub = parent)}
           >
             <span class="mark" aria-hidden="true"
               >{item.kind === 'check' && item.checked ? (item.radio ? '●' : '✓') : ''}</span
@@ -197,7 +197,7 @@
         }}>{menu.label}</button
       >
       {#if open === index}
-        {@render list(menu.items, 0)}
+        {@render list(menu.items, 0, null)}
       {/if}
     </div>
   {/each}

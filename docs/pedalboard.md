@@ -170,6 +170,13 @@ a copy of a commercial pedal; the response was measured in the program (`ui/test
 inductor is ideal (no winding resistance), so the 470 Ω resistor in series with it sets both the bias
 of the collector and the height of the peak.
 
+The overdrive (`circuits/op-amp-overdrive.json`, "Op-amp overdrive") is a generic non-inverting op-amp
+stage biased at half the supply, with two silicon diodes in antiparallel in the feedback loop: small
+signals are amplified by the **Drive** pot (from about 8 to 19 dB at 1 kHz), big ones are clipped by
+the diodes. **Tone** is a passive low-pass and **Level** sets the output. The schematic is wired
+(labels only for ground, supply and the half-supply reference). It is a model of the idea, not a copy
+of a commercial pedal (`ui/test/overdrive.test.ts`).
+
 Done: the front panel draws the look of the pedal (`appearance`, see `docs/file-format.md`) in the
 editor and on the board: the color of the case, the knobs (bare metal, black plastic with a white
 pointer, or a chicken-head pointer), a black plastic or brushed-metal plate behind the controls
