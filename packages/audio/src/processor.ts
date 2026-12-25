@@ -46,7 +46,8 @@ class GuitarProcessor extends AudioWorkletProcessor {
     super();
     this.port.onmessage = (event: MessageEvent<PluckMessage>) => {
       const message = event.data;
-      if (message.type === 'pluck') this.synth.pluck(message.string, message.velocity);
+      if (message.type === 'pluck')
+        this.synth.pluck(message.string, message.velocity, message.fret ?? 0);
     };
   }
 

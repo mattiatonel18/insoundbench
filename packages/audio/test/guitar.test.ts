@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GuitarSynth, STRING_HERTZ } from '../src/guitar';
+import { GuitarSynth, MAX_FRET, STRING_HERTZ, fretHertz } from '../src/guitar';
 
 const FS = 48000;
 
@@ -73,5 +73,36 @@ describe('GuitarSynth', () => {
     expect(out.every((v) => Number.isFinite(v))).toBe(true);
     expect(() => synth.pluck(6)).toThrow(RangeError);
     expect(() => new GuitarSynth(100)).toThrow(RangeError);
+  });
+
+  it('plays a pressed string a semitone higher for each fret, within 5 cents', () => {
+    for (const [string, fret] of [
+      [0, 3],
+      [2, 5],
+      [5, 12],
+    ] as const) {
+      const synth = new GuitarSynth(FS);
+      synth.pluck(string, 1, fret);
+      const out = render(synth, 0.6);
+      const wanted = STRING_HERTZ[string]! * 2 ** (fret / 12);
+      const measured = pitch(out, wanted, 4800, 9600);
+      expect(Math.abs(1200 * Math.log2(measured / wanted))).toBeLessThan(5);
+    }
+  });
+
+  it('keeps the open pitch for a string plucked again without a fret', () => {
+    const synth = new GuitarSynth(FS);
+    synth.pluck(1, 1, 7);
+    render(synth, 0.1);
+    synth.pluck(1, 1);
+    const measured = pitch(render(synth, 0.6), STRING_HERTZ[1]!, 4800, 9600);
+    expect(Math.abs(1200 * Math.log2(measured / STRING_HERTZ[1]!))).toBeLessThan(5);
+  });
+
+  it('refuses a fret that does not exist', () => {
+    expect(() => fretHertz(0, MAX_FRET + 1)).toThrow(RangeError);
+    expect(() => fretHertz(0, -1)).toThrow(RangeError);
+    expect(() => fretHertz(0, 1.5)).toThrow(RangeError);
+    expect(fretHertz(0, 12)).toBeCloseTo(STRING_HERTZ[0]! * 2, 9);
   });
 });

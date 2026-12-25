@@ -7,3 +7,4 @@ export * from './hit';
 export * from './history';
 export * from './kinds';
 export * from './schematic';
+export * from './labels';

@@ -59,4 +59,17 @@ describe('parameters', () => {
       }
     }
   });
+
+  it('accept the slew rate in several units', () => {
+    const slew = def('core/opamp', 'slew');
+    expect(formatParam(slew, 5e5)).toBe('0.5 V/µs');
+    expect(parseParam(slew, '13')).toEqual({ ok: true, value: 13e6 });
+    expect(parseParam(slew, '0.5 V/us')).toEqual({ ok: true, value: 5e5 });
+    expect(parseParam(slew, '0.5V/µs')).toEqual({ ok: true, value: 5e5 });
+    expect(parseParam(slew, '2 V/ms')).toEqual({ ok: true, value: 2000 });
+    expect(parseParam(slew, '500 kV/s')).toEqual({ ok: true, value: 5e5 });
+    expect(parseParam(slew, '1 V/ns')).toEqual({ ok: true, value: 1e9 });
+    expect(parseParam(slew, 'fast')).toEqual({ ok: false });
+    expect(parseParam(slew, '1 V/day')).toEqual({ ok: false });
+  });
 });

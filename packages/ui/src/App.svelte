@@ -52,9 +52,13 @@
   import PedalboardView from './PedalboardView.svelte';
   import {
     buildBoard,
+    chainBoard,
+    connectJacks,
+    disconnectJacks,
     emptyBoard,
     keepControls,
     movePedal,
+    placeNode,
     pedalLeds,
     removePedal,
     replacePedal,
@@ -105,6 +109,7 @@
     TIME_PER_DIV,
     VOLTS_PER_DIV,
     captureReady,
+    AutoScale,
     computeScopeView,
     type ScopeSettings,
   } from './scope';
@@ -144,6 +149,7 @@
     emptySchematic,
     isValidNetName,
     junctionPoints,
+    layoutLabels,
     moveWithWires,
     pinPosition,
     type Point,
@@ -166,6 +172,7 @@
 
   import { controlFor, formatParam, paramValue, parseParam, summary } from './params';
   import { stepInSeries } from './units';
+  import { fretOfKey } from './stringPick';
   import type { CircuitDefinition, ParamDefinition } from './core';
 
   const version = __APP_VERSION__;
@@ -286,6 +293,7 @@
       wireStart: controller.wireStart,
       cursor: controller.cursor,
       drag: controller.drag,
+      textDrag: controller.textDrag,
       canUndo: editor.canUndo,
       canRedo: editor.canRedo,
     };
@@ -600,6 +608,41 @@
     onBoardEdit(false);
   }
 
+  /** The first time a box is dragged, all of them are fixed where they are. */
+  function placeBoardNodes(places: Record<string, { x: number; y: number }>) {
+    board = { ...board, places };
+  }
+
+  function placeBoardNode(id: string, at: { x: number; y: number }) {
+    board = placeNode(board, id, at);
+  }
+
+  function connectBoardJacks(from: string, to: string) {
+    const made = connectJacks(keepControls(board, boardParams), from, to);
+    if (!made.ok) {
+      fileMessage = { kind: 'error', text: made.issues[0] ?? '' };
+      return;
+    }
+    board = made.value;
+    onBoardEdit(false);
+  }
+
+  function disconnectBoardJacks(from: string, to: string) {
+    board = disconnectJacks(keepControls(board, boardParams), from, to);
+    onBoardEdit(false);
+  }
+
+  function chainBoardPedals() {
+    board = chainBoard(keepControls(board, boardParams));
+    onBoardEdit(false);
+  }
+
+  function arrangeBoard() {
+    const { places, ...rest } = board;
+    void places;
+    board = rest;
+  }
+
   function removeBoardPedal(id: string) {
     board = removePedal(keepControls(board, boardParams), id);
     onBoardEdit(false);
@@ -745,22 +788,34 @@
   let sampleNumber = $state(1);
   const STRINGS = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 
+  // The fret that is pressed on the virtual guitar, and what moves on the screen when it is played.
+  let fret = $state(0);
+  let pluckCounts = $state<number[]>([]);
+  let strumming = $state(false);
+
   function pluck(string: number, velocity = 0.8) {
-    session?.pluck(string, velocity);
+    pluckCounts[string] = (pluckCounts[string] ?? 0) + 1;
+    session?.pluck(string, velocity, fret);
   }
 
   function strum() {
+    strumming = true;
+    setTimeout(() => (strumming = false), 350);
     STRINGS.forEach((_, string) => setTimeout(() => pluck(string, 0.7), string * 35));
   }
 
-  // The digits 1 to 6 pluck the strings of the virtual guitar.
+  // The digits 1 to 6 pluck the strings of the virtual guitar; the bottom row of letters (Z X C V B
+  // N M , . /) presses the frets 0 to 9.
   $effect(() => {
     if (!playing || inputDevice !== VIRTUAL_GUITAR) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.matches('input, select, textarea') || event.repeat) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       const string = '123456'.indexOf(event.key);
       if (string >= 0) pluck(string);
+      const pressed = event.shiftKey ? -1 : fretOfKey(event.key);
+      if (pressed >= 0) fret = pressed;
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1031,8 +1086,11 @@
   // Changing a setting draws the screen again.
   $effect(() => {
     void [timePerDiv, voltsPerDiv, coupling, triggerEdge, triggerLevel];
+    autoScale.reset();
     scopeDirty = true;
   });
+
+  const autoScale = new AutoScale();
 
   function drawScopeScreen(canvas: HTMLCanvasElement, now: number, lastReadout: number): number {
     const width = Math.round(canvas.clientWidth);
@@ -1047,7 +1105,9 @@
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     const settings = scopeSettings();
     const screen =
-      scopeBuffer === null ? null : computeScopeView(scopeBuffer, settings, scopeRate, width);
+      scopeBuffer === null
+        ? null
+        : computeScopeView(scopeBuffer, settings, scopeRate, width, { scale: autoScale, now });
     drawScope(context, width, height, screen, settings.trigger);
     if (now - lastReadout < 150) return lastReadout;
     scopeTriggered = screen?.triggered ?? true;
@@ -1384,6 +1444,20 @@
       ? view.schematic
       : moveWithWires(view.schematic, coreKinds, controller.selected, d.dx, d.dy);
   });
+
+  // Where the name and the value of each component are written: free places, unless moved by hand.
+  const textSpots = $derived.by(() =>
+    layoutLabels(drawn, coreKinds, (c) =>
+      summary(pluginByType.get(c.type)?.params ?? [], c.params),
+    ),
+  );
+
+  function grabText(event: PointerEvent, id: string, which: 'name' | 'value', spot: Point) {
+    if (event.button !== 0 || spaceHeld) return;
+    event.stopPropagation();
+    svgElement?.setPointerCapture(event.pointerId);
+    controller.startTextDrag(id, which, toPoint(event), spot);
+  }
 
   const selected = $derived.by(() => {
     const selection = state.selection;
@@ -1786,10 +1860,20 @@
                 names={STRINGS}
                 enabled={playing}
                 onpluck={pluck}
+                plucks={pluckCounts}
+                {fret}
+                onfret={(n) => (fret = n)}
+                fretLabel={t('audio.fretLabel')}
                 label={t('audio.guitar')}
               />
               <p class="note">{t('audio.pluckHint')}</p>
-              <button type="button" disabled={!playing} onclick={strum}>{t('audio.strum')}</button>
+              <button
+                type="button"
+                class="strum"
+                class:strummed={strumming}
+                disabled={!playing}
+                onclick={strum}>{t('audio.strum')}</button
+              >
             </div>
           {:else if inputDevice !== TEST_TONE &&
             inputDevice !== WHITE_NOISE}
@@ -1831,6 +1915,12 @@
           onremove={removeBoardPedal}
           onedit={editBoardPedal}
           onupdate={askPedalFile}
+          onplace={placeBoardNode}
+          onplaces={placeBoardNodes}
+          onconnect={connectBoardJacks}
+          ondisconnect={disconnectBoardJacks}
+          onchain={chainBoardPedals}
+          onarrange={arrangeBoard}
           guitarSummary={guitarSummary(board)}
           labels={{
             guitar: t('board.view.guitar'),
@@ -1842,6 +1932,13 @@
             remove: (id) => t('board.remove', { name: id }),
             edit: (id) => t('board.view.edit', { name: id }),
             update: (id) => t('board.view.update', { name: id }),
+            chain: t('board.view.chain'),
+            arrange: t('board.view.arrange'),
+            hint: t('board.view.hint'),
+            removeCable: t('board.view.removeCable'),
+            silent: t('board.view.silent'),
+            jackOut: (name) => t('board.view.jackOut', { name }),
+            jackIn: (name) => t('board.view.jackIn', { name }),
             panel: {
               title: t('panel.title'),
               on: t('panel.on'),
@@ -1989,15 +2086,30 @@
               <g transform={symbolTransform(pos, kind.width, kind.height)}>
                 {@html symbolOf(c.type, c.params)}
               </g>
-              <text x={bounds.x + bounds.width / 2} y={bounds.y - 4} text-anchor="middle" class="name"
-                >{c.id}</text
-              >
-              <text
-                x={bounds.x + bounds.width / 2}
-                y={bounds.y + bounds.height + 14}
-                text-anchor="middle"
-                class="name value">{summary(params, c.params)}</text
-              >
+              {#each ['name', 'value'] as const as which (which)}
+                {@const spot = textSpots.get(c.id)?.[which]}
+                {#if spot}
+                  {@const dragging =
+                    state.textDrag?.id === c.id && state.textDrag.which === which
+                      ? state.textDrag
+                      : null}
+                  <!-- svelte-ignore a11y_no_static_element_interactions -->
+                  <text
+                    x={dragging?.x ?? spot.x}
+                    y={dragging?.y ?? spot.y}
+                    text-anchor="middle"
+                    dominant-baseline="central"
+                    class="name movable"
+                    class:value={which === 'value'}
+                    class:moving={dragging !== null}
+                    onpointerdown={(event) => grabText(event, c.id, which, spot)}
+                    ondblclick={(event) => {
+                      event.stopPropagation();
+                      controller.resetText(c.id, which);
+                    }}>{spot.text}</text
+                  >
+                {/if}
+              {/each}
               {#each kind.pins as pin (pin.id)}
                 {@const at = pinPosition(kind, pos, pin.id)}
                 <circle
@@ -2158,6 +2270,27 @@
         {#if renameError}
           <p class="note" role="alert">{t(renameError)}</p>
         {/if}
+        <div class="param">
+          <label class="inline">
+            <input
+              type="checkbox"
+              checked={selected.nameLabel?.hidden !== true}
+              onchange={(event) =>
+                controller.setTextVisible(selected.id, 'name', event.currentTarget.checked)}
+            />
+            <span>{t('labels.showName')}</span>
+          </label>
+          <label class="inline">
+            <input
+              type="checkbox"
+              checked={selected.valueLabel?.hidden !== true}
+              onchange={(event) =>
+                controller.setTextVisible(selected.id, 'value', event.currentTarget.checked)}
+            />
+            <span>{t('labels.showValue')}</span>
+          </label>
+          <p class="note">{t('labels.hint')}</p>
+        </div>
         {#each selectedPlugin.params.filter((p) => p.hidden !== true) as def (def.id)}
           {@const value = paramValue(def, selected.params)}
           {@const control = controlFor(def)}
@@ -2877,6 +3010,21 @@
     align-items: flex-start;
   }
 
+  .strum.strummed {
+    animation: strummed 0.35s ease-out;
+  }
+
+  @keyframes strummed {
+    0% {
+      transform: translateY(2px) scale(0.94);
+      box-shadow: 0 0 0 0 var(--accent, currentColor);
+    }
+    100% {
+      transform: none;
+      box-shadow: 0 0 0 8px transparent;
+    }
+  }
+
   .instruments {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
@@ -3137,6 +3285,14 @@
   .name {
     fill: currentColor;
     font-size: 12px;
+  }
+
+  .name.movable {
+    cursor: move;
+  }
+
+  .name.moving {
+    opacity: 0.6;
   }
 
   .ghost {

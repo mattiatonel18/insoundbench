@@ -4,6 +4,19 @@ import type { KindInfo, KindLookup } from './kinds';
 
 export type ParamValue = number | string | boolean;
 
+/**
+ * Where the name or the value of a component is written, when a person chose it. `dx` and `dy` are
+ * the distance from the center of the symbol to the center of the text; without them the editor
+ * finds a free place. `hidden` takes the text off the drawing.
+ */
+export interface TextPlacement {
+  dx?: number;
+  dy?: number;
+  hidden?: boolean;
+}
+
+export type TextKind = 'name' | 'value';
+
 export interface PlacedComponent {
   id: string;
   type: string;
@@ -13,6 +26,10 @@ export interface PlacedComponent {
   rotation: Rotation;
   mirrored: boolean;
   params: Readonly<Record<string, ParamValue>>;
+  /** How the name (the id) is written. */
+  nameLabel?: TextPlacement;
+  /** How the value (`4.7 kΩ`) is written. */
+  valueLabel?: TextPlacement;
 }
 
 /** A horizontal or vertical straight wire. A longer path is made of several wires. */
@@ -107,6 +124,42 @@ export interface AddComponentOptions {
   rotation?: Rotation;
   mirrored?: boolean;
   params?: Readonly<Record<string, ParamValue>>;
+  nameLabel?: TextPlacement;
+  valueLabel?: TextPlacement;
+}
+
+function isCustom(t: TextPlacement | undefined): t is TextPlacement {
+  return t !== undefined && (t.hidden === true || t.dx !== undefined || t.dy !== undefined);
+}
+
+/**
+ * Sets how the name or the value of a component is written. `null`, or a placement with nothing
+ * in it, gives the text back to the automatic placement.
+ */
+export function setTextPlacement(
+  s: Schematic,
+  id: string,
+  which: TextKind,
+  placement: TextPlacement | null,
+): Schematic {
+  const c = getComponent(s, id);
+  if (placement !== null) {
+    for (const v of [placement.dx, placement.dy]) if (v !== undefined) checkPoint({ x: v, y: 0 });
+  }
+  const { nameLabel, valueLabel, ...rest } = c;
+  void nameLabel;
+  void valueLabel;
+  const current = which === 'name' ? c.nameLabel : c.valueLabel;
+  const next = isCustom(placement ?? undefined) ? placement! : undefined;
+  if (current === next || JSON.stringify(current) === JSON.stringify(next)) return s;
+  const keep = (k: TextKind, old: TextPlacement | undefined) => (k === which ? next : old);
+  const name = keep('name', c.nameLabel);
+  const value = keep('value', c.valueLabel);
+  return replaceComponent(s, {
+    ...rest,
+    ...(name !== undefined ? { nameLabel: name } : {}),
+    ...(value !== undefined ? { valueLabel: value } : {}),
+  });
 }
 
 /** Places a component whose symbol has its top-left corner at `at`. */
@@ -132,6 +185,8 @@ export function addComponent(
     rotation: options.rotation ?? 0,
     mirrored: options.mirrored ?? false,
     params: { ...options.params },
+    ...(isCustom(options.nameLabel) ? { nameLabel: options.nameLabel } : {}),
+    ...(isCustom(options.valueLabel) ? { valueLabel: options.valueLabel } : {}),
   };
   return { ...s, components: [...s.components, placed] };
 }

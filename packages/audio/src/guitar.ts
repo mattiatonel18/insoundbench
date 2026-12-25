@@ -7,6 +7,19 @@
 /** Standard tuning, low E to high E, in hertz. */
 export const STRING_HERTZ: readonly number[] = [82.41, 110, 146.83, 196, 246.94, 329.63];
 
+/** The highest fret of the virtual guitar (an octave above the open string). */
+export const MAX_FRET = 12;
+
+/** Pitch of a string pressed at a fret, in hertz: each fret is a semitone. */
+export function fretHertz(string: number, fret: number): number {
+  const open = STRING_HERTZ[string];
+  if (open === undefined) throw new RangeError(`There is no string ${string}`);
+  if (!Number.isInteger(fret) || fret < 0 || fret > MAX_FRET) {
+    throw new RangeError(`There is no fret ${fret}`);
+  }
+  return open * 2 ** (fret / 12);
+}
+
 /** Peak level of one plucked string at full velocity, in volts (a guitar pickup gives 0.1 to 1 V). */
 const STRING_LEVEL = 0.35;
 /** Loop gain: how much of the signal comes round again. Lower strings ring longer. */
@@ -24,7 +37,7 @@ class GuitarString {
 
   constructor(
     private readonly sampleRate: number,
-    private readonly hertz: number,
+    private hertz: number,
   ) {}
 
   get ringing(): boolean {
@@ -32,7 +45,8 @@ class GuitarString {
   }
 
   /** Starts the string: the delay line is filled with noise, softer for a lower velocity. */
-  pluck(velocity: number, random: () => number): void {
+  pluck(velocity: number, random: () => number, hertz = this.hertz): void {
+    this.hertz = hertz;
     // The loop delays by N samples, the average filter by 0.5, the all-pass by d in [0.5, 1.5).
     const total = this.sampleRate / this.hertz - 0.5;
     const n = Math.floor(total - 0.5);
@@ -81,11 +95,15 @@ export class GuitarSynth {
     this.strings = STRING_HERTZ.map((hertz) => new GuitarString(sampleRate, hertz));
   }
 
-  /** Plucks a string (0 is the lowest). `velocity` goes from 0 to 1. Plucking again restarts it. */
-  pluck(string: number, velocity = 0.8): void {
+  /**
+   * Plucks a string (0 is the lowest), pressed at `fret` (0 is the open string, up to `MAX_FRET`).
+   * `velocity` goes from 0 to 1. Plucking again restarts it.
+   */
+  pluck(string: number, velocity = 0.8, fret = 0): void {
     const s = this.strings[string];
     if (s === undefined) throw new RangeError(`There is no string ${string}`);
-    s.pluck(Math.min(1, Math.max(0.05, velocity)), () => this.random());
+    const hertz = fretHertz(string, fret);
+    s.pluck(Math.min(1, Math.max(0.05, velocity)), () => this.random(), hertz);
   }
 
   /** Fills `output` with the sum of the strings. */

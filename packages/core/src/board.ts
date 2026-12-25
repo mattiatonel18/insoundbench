@@ -188,14 +188,76 @@ export interface BoardPedal {
   params?: Record<string, ParamValue>;
 }
 
+/**
+ * A patch cable from a jack that sends the signal to a jack that receives it. `from` is the guitar
+ * (`IN1`) or the id of a pedal (its output jack); `to` is the output (`OUT1`) or the id of a pedal
+ * (its input jack).
+ */
+export interface BoardCable {
+  from: string;
+  to: string;
+}
+
+/** Resistance of each lead of the passive mixer that joins several cables into one input, in ohms. */
+export const BOARD_MIX_RESISTANCE = 10_000;
+/** Resistance to ground of a jack with nothing plugged in, in ohms: it keeps the matrix well posed. */
+export const BOARD_OPEN_JACK_RESISTANCE = 1e7;
+
 export interface BoardOptions {
   name?: string;
+  /**
+   * The wiring between the jacks. Without it the pedals are chained in the order they are given
+   * (see `chainCables`). With it, any wiring is possible: a jack that sends can feed several jacks
+   * (a Y cable: the loads add up), a jack that receives from several is fed through a passive mixer,
+   * and a jack with nothing plugged in is left open.
+   */
+  cables?: readonly BoardCable[];
   /** Resistance in series with the guitar, in ohms (the source resistance of the pickup). */
   guitarResistance?: number;
   /** Inductance in series with the guitar, in henries (the coil of the pickup); zero or none: no coil. */
   guitarInductance?: number;
   /** Capacitance of the pickup and the cable to ground, in farads; zero or none: no capacitor. */
   guitarCapacitance?: number;
+}
+
+/** The cables of a chain: guitar, the pedals in the order given, output. */
+export function chainCables(pedalIds: readonly string[]): BoardCable[] {
+  const nodes = [BOARD_INPUT, ...pedalIds, BOARD_OUTPUT];
+  return nodes.slice(1).map((to, i) => ({ from: nodes[i]!, to }));
+}
+
+/**
+ * What the signal reaches: the pedals that can be reached from the guitar following the cables
+ * (`fromGuitar`), and the pedals from which the output can be reached (`toOutput`). A pedal in both
+ * is in the signal path; any other is not heard.
+ */
+export function signalPath(
+  pedalIds: readonly string[],
+  cables: readonly BoardCable[],
+): { fromGuitar: Set<string>; toOutput: Set<string>; heard: boolean } {
+  const walk = (start: string, next: (c: BoardCable) => [string, string]): Set<string> => {
+    const seen = new Set<string>([start]);
+    const queue = [start];
+    while (queue.length > 0) {
+      const at = queue.pop()!;
+      for (const c of cables) {
+        const [a, b] = next(c);
+        if (a === at && !seen.has(b)) {
+          seen.add(b);
+          queue.push(b);
+        }
+      }
+    }
+    return seen;
+  };
+  const forward = walk(BOARD_INPUT, (c) => [c.from, c.to]);
+  const backward = walk(BOARD_OUTPUT, (c) => [c.to, c.from]);
+  const only = (set: Set<string>) => new Set(pedalIds.filter((id) => set.has(id)));
+  return {
+    fromGuitar: only(forward),
+    toOutput: only(backward),
+    heard: forward.has(BOARD_OUTPUT),
+  };
 }
 
 /** Id of the guitar input, of the output and of the resistance of the guitar in a board. */
@@ -242,6 +304,25 @@ export function assembleBoard(
       issues.push(`the ${what} of the guitar has to be zero or more`);
     }
   }
+  const cables = options.cables ?? chainCables(pedals.map((p) => p.id));
+  const sources = new Set([BOARD_INPUT, ...pedals.map((p) => p.id)]);
+  const targets = new Set([BOARD_OUTPUT, ...pedals.map((p) => p.id)]);
+  const cableKeys = new Set<string>();
+  for (const c of cables) {
+    if (!sources.has(c.from))
+      issues.push(`a cable starts at "${c.from}", which has no output jack`);
+    if (!targets.has(c.to)) issues.push(`a cable ends at "${c.to}", which has no input jack`);
+    if (c.from === c.to) issues.push(`the pedal "${c.from}" cannot be connected to itself`);
+    const key = `${c.from}>${c.to}`;
+    if (cableKeys.has(key)) issues.push(`there are two cables from "${c.from}" to "${c.to}"`);
+    cableKeys.add(key);
+  }
+  const taken = new Set<string>(pedals.map((p) => p.id));
+  const generated = (id: string): string => {
+    if (taken.has(id)) issues.push(`"${id}" is used for a pedal and for a part of the wiring`);
+    taken.add(id);
+    return id;
+  };
   if (issues.length > 0) return { ok: false, issues };
 
   const subcircuits: Record<string, SubcircuitDefinition> = {};
@@ -264,6 +345,11 @@ export function assembleBoard(
     byFile.set(p.file, id);
   }
 
+  const instance = (p: BoardPedal): ComponentInstance => ({
+    id: p.id,
+    type: SUBCIRCUIT_TYPE_PREFIX + byFile.get(p.file)!,
+    ...(p.params === undefined || Object.keys(p.params).length === 0 ? {} : { params: p.params }),
+  });
   const components: ComponentInstance[] = [{ id: BOARD_INPUT, type: 'core/audio-input' }];
   const nets: Net[] = [];
   const pin = (component: string, pinId: string) => ({ component, pin: pinId });
@@ -291,22 +377,75 @@ export function assembleBoard(
     current.pins.push(pin(BOARD_GUITAR_CAPACITANCE, 'a'));
     ground.pins.push(pin(BOARD_GUITAR_CAPACITANCE, 'b'));
   }
-  pedals.forEach((p, k) => {
-    components.push({
-      id: p.id,
-      type: SUBCIRCUIT_TYPE_PREFIX + byFile.get(p.file)!,
-      ...(p.params === undefined || Object.keys(p.params).length === 0 ? {} : { params: p.params }),
+  const warnings2: string[] = [];
+  const legacyChain = options.cables === undefined;
+  if (legacyChain) {
+    pedals.forEach((p, k) => {
+      components.push(instance(p));
+      current.pins.push(pin(p.id, PEDAL_INPUT_PORT));
+      current = {
+        id: k === pedals.length - 1 ? 'out' : `link${k + 1}`,
+        pins: [pin(p.id, PEDAL_OUTPUT_PORT)],
+      };
+      nets.push(current);
     });
-    current.pins.push(pin(p.id, PEDAL_INPUT_PORT));
-    current = {
-      id: k === pedals.length - 1 ? 'out' : `link${k + 1}`,
-      pins: [pin(p.id, PEDAL_OUTPUT_PORT)],
+    components.push({ id: BOARD_OUTPUT, type: 'core/audio-output' });
+    current.pins.push(pin(BOARD_OUTPUT, 'signal'));
+    if (pedals.length === 0 && current.id !== 'out') current.id = 'out';
+  } else {
+    // Every jack that sends has a net; a jack that receives is on the net of its cable, on the net
+    // of a mixer (several cables) or open (none).
+    const sendNet = new Map<string, Net>([[BOARD_INPUT, current]]);
+    for (const p of pedals) {
+      components.push(instance(p));
+      const net: Net = { id: `${p.id}_out`, pins: [pin(p.id, PEDAL_OUTPUT_PORT)] };
+      nets.push(net);
+      sendNet.set(p.id, net);
+    }
+    components.push({ id: BOARD_OUTPUT, type: 'core/audio-output' });
+    const receive = (node: string, port: string): void => {
+      const incoming = cables.filter((c) => c.to === node);
+      let net: Net;
+      if (incoming.length === 1) {
+        net = sendNet.get(incoming[0]!.from)!;
+      } else if (incoming.length === 0) {
+        net = { id: `${node}_open`, pins: [] };
+        nets.push(net);
+        const id = generated(`${node}_open`);
+        components.push({
+          id,
+          type: 'core/resistor',
+          params: { resistance: BOARD_OPEN_JACK_RESISTANCE },
+        });
+        net.pins.push(pin(id, 'a'));
+        ground.pins.push(pin(id, 'b'));
+      } else {
+        net = { id: `${node}_mix`, pins: [] };
+        nets.push(net);
+        incoming.forEach((c, k) => {
+          const id = generated(`${node}_mix${k + 1}`);
+          components.push({
+            id,
+            type: 'core/resistor',
+            params: { resistance: BOARD_MIX_RESISTANCE },
+          });
+          sendNet.get(c.from)!.pins.push(pin(id, 'a'));
+          net.pins.push(pin(id, 'b'));
+        });
+      }
+      net.pins.push(pin(node, port));
     };
-    nets.push(current);
-  });
-  components.push({ id: BOARD_OUTPUT, type: 'core/audio-output' });
-  current.pins.push(pin(BOARD_OUTPUT, 'signal'));
-  if (pedals.length === 0 && current.id !== 'out') current.id = 'out';
+    for (const p of pedals) receive(p.id, PEDAL_INPUT_PORT);
+    receive(BOARD_OUTPUT, 'signal');
+    if (
+      signalPath(
+        pedals.map((p) => p.id),
+        cables,
+      ).heard === false
+    ) {
+      warnings2.push('the guitar is not connected to the output: nothing can be heard');
+    }
+  }
 
   const names = pedals.map((p) => p.file.meta.name);
   const licenses = [
@@ -320,7 +459,7 @@ export function assembleBoard(
       description:
         pedals.length === 0
           ? 'An empty pedalboard.'
-          : `Pedalboard: ${names.join(' → ')}.` +
+          : `Pedalboard: ${legacyChain ? names.join(' → ') : names.join(', ')}.` +
             (licenses.length > 0 ? ` Pedal licenses: ${licenses.join(', ')}.` : ''),
     },
     circuit: { components, nets },
@@ -332,5 +471,5 @@ export function assembleBoard(
   } catch (e) {
     return { ok: false, issues: [e instanceof Error ? e.message : String(e)] };
   }
-  return { ok: true, value: file, warnings };
+  return { ok: true, value: file, warnings: [...warnings, ...warnings2] };
 }

@@ -155,14 +155,14 @@
             type="button"
             aria-label={t('board.up', { name: entry.id })}
             title={t('board.up', { name: entry.id })}
-            disabled={index === 0}
+            disabled={index === 0 || board.cables !== undefined}
             onclick={() => edit(movePedal(board, entry.id, -1))}>↑</button
           >
           <button
             type="button"
             aria-label={t('board.down', { name: entry.id })}
             title={t('board.down', { name: entry.id })}
-            disabled={index === board.entries.length - 1}
+            disabled={index === board.entries.length - 1 || board.cables !== undefined}
             onclick={() => edit(movePedal(board, entry.id, 1))}>↓</button
           >
           <button

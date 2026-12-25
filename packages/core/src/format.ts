@@ -184,6 +184,20 @@ export interface LabelLayout extends Point {
 export interface ComponentPlacement extends Point {
   rotation: 0 | 90 | 180 | 270;
   mirrored?: boolean;
+  /** Where the name of the component is written. Without it the editor finds a free place. */
+  nameLabel?: TextLabelLayout;
+  /** Where the value of the component is written. */
+  valueLabel?: TextLabelLayout;
+}
+
+/**
+ * How the name or the value of a component is written: the distance from the center of the symbol
+ * to the center of the text, or `hidden` to leave it out. Both are optional.
+ */
+export interface TextLabelLayout {
+  dx?: number;
+  dy?: number;
+  hidden?: boolean;
 }
 
 /** How a net is drawn: a polyline. Connectivity always comes from `nets`, never from wires. */

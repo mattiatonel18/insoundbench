@@ -34,3 +34,25 @@ describe('pluckVelocity', () => {
     expect(pluckVelocity(10)).toBe(1);
   });
 });
+
+describe('frets', () => {
+  it('are chosen by the bottom row of keys, from the open string', async () => {
+    const { fretOfKey, FRET_KEYS } = await import('../src/stringPick');
+    expect(fretOfKey('z')).toBe(0);
+    expect(fretOfKey('Z')).toBe(0);
+    expect(fretOfKey('/')).toBe(9);
+    expect(fretOfKey('q')).toBe(-1);
+    expect(FRET_KEYS.length).toBe(10);
+  });
+
+  it('give the name of the note', async () => {
+    const { noteAt } = await import('../src/stringPick');
+    expect(noteAt('E2', 0)).toBe('E2');
+    expect(noteAt('E2', 5)).toBe('A2');
+    expect(noteAt('E2', 8)).toBe('C3');
+    expect(noteAt('B3', 1)).toBe('C4');
+    expect(noteAt('G3', 1)).toBe('G♯3');
+    expect(noteAt('E4', 12)).toBe('E5');
+    expect(noteAt('?', 3)).toBe('');
+  });
+});

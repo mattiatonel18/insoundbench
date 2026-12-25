@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fuzzJson from '../../../circuits/fuzz-two-transistor.json';
 import boosterJson from '../../../circuits/jfet-booster.json';
 import overdriveJson from '../../../circuits/mosfet-overdrive.json';
-import { assembleBoard, pedalOf } from '../src/board';
+import { assembleBoard, chainCables, pedalOf, signalPath } from '../src/board';
 import { registerCorePlugins } from '../src/components';
 import type { CircuitFile, ComponentInstance, Net } from '../src/format';
 import { FORMAT_ID, FORMAT_VERSION } from '../src/format';
@@ -359,7 +359,9 @@ describe('assembleBoard: the example pedals of the repository', () => {
     files.forEach((f, k) => {
       const alone = dc(f, 0);
       for (const n of f.circuit.nets) {
-        if (n.id === 'gnd' || n.id === 'in' || n.id === 'out') continue;
+        // The nets of the guitar and of the output are the ones of the board.
+        if (n.id === 'gnd' || n.pins.some((p) => p.component === 'IN1' || p.component === 'OUT1'))
+          continue;
         const inner = `P${k + 1}.${n.id}`;
         expect(Math.abs(together.netVoltage(inner) - alone.netVoltage(n.id))).toBeLessThan(1e-6);
       }
@@ -507,5 +509,190 @@ describe('assembleBoard: the pickup of the guitar', () => {
     ]);
     expect(assembleBoard([{ id: 'LG', file: halver() }]).ok).toBe(false);
     expect(assembleBoard([], { guitarInductance: -1 }).ok).toBe(false);
+  });
+});
+
+describe('assembleBoard: free cables', () => {
+  const f = halver();
+  const two = [
+    { id: 'P1', file: f },
+    { id: 'P2', file: f },
+  ];
+
+  it('the cables of a chain give the same circuit as the chain itself, up to net names', () => {
+    expect(chainCables(['P1', 'P2'])).toEqual([
+      { from: 'IN1', to: 'P1' },
+      { from: 'P1', to: 'P2' },
+      { from: 'P2', to: 'OUT1' },
+    ]);
+    const b = dc(board(two, { cables: chainCables(['P1', 'P2']) }), 1);
+    expect(Math.abs(b.netVoltage('P1_out') - 0.4)).toBeLessThan(1e-7);
+    expect(Math.abs(b.netVoltage('P2_out') - 0.2)).toBeLessThan(1e-7);
+  });
+
+  it('the order is the order of the cables, not of the list', () => {
+    const b = dc(
+      board(
+        [
+          { id: 'P1', file: f, params: {} },
+          { id: 'P2', file: halver('Other') },
+        ],
+        {
+          cables: [
+            { from: 'IN1', to: 'P2' },
+            { from: 'P2', to: 'P1' },
+            { from: 'P1', to: 'OUT1' },
+          ],
+        },
+      ),
+      1,
+    );
+    expect(Math.abs(b.netVoltage('P2_out') - 0.4)).toBeLessThan(1e-7);
+    expect(Math.abs(b.netVoltage('P1_out') - 0.2)).toBeLessThan(1e-7);
+  });
+
+  it('a jack with nothing plugged in is left open, and the board still solves', () => {
+    const b = dc(
+      board(two, {
+        cables: [
+          { from: 'IN1', to: 'P1' },
+          { from: 'P1', to: 'OUT1' },
+        ],
+      }),
+      1,
+    );
+    expect(Math.abs(b.netVoltage('P1_out') - 0.5)).toBeLessThan(1e-4);
+    expect(Math.abs(b.netVoltage('P2_out'))).toBeLessThan(1e-6);
+  });
+
+  it('one output into two inputs is a Y cable: both get the signal and load the source', () => {
+    const b = dc(
+      board(two, {
+        cables: [
+          { from: 'IN1', to: 'P1' },
+          { from: 'IN1', to: 'P2' },
+          { from: 'P1', to: 'OUT1' },
+        ],
+      }),
+      1,
+    );
+    // Both dividers hang on the guitar (ideal source here): each one halves it.
+    expect(Math.abs(b.netVoltage('P1_out') - 0.5)).toBeLessThan(1e-7);
+    expect(Math.abs(b.netVoltage('P2_out') - 0.5)).toBeLessThan(1e-7);
+  });
+
+  it('two outputs into one input go through a passive mixer: the average, reduced', () => {
+    const b = dc(
+      board(two, {
+        cables: [
+          { from: 'IN1', to: 'P1' },
+          { from: 'IN1', to: 'P2' },
+          { from: 'P1', to: 'OUT1' },
+          { from: 'P2', to: 'OUT1' },
+        ],
+      }),
+      1,
+    );
+    // Two 0.5 V sources behind 10 k each, the output is open (10 M, so not exactly): about 0.5 V.
+    // The dividers are stiff (5 k), the mixer leads see the same voltage, so no current flows.
+    expect(Math.abs(b.netVoltage('OUT1_mix') - 0.5)).toBeLessThan(1e-3);
+  });
+
+  it('a mixer of two different levels settles between them', () => {
+    const quarter = file(
+      'Quarter',
+      [
+        part('IN1', 'core/audio-input'),
+        part('OUT1', 'core/audio-output'),
+        part('R1', 'core/resistor', { resistance: 30000 }),
+        part('R2', 'core/resistor', { resistance: 10000 }),
+      ],
+      [
+        net('gnd', 'IN1.minus', 'R2.b'),
+        net('in', 'IN1.plus', 'R1.a'),
+        net('out', 'R1.b', 'R2.a', 'OUT1.signal'),
+      ],
+    );
+    const b = dc(
+      board(
+        [
+          { id: 'P1', file: f },
+          { id: 'P2', file: quarter },
+        ],
+        {
+          cables: [
+            { from: 'IN1', to: 'P1' },
+            { from: 'IN1', to: 'P2' },
+            { from: 'P1', to: 'OUT1' },
+            { from: 'P2', to: 'OUT1' },
+          ],
+        },
+      ),
+      1,
+    );
+    const v = b.netVoltage('OUT1_mix');
+    expect(v).toBeGreaterThan(0.25);
+    expect(v).toBeLessThan(0.5);
+  });
+
+  it('refuses cables that make no sense', () => {
+    const bad = (cables: { from: string; to: string }[]) => assembleBoard(two, { cables }).ok;
+    expect(bad([{ from: 'OUT1', to: 'P1' }])).toBe(false);
+    expect(bad([{ from: 'P1', to: 'IN1' }])).toBe(false);
+    expect(bad([{ from: 'P1', to: 'P1' }])).toBe(false);
+    expect(bad([{ from: 'P9', to: 'P1' }])).toBe(false);
+    expect(
+      bad([
+        { from: 'IN1', to: 'P1' },
+        { from: 'IN1', to: 'P1' },
+      ]),
+    ).toBe(false);
+    expect(bad([])).toBe(true);
+  });
+
+  it('warns when the guitar does not reach the output', () => {
+    const made = assembleBoard(two, { cables: [{ from: 'IN1', to: 'P1' }] });
+    expect(made.ok && made.warnings.length).toBe(1);
+  });
+
+  it('knows which pedals are in the signal path', () => {
+    const cables = [
+      { from: 'IN1', to: 'P1' },
+      { from: 'P1', to: 'OUT1' },
+      { from: 'P2', to: 'P3' },
+    ];
+    const path = signalPath(['P1', 'P2', 'P3'], cables);
+    expect([...path.fromGuitar]).toEqual(['P1']);
+    expect([...path.toOutput]).toEqual(['P1']);
+    expect(path.heard).toBe(true);
+    expect(signalPath(['P1'], []).heard).toBe(false);
+  });
+
+  it('three real pedals wired out of order run on a signal', () => {
+    const made = board(
+      [fuzzJson, boosterJson, overdriveJson].map((n, k) => ({
+        id: `P${k + 1}`,
+        file: n as unknown as CircuitFile,
+      })),
+      {
+        guitarResistance: 10000,
+        cables: [
+          { from: 'IN1', to: 'P3' },
+          { from: 'P3', to: 'P1' },
+          { from: 'P1', to: 'P2' },
+          { from: 'P2', to: 'OUT1' },
+        ],
+      },
+    );
+    const s = solverOf(made);
+    s.solveDc();
+    let peak = 0;
+    for (let k = 0; k < 2400; k++) {
+      s.setParam('IN1', 'signal', 0.05 * Math.sin((2 * Math.PI * 440 * k) / 48_000));
+      s.step();
+      expect(s.converged).toBe(true);
+      peak = Math.max(peak, Math.abs(s.netVoltage('P2_out')));
+    }
+    expect(peak).toBeGreaterThan(0.01);
   });
 });

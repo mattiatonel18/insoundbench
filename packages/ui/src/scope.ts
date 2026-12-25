@@ -126,6 +126,70 @@ export function suggestVoltsPerDiv(peak: number): number {
   return VOLTS_PER_DIV[VOLTS_PER_DIV.length - 1]!;
 }
 
+/**
+ * The automatic volts per division, which holds still: it opens at once when the trace goes off the
+ * screen, but otherwise only after the peak has asked for it for a while (zooming in also needs
+ * some room to spare), so the reading does not jump around with every screen.
+ */
+export class AutoScale {
+  /** How long a larger scale is asked for before it is taken (ms). */
+  static readonly OUT_HOLD = 600;
+  /** How long a smaller scale is asked for before it is taken (ms). */
+  static readonly IN_HOLD = 2500;
+  /** A smaller scale needs the peak to fill at most this part of the screen it would give. */
+  static readonly IN_FILL = 0.75;
+  private step: number | null = null;
+  private wantsOut: number | null = null;
+  private wantsIn: number | null = null;
+  private last = 0;
+
+  /** Starts again from the next peak. */
+  reset(): void {
+    this.step = null;
+    this.wantsOut = null;
+    this.wantsIn = null;
+  }
+
+  /** The volts per division for this peak, `now` in milliseconds. */
+  update(peak: number, now: number): number {
+    if (this.step === null || now - this.last > 1500) {
+      this.reset();
+      this.step = suggestVoltsPerDiv(peak);
+      this.last = now;
+      return this.step;
+    }
+    this.last = now;
+    const half = DIVISIONS_Y / 2;
+    if (peak > this.step * half) {
+      // Off the screen: no time to lose.
+      this.wantsOut = this.wantsIn = null;
+      this.step = suggestVoltsPerDiv(peak);
+      return this.step;
+    }
+    if (suggestVoltsPerDiv(peak) > this.step) {
+      this.wantsIn = null;
+      this.wantsOut ??= now;
+      if (now - this.wantsOut >= AutoScale.OUT_HOLD) {
+        this.step = suggestVoltsPerDiv(peak);
+        this.wantsOut = null;
+      }
+    } else {
+      this.wantsOut = null;
+      const smaller = suggestVoltsPerDiv(peak / AutoScale.IN_FILL);
+      if (smaller < this.step) {
+        this.wantsIn ??= now;
+        if (now - this.wantsIn >= AutoScale.IN_HOLD) {
+          this.step = smaller;
+          this.wantsIn = null;
+        }
+      } else {
+        this.wantsIn = null;
+      }
+    }
+    return this.step;
+  }
+}
+
 export interface Measurement {
   min: number;
   max: number;
@@ -238,6 +302,7 @@ export function computeScopeView(
   settings: ScopeSettings,
   sampleRate: number,
   width: number,
+  auto?: { scale: AutoScale; now: number },
 ): ScopeView | null {
   const count = windowSamples(settings.timePerDiv, sampleRate);
   if (buffer.nets.length === 0 || buffer.length < Math.min(count, buffer.capacity)) return null;
@@ -260,7 +325,11 @@ export function computeScopeView(
     });
   }
   const voltsPerDiv =
-    settings.voltsPerDiv === 'auto' ? suggestVoltsPerDiv(peak) : settings.voltsPerDiv;
+    settings.voltsPerDiv !== 'auto'
+      ? settings.voltsPerDiv
+      : auto === undefined
+        ? suggestVoltsPerDiv(peak)
+        : auto.scale.update(peak, auto.now);
   return { start, count: shown, triggered: found !== null, voltsPerDiv, traces };
 }
 

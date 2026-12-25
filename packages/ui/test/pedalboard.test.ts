@@ -3,12 +3,19 @@ import fuzz from '../../../circuits/fuzz-two-transistor.json';
 import boost from '../../../circuits/jfet-booster.json';
 import divider from '../../../circuits/relaxation-oscillator.json';
 import { coreKinds } from '../src/core';
+import type { CircuitFile } from '../src/core';
 import { fromFile, parseFile } from '../src/file';
 import { controlKey, panelControls } from '../src/panel';
 import {
   addPedal,
+  boardCables,
   buildBoard,
+  chainBoard,
+  connectJacks,
+  disconnectJacks,
   emptyBoard,
+  placeNode,
+  unheardPedals,
   keepControls,
   movePedal,
   applyGuitarPreset,
@@ -375,5 +382,86 @@ describe('the look of a pedal control on the board', () => {
     const [shown] = pedalControls(entry, [control]);
     expect(shown!.display).toBe('treadle');
     expect(shown!.name).toBe('Wah');
+  });
+});
+
+describe('free cables and places on the board', () => {
+  const fuzzFile = (): CircuitFile => JSON.parse(JSON.stringify(fuzz)) as CircuitFile;
+  const three = (): BoardState => {
+    let s = emptyBoard;
+    for (let i = 0; i < 3; i++) {
+      const added = addPedal(s, fuzzFile());
+      if (!added.ok) throw new Error('add');
+      s = added.value;
+    }
+    return s;
+  };
+
+  it('are a chain until a cable is drawn', () => {
+    const s = three();
+    expect(s.cables).toBe(undefined);
+    expect(boardCables(s).map((c) => `${c.from}>${c.to}`)).toEqual([
+      'IN1>Fuzz1',
+      'Fuzz1>Fuzz2',
+      'Fuzz2>Fuzz3',
+      'Fuzz3>OUT1',
+    ]);
+  });
+
+  it('a cable keeps the other ones of the chain and is refused when it makes no sense', () => {
+    const s = three();
+    const made = connectJacks(s, 'IN1', 'Fuzz3');
+    expect(made.ok).toBe(true);
+    if (!made.ok) return;
+    expect(boardCables(made.value).length).toBe(5);
+    expect(connectJacks(made.value, 'IN1', 'Fuzz3').ok).toBe(false);
+    expect(connectJacks(s, 'Fuzz1', 'Fuzz1').ok).toBe(false);
+    expect(connectJacks(s, 'OUT1', 'Fuzz1').ok).toBe(false);
+    expect(connectJacks(s, 'Fuzz1', 'IN1').ok).toBe(false);
+    expect(connectJacks(s, 'Nope', 'Fuzz1').ok).toBe(false);
+  });
+
+  it('unplugging and going back to the chain', () => {
+    const s = disconnectJacks(three(), 'Fuzz1', 'Fuzz2');
+    expect(boardCables(s).length).toBe(3);
+    expect([...unheardPedals(s)].sort()).toEqual(['Fuzz1', 'Fuzz2', 'Fuzz3']);
+    const back = chainBoard(s);
+    expect(back.cables).toBe(undefined);
+    expect(unheardPedals(back).size).toBe(0);
+  });
+
+  it('removing a pedal takes its cables and its place', () => {
+    let s = placeNode(three(), 'Fuzz2', { x: 10.4, y: 20.6 });
+    const made = connectJacks(s, 'Fuzz1', 'Fuzz3');
+    if (!made.ok) throw new Error('connect');
+    s = removePedal(made.value, 'Fuzz2');
+    expect(s.places).toEqual({});
+    expect(boardCables(s).every((c) => c.from !== 'Fuzz2' && c.to !== 'Fuzz2')).toBe(true);
+    expect(placeNode(three(), 'IN1', { x: 10.4, y: 20.6 }).places).toEqual({
+      IN1: { x: 10, y: 21 },
+    });
+    expect(placeNode(three(), 'IN1', { x: NaN, y: 0 }).places).toBe(undefined);
+  });
+
+  it('build a circuit with the wiring, and are saved and read back', () => {
+    const made = connectJacks(disconnectJacks(three(), 'Fuzz1', 'Fuzz2'), 'IN1', 'Fuzz2');
+    if (!made.ok) throw new Error('connect');
+    const state = placeNode(made.value, 'Fuzz3', { x: 300, y: 40 });
+    const built = buildBoard(state, 'Board');
+    expect(built.ok).toBe(true);
+    const text = serializeBoard(state);
+    const read = parseBoard(text);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.value.cables).toEqual(state.cables);
+    expect(read.value.places).toEqual({ Fuzz3: { x: 300, y: 40 } });
+  });
+
+  it('a board file without cables is still a chain, and a cable to nowhere is refused', () => {
+    const plain = parseBoard(serializeBoard(three()));
+    expect(plain.ok && plain.value.cables).toBe(undefined);
+    const broken = JSON.parse(serializeBoard(three())) as Record<string, unknown>;
+    broken['cables'] = [{ from: 'IN1', to: 'Ghost' }];
+    expect(parseBoard(JSON.stringify(broken)).ok).toBe(false);
   });
 });
