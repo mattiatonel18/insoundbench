@@ -57,6 +57,15 @@ interface Snapshot {
   controls: Float64Array;
 }
 
+/** What a solver remembers from step to step: see `CircuitSolver.captureState`. */
+export interface SolverState {
+  /** Voltage at the last step and at the one before, by net id. */
+  nets: Map<string, readonly [number, number]>;
+  components: Map<string, { state: Float64Array; branches: number[] }>;
+  /** Steps done, which is the time. */
+  steps: number;
+}
+
 /** Default time step of the transient analysis: one sample at 48 kHz. */
 export const DEFAULT_DT = 1 / 48000;
 
@@ -801,6 +810,69 @@ export class CircuitSolver {
     const i = new Float64Array(ports.outputs.length);
     ports.evaluate(new InstanceCtx(inst, ws), v, i, new Float64Array(i.length * v.length));
     return i[output]!;
+  }
+
+  /** True if the circuit has a net with this id. */
+  hasNet(netId: string): boolean {
+    return this.netIndex.has(netId);
+  }
+
+  /** True if the circuit has a component with this id. */
+  hasComponent(componentId: string): boolean {
+    return this.instances.has(componentId);
+  }
+
+  /** Number of components of the compiled circuit. */
+  get componentCount(): number {
+    return this.list.length;
+  }
+
+  /**
+   * Copies what the solver remembers from step to step (the state of the components, the voltages
+   * of the nets, the currents of the voltage sources, the time), by the ids of the nets and the
+   * components, so a solver compiled from another circuit can take over: see `restoreState`.
+   */
+  captureState(): SolverState {
+    const ws = this.ws;
+    const nets: SolverState['nets'] = new Map();
+    for (const [id, node] of this.netIndex) {
+      if (node >= 0) nets.set(id, [ws.x[node]!, ws.xPrev[node]!]);
+    }
+    const components: SolverState['components'] = new Map();
+    for (const inst of this.list) {
+      const branches: number[] = [];
+      for (let k = 0; k < inst.vsCount; k++) {
+        branches.push(ws.x[ws.n + inst.vsBase + k]!, ws.xPrev[ws.n + inst.vsBase + k]!);
+      }
+      components.set(inst.id, { state: Float64Array.from(inst.state), branches });
+    }
+    return { nets, components, steps: this.stepCount };
+  }
+
+  /**
+   * Puts back what `captureState` copied, for the nets and components that this circuit has too
+   * (with the same size of state). The rest is left as it is, for example after `solveDc`.
+   */
+  restoreState(state: SolverState): void {
+    const ws = this.ws;
+    for (const [id, [x, xPrev]] of state.nets) {
+      const node = this.netIndex.get(id);
+      if (node === undefined || node < 0) continue;
+      ws.x[node] = x;
+      ws.xPrev[node] = xPrev;
+    }
+    for (const inst of this.list) {
+      const saved = state.components.get(inst.id);
+      if (saved === undefined) continue;
+      if (saved.state.length === inst.state.length) inst.state.set(saved.state);
+      if (saved.branches.length === inst.vsCount * 2) {
+        for (let k = 0; k < inst.vsCount; k++) {
+          ws.x[ws.n + inst.vsBase + k] = saved.branches[2 * k]!;
+          ws.xPrev[ws.n + inst.vsBase + k] = saved.branches[2 * k + 1]!;
+        }
+      }
+    }
+    this.stepCount = state.steps;
   }
 
   /** Changes a parameter. The circuit is not recompiled; the matrix is rebuilt at the next solve. */
