@@ -161,8 +161,14 @@ the player can choose for each pedal, stored in the pedal's file so it looks the
 On the board the pedals are drawn with this look, and the **cable** between pedals is drawn in the
 order of the chain: guitar, pedal 1, pedal 2, ..., output.
 
-Later, a wah pedal: a circuit with an inductor and transistors (the parts are there) and a rocker
-(treadle) as its control, which is a continuous control drawn as a pedal that tilts.
+The wah pedal (`circuits/wah-filter.json`, "Resonant wah") is an example of it: two NPN stages, the
+second with an inductor (500 mH) in series with a resistor in its collector, in parallel with a
+capacitor, so the stage has a gain peak. The **Wah** pot is drawn as a treadle (a rocker; drag it
+down to raise the value) and changes how much of a 330 nF capacitor the tank sees, which moves the
+peak from about 400 Hz (heel) to about 2.2 kHz (toe), 10 to 20 dB high. It is a model of the idea, not
+a copy of a commercial pedal; the response was measured in the program (`ui/test/wah.test.ts`). The
+inductor is ideal (no winding resistance), so the 470 Ω resistor in series with it sets both the bias
+of the collector and the height of the peak.
 
 Done: the front panel draws the look of the pedal (`appearance`, see `docs/file-format.md`) in the
 editor and on the board: the color of the case, the knobs (bare metal, black plastic with a white
