@@ -122,6 +122,14 @@ The cost grows faster than the number of nonlinear parts (the Newton system has 
 voltage). A typical pedal has one or two op-amps, so it fits; larger circuits may need
 optimizations (not planned yet).
 
+Two things matter more than the raw speed. A step that does not converge in 12 iterations is divided in
+halves, so a device that is held back needlessly costs several solves per sample: the diode, BJT, JFET
+and MOSFET models switch the damping off for that reason (see above), and a fuzz followed by a JFET
+booster went from 36 iterations and 3.5 solves per sample to 4 and 1. And the Jacobian is built only
+from the outputs of each device with its own controls. `pruneBypassed` and `captureState` /
+`restoreState` (used by the audio engine, see [pedalboard.md](pedalboard.md)) let a circuit leave
+out what a bypassed footswitch cuts off and take over the state of the solver it replaces.
+
 The target for the MVP (provisional, to be confirmed): the solver uses at most 25 % of the
 real-time budget for a circuit of 30 components, including nonlinear parts.
 

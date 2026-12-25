@@ -9,6 +9,7 @@ export {
   CircuitSolver,
   SingularMatrixError,
   createPluginRegistry,
+  pruneBypassed,
   registerCorePlugins,
 } from '../../core/src/index';
 export type {

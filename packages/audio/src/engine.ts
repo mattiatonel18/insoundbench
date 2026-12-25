@@ -3,7 +3,7 @@
  * browser, so it is tested with synthetic signals and used by the AudioWorklet processor.
  */
 import type { CircuitDefinition, ParamValue, PluginRegistry, SolverOptions } from './core';
-import { CircuitSolver } from './core';
+import { CircuitSolver, pruneBypassed } from './core';
 
 export type Oversampling = 1 | 2 | 4;
 
@@ -28,6 +28,11 @@ export interface EngineOptions {
   limiter?: boolean;
   /** Extra options for the solver (`dt` is set by the engine). */
   solver?: Omit<SolverOptions, 'dt'>;
+  /**
+   * Leave out of the calculation the parts that a bypassed footswitch cuts off, and put them back
+   * when it is engaged again (the sound goes on, with the state of the rest kept). Default true.
+   */
+  prune?: boolean;
 }
 
 /** Below this level the limiter does nothing; above it the output bends smoothly toward 1. */
@@ -73,9 +78,20 @@ export function decimationFilter(factor: number): Float64Array {
 export const MAX_PROBES = 8;
 
 export class AudioEngine {
-  private readonly solver: CircuitSolver;
+  private solver: CircuitSolver;
   private readonly factor: Oversampling;
-  private readonly setInput: ((volts: number) => void) | null;
+  private setInput: ((volts: number) => void) | null;
+  private readonly circuit: CircuitDefinition;
+  private readonly registry: PluginRegistry;
+  private readonly options: EngineOptions;
+  private readonly netIds: ReadonlySet<string>;
+  /** The parameters set while running, to build the solver again. */
+  private readonly changed = new Map<string, ParamValue>();
+  private readonly footswitches = new Set<string>();
+  private readonly prune: boolean;
+  private activeKey = '';
+  /** For each probe, if its net is in the solver (a cut off part has no nets: 0 volts). */
+  private probeLive: boolean[] = [];
   private readonly output: string;
   private inputScale: number;
   private outputScale: number;
@@ -108,10 +124,16 @@ export class AudioEngine {
     this.outputScale = options.outputScale ?? 1;
     this.output = options.output;
     this.limiter = options.limiter ?? true;
-    this.solver = new CircuitSolver(circuit, registry, {
-      ...options.solver,
-      dt: 1 / (sampleRate * factor),
-    });
+    this.circuit = circuit;
+    this.registry = registry;
+    this.options = options;
+    this.prune = options.prune ?? true;
+    this.netIds = new Set(circuit.nets.map((n) => n.id));
+    for (const c of circuit.components)
+      if (c.type === 'core/footswitch') this.footswitches.add(c.id);
+    const active = this.prune ? pruneBypassed(circuit) : circuit;
+    this.activeKey = this.keyOf(active);
+    this.solver = this.build(active);
     this.setInput =
       options.input === undefined
         ? null
@@ -129,7 +151,32 @@ export class AudioEngine {
    * anode to cathode), in amperes, at the last step. It is for indicators, a few times a second.
    */
   portCurrent(component: string, output = 0): number {
+    // A part that a bypassed footswitch cuts off carries no current.
+    if (
+      !this.solver.hasComponent(component) &&
+      this.circuit.components.some((c) => c.id === component)
+    ) {
+      return 0;
+    }
     return this.solver.portCurrent(component, output);
+  }
+
+  /** Components in the calculation now: fewer than the circuit has while a footswitch cuts a part off. */
+  get activeComponents(): number {
+    return this.solver.componentCount;
+  }
+
+  private keyOf(circuit: CircuitDefinition): string {
+    return circuit.components.length === this.circuit.components.length
+      ? ''
+      : circuit.components.map((c) => c.id).join('|');
+  }
+
+  private build(circuit: CircuitDefinition): CircuitSolver {
+    return new CircuitSolver(circuit, this.registry, {
+      ...this.options.solver,
+      dt: 1 / this.stepRate,
+    });
   }
 
   /**
@@ -173,8 +220,11 @@ export class AudioEngine {
     if (nets.length > MAX_PROBES) {
       throw new RangeError(`At most ${MAX_PROBES} probes, got ${nets.length}`);
     }
-    for (const net of nets) this.solver.netVoltage(net); // throws CircuitError for an unknown net
+    for (const net of nets) {
+      if (!this.netIds.has(net)) this.solver.netVoltage(net); // throws CircuitError for an unknown net
+    }
     this.probeNets = [...nets];
+    this.probeLive = nets.map((net) => this.solver.hasNet(net));
   }
 
   private finish(y: number): number {
@@ -201,7 +251,54 @@ export class AudioEngine {
 
   /** Changes a parameter of a component (a knob or a switch). The change is heard at the next block. */
   setParam(component: string, param: string, value: ParamValue): void {
-    this.solver.setParam(component, param, value);
+    if (this.solver.hasComponent(component)) this.solver.setParam(component, param, value);
+    else if (!this.circuit.components.some((c) => c.id === component)) {
+      this.solver.setParam(component, param, value); // throws CircuitError for an unknown component
+    }
+    this.changed.set(`${component}\u0000${param}`, value);
+    if (this.prune && this.footswitches.has(component) && param === 'engaged') this.reprune();
+  }
+
+  /**
+   * Builds the solver again for the parts that count now. The state of the parts that stay is
+   * kept; the parts that come back start from their operating point. If that fails, the solver
+   * that was running goes on.
+   */
+  private reprune(): void {
+    const active = pruneBypassed(this.compileCircuit());
+    const key = this.keyOf(active);
+    if (key === this.activeKey) return;
+    try {
+      const solver = this.build(active);
+      const setInput =
+        this.options.input === undefined
+          ? null
+          : solver.signalSetter(this.options.input.component, this.options.input.param);
+      setInput?.(0);
+      solver.solveDc();
+      solver.restoreState(this.solver.captureState());
+      this.solver = solver;
+      this.setInput = setInput;
+      this.activeKey = key;
+      this.probeLive = this.probeNets.map((net) => solver.hasNet(net));
+    } catch {
+      // Keep the solver that is running: it has every part, so the sound is right, only slower.
+    }
+  }
+
+  /** The circuit with the parameters that were set while running. */
+  private compileCircuit(): CircuitDefinition {
+    const components = this.circuit.components.map((c) => {
+      let params: Record<string, ParamValue> | undefined;
+      for (const [key, value] of this.changed) {
+        const at = key.indexOf('\u0000');
+        if (key.slice(0, at) !== c.id) continue;
+        params ??= { ...c.params };
+        params[key.slice(at + 1)] = value;
+      }
+      return params === undefined ? c : { ...c, params };
+    });
+    return { ...this.circuit, components };
   }
 
   /**
@@ -250,7 +347,7 @@ export class AudioEngine {
       if (probes !== undefined) {
         const count = Math.min(probes.length, this.probeNets.length);
         for (let p = 0; p < count; p++) {
-          const v = solver.netVoltage(this.probeNets[p]!);
+          const v = this.probeLive[p] ? solver.netVoltage(this.probeNets[p]!) : 0;
           probes[p]![n] = Number.isFinite(v) ? v : 0;
         }
       }

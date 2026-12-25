@@ -10,7 +10,7 @@ registerCorePlugins(registry);
 const SAMPLE_RATE = 48000;
 
 function circuit(
-  components: { id: string; type: string; params?: Record<string, number | string> }[],
+  components: { id: string; type: string; params?: Record<string, number | string | boolean> }[],
   nets: Record<string, string[]>,
 ): CircuitDefinition {
   return {
@@ -357,5 +357,115 @@ describe('probes', () => {
     };
     expect(peak(2)).toBeCloseTo(peak(1), 2);
     expect(peak(4)).toBeCloseTo(peak(1), 2);
+  });
+});
+
+describe('a bypassed footswitch', () => {
+  /** The guitar, a footswitch with a diode clipper between send and ret, a load and the output. */
+  const clipper = (engaged: boolean) =>
+    circuit(
+      [
+        { id: 'IN1', type: 'core/audio-input' },
+        { id: 'FS1', type: 'core/footswitch', params: { engaged } },
+        { id: 'R1', type: 'core/resistor', params: { resistance: 4700 } },
+        { id: 'D1', type: 'core/diode' },
+        { id: 'D2', type: 'core/diode' },
+        { id: 'C1', type: 'core/capacitor', params: { capacitance: 1e-7 } },
+        { id: 'V1', type: 'core/voltage-source', params: { voltage: 9 } },
+        { id: 'R3', type: 'core/resistor', params: { resistance: 1000 } },
+        { id: 'D3', type: 'core/diode' },
+        { id: 'R9', type: 'core/resistor', params: { resistance: 100000 } },
+        { id: 'OUT1', type: 'core/audio-output' },
+      ],
+      {
+        gnd: ['IN1.minus', 'D1.cathode', 'D2.anode', 'C1.b', 'V1.minus', 'D3.cathode', 'R9.b'],
+        in: ['IN1.plus', 'FS1.in'],
+        send: ['FS1.send', 'R1.a'],
+        mid: ['R1.b', 'D1.anode', 'D2.cathode', 'C1.a', 'FS1.ret'],
+        bat: ['V1.plus', 'R3.a'],
+        la: ['R3.b', 'FS1.lamp_a'],
+        lb: ['FS1.lamp_b', 'D3.anode'],
+        out: ['FS1.out', 'R9.a', 'OUT1.signal'],
+      },
+    );
+
+  const options: EngineOptions = {
+    sampleRate: SAMPLE_RATE,
+    input: { component: 'IN1', param: 'signal' },
+    output: 'out',
+    limiter: false,
+    removeDc: false,
+  };
+
+  /** Runs blocks of a sine, calling `between` after each; gives all the output. */
+  function play(engine: AudioEngine, blocks: number, between: (block: number) => void): number[] {
+    const all: number[] = [];
+    const input = new Float32Array(128);
+    const output = new Float32Array(128);
+    let k = 0;
+    for (let b = 0; b < blocks; b++) {
+      for (let i = 0; i < 128; i++)
+        input[i] = 0.6 * Math.sin((2 * Math.PI * 220 * k++) / SAMPLE_RATE);
+      engine.process(input, output);
+      all.push(...output);
+      between(b);
+    }
+    return all;
+  }
+
+  it('is left out of the calculation, and comes back when it is engaged again', () => {
+    const engine = new AudioEngine(clipper(true), registry, options);
+    expect(engine.activeComponents).toBe(11);
+    engine.setParam('FS1', 'engaged', false);
+    expect(engine.activeComponents).toBe(4);
+    engine.setParam('FS1', 'engaged', true);
+    expect(engine.activeComponents).toBe(11);
+  });
+
+  it('starts cut off if the footswitch is bypassed from the start', () => {
+    const engine = new AudioEngine(clipper(false), registry, options);
+    expect(engine.activeComponents).toBe(4);
+  });
+
+  it('sounds the same as when nothing is left out, switching on and off while playing', () => {
+    const toggle = (b: number): boolean => Math.floor(b / 6) % 2 === 0;
+    const run = (prune: boolean): number[] => {
+      const engine = new AudioEngine(clipper(true), registry, { ...options, prune });
+      const out = play(engine, 36, (b) => engine.setParam('FS1', 'engaged', toggle(b + 1)));
+      expect(engine.failedSteps).toBe(0);
+      return out;
+    };
+    const pruned = run(true);
+    const full = run(false);
+    // After a switch the parts that were cut off start from rest (a real pedal stays biased while
+    // it is bypassed, and so does this), so look at the last blocks of each stretch, once settled.
+    let worst = 0;
+    for (let n = 0; n < full.length; n++) {
+      if (Math.floor(n / 128) % 6 < 3) continue;
+      worst = Math.max(worst, Math.abs(pruned[n]! - full[n]!));
+    }
+    expect(worst).toBeLessThan(1e-3);
+    // The clipper clips: engaged the output is lower than the 0.6 of the input.
+    const engagedPeak = Math.max(...pruned.slice(0, 6 * 128).map(Math.abs));
+    expect(engagedPeak).toBeLessThan(0.55);
+  });
+
+  it('keeps the LED, the probes and the parameters of a part that is cut off', () => {
+    const engine = new AudioEngine(clipper(true), registry, { ...options, probes: ['mid', 'out'] });
+    const probes = [new Float32Array(128), new Float32Array(128)];
+    const input = new Float32Array(128).fill(0.3);
+    const output = new Float32Array(128);
+    engine.process(input, output, probes);
+    expect(Math.abs(engine.portCurrent('D3'))).toBeGreaterThan(1e-4);
+    engine.setParam('FS1', 'engaged', false);
+    engine.setParam('R1', 'resistance', 10000); // R1 is cut off: it is remembered, no error
+    engine.process(input, output, probes);
+    expect(engine.portCurrent('D3')).toBe(0);
+    expect(probes[0]![127]).toBe(0);
+    expect(probes[1]![127]).toBeCloseTo(0.3, 2);
+    expect(() => engine.setParam('NOPE', 'resistance', 1)).toThrow();
+    engine.setParam('FS1', 'engaged', true);
+    engine.process(input, output, probes);
+    expect(Math.abs(engine.portCurrent('D3'))).toBeGreaterThan(1e-4);
   });
 });

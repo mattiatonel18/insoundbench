@@ -359,9 +359,7 @@ describe('assembleBoard: the example pedals of the repository', () => {
     files.forEach((f, k) => {
       const alone = dc(f, 0);
       for (const n of f.circuit.nets) {
-        // The nets of the guitar and of the output are the ones of the board.
-        if (n.id === 'gnd' || n.pins.some((p) => p.component === 'IN1' || p.component === 'OUT1'))
-          continue;
+        if (n.id === 'gnd' || n.id === 'in' || n.id === 'out') continue;
         const inner = `P${k + 1}.${n.id}`;
         expect(Math.abs(together.netVoltage(inner) - alone.netVoltage(n.id))).toBeLessThan(1e-6);
       }
