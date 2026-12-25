@@ -42,7 +42,8 @@ describe('wah-filter.json', () => {
 
   it('shows the Wah pot as a treadle', () => {
     const control = file.panel?.controls?.find((c) => c.target.component === 'Wah');
-    expect(control?.display).toBe('treadle');
+    expect(control?.kind).toBe('knob');
+    expect(control?.kind === 'knob' ? control.display : undefined).toBe('treadle');
   });
 
   it('has a sensible bias point', () => {
