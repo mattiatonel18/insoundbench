@@ -6,9 +6,16 @@
  * The chain is linear for now (guitar, pedal 1, pedal 2, ..., output). The state keeps each pedal
  * as an entry with its own id, so a free wiring between pedals can come later without changing it.
  */
-import { assembleBoard, pedalOf } from './core';
+import {
+  BOARD_INPUT,
+  BOARD_OUTPUT,
+  assembleBoard,
+  chainBoardCables,
+  pedalOf,
+  signalPath,
+} from './core';
 import { parseFile } from './file';
-import type { BoardResult, CircuitFile, ParamValue } from './core';
+import type { BoardCable, BoardResult, CircuitFile, ParamValue } from './core';
 import type { PanelControl } from './panel';
 import { settingsFromPanel } from './panelFile';
 
@@ -30,6 +37,14 @@ export interface BoardState {
   /** Capacitance of the pickup and the cable to ground, in farads; used only while `cableOn`. */
   guitarCapacitance: number;
   cableOn: boolean;
+  /**
+   * The patch cables between the jacks. Without it the pedals are chained in the order of `entries`;
+   * with it (as soon as a cable is drawn or removed by hand) the cables are the wiring and the order
+   * of `entries` is only the order of the list.
+   */
+  cables?: readonly BoardCable[];
+  /** Where the guitar (`IN1`), the output (`OUT1`) and the pedals are on the board view, by id. */
+  places?: Readonly<Record<string, { x: number; y: number }>>;
 }
 
 export interface GuitarPreset {
@@ -122,7 +137,65 @@ export function replacePedal(
 }
 
 export function removePedal(state: BoardState, id: string): BoardState {
-  return { ...state, entries: state.entries.filter((e) => e.id !== id) };
+  const next: BoardState = { ...state, entries: state.entries.filter((e) => e.id !== id) };
+  if (state.cables !== undefined) {
+    next.cables = state.cables.filter((c) => c.from !== id && c.to !== id);
+  }
+  if (state.places !== undefined && id in state.places) {
+    const { [id]: gone, ...rest } = state.places;
+    void gone;
+    next.places = rest;
+  }
+  return next;
+}
+
+/** The cables of the board: the ones drawn, or those of the chain in the order of the list. */
+export function boardCables(state: BoardState): readonly BoardCable[] {
+  return state.cables ?? chainBoardCables(state.entries.map((e) => e.id));
+}
+
+/** Plugs a cable from the output jack of `from` (the guitar or a pedal) into the input jack of `to`. */
+export function connectJacks(state: BoardState, from: string, to: string): BoardResult<BoardState> {
+  const ids = new Set(state.entries.map((e) => e.id));
+  const issues: string[] = [];
+  if (from !== BOARD_INPUT && !ids.has(from)) issues.push(`"${from}" has no output jack`);
+  if (to !== BOARD_OUTPUT && !ids.has(to)) issues.push(`"${to}" has no input jack`);
+  if (from === to) issues.push('a pedal cannot be connected to itself');
+  const cables = boardCables(state);
+  if (cables.some((c) => c.from === from && c.to === to)) issues.push('these jacks are connected');
+  if (issues.length > 0) return { ok: false, issues };
+  return { ok: true, value: { ...state, cables: [...cables, { from, to }] }, warnings: [] };
+}
+
+/** Unplugs the cable between two jacks. */
+export function disconnectJacks(state: BoardState, from: string, to: string): BoardState {
+  return {
+    ...state,
+    cables: boardCables(state).filter((c) => !(c.from === from && c.to === to)),
+  };
+}
+
+/** Goes back to the chain: the cables follow the order of the list, and the ones drawn are gone. */
+export function chainBoard(state: BoardState): BoardState {
+  const { cables, ...rest } = state;
+  void cables;
+  return rest;
+}
+
+/** Puts the guitar, the output or a pedal at a place of the board view. */
+export function placeNode(state: BoardState, id: string, at: { x: number; y: number }): BoardState {
+  if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) return state;
+  return {
+    ...state,
+    places: { ...state.places, [id]: { x: Math.round(at.x), y: Math.round(at.y) } },
+  };
+}
+
+/** The pedals that are not in the path of the signal (the guitar does not reach them, or they do not reach the output). */
+export function unheardPedals(state: BoardState): Set<string> {
+  const ids = state.entries.map((e) => e.id);
+  const path = signalPath(ids, boardCables(state));
+  return new Set(ids.filter((id) => !(path.fromGuitar.has(id) && path.toOutput.has(id))));
 }
 
 /** Moves a pedal `delta` places along the chain (negative: towards the guitar). */
@@ -226,6 +299,7 @@ export function buildBoard(state: BoardState, name: string): BoardResult<Circuit
       guitarResistance: state.guitarResistance,
       guitarInductance: state.coilOn ? state.guitarInductance : 0,
       guitarCapacitance: state.cableOn ? state.guitarCapacitance : 0,
+      ...(state.cables === undefined ? {} : { cables: state.cables }),
     },
   );
 }
@@ -249,6 +323,8 @@ export function serializeBoard(state: BoardState): string {
         coilOn: state.coilOn,
         guitarCapacitance: state.guitarCapacitance,
         cableOn: state.cableOn,
+        ...(state.cables === undefined ? {} : { cables: state.cables }),
+        ...(state.places === undefined ? {} : { places: state.places }),
         pedals: state.entries.map((e) => ({ id: e.id, params: e.params, circuit: e.file })),
       },
       null,
@@ -320,9 +396,42 @@ export function parseBoard(text: string): BoardResult<BoardState> {
     if (issues.length > 0) return { ok: false, issues: issues.map((i) => `${id}: ${i}`) };
     entries.push({ id, file, params: params as Record<string, ParamValue> });
   }
+  const ids = new Set([BOARD_INPUT, BOARD_OUTPUT, ...entries.map((e) => e.id)]);
+  let cables: BoardCable[] | undefined;
+  if (data['cables'] !== undefined) {
+    if (!Array.isArray(data['cables'])) return fail('The cables are not a list');
+    cables = [];
+    for (const c of data['cables'] as unknown[]) {
+      if (!isObject(c) || typeof c['from'] !== 'string' || typeof c['to'] !== 'string') {
+        return fail('A cable is not valid');
+      }
+      if (!ids.has(c['from']) || !ids.has(c['to'])) {
+        return fail(`A cable joins jacks that do not exist: ${c['from']} to ${c['to']}`);
+      }
+      cables.push({ from: c['from'], to: c['to'] });
+    }
+  }
+  let places: Record<string, { x: number; y: number }> | undefined;
+  if (isObject(data['places'])) {
+    places = {};
+    for (const [id, at] of Object.entries(data['places'])) {
+      if (!ids.has(id) || !isObject(at)) continue;
+      const { x, y } = at;
+      if (
+        typeof x === 'number' &&
+        typeof y === 'number' &&
+        Number.isFinite(x) &&
+        Number.isFinite(y)
+      ) {
+        places[id] = { x, y };
+      }
+    }
+  }
   return {
     ok: true,
     value: {
+      ...(cables === undefined ? {} : { cables }),
+      ...(places === undefined ? {} : { places }),
       entries,
       guitarResistance: ohms,
       guitarInductance: inductance,

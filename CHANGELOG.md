@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Virtual guitar: a fret (0 to 12) can be pressed on every string, with buttons or with the keys Z X C V B N M , . / (frets 0 to 9), so the same string plays other notes; the string names show the note.
 - The strings shake and their key number flashes when plucked from the keyboard or the Strum button, and the Strum button animates.
 - Pedalboard engine: free wiring between the jacks (`cables`), with Y cables, a passive mixer when several cables meet at an input, open jacks and `signalPath`.
+- Pedalboard view: boxes can be dragged anywhere, and patch cables are plugged by dragging from jack to jack (Y cables, mixer, loops); click a cable to unplug it. Cables and places are saved in the board file. Pedals that are not in the signal path are faded.
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.

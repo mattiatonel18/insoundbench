@@ -52,9 +52,13 @@
   import PedalboardView from './PedalboardView.svelte';
   import {
     buildBoard,
+    chainBoard,
+    connectJacks,
+    disconnectJacks,
     emptyBoard,
     keepControls,
     movePedal,
+    placeNode,
     pedalLeds,
     removePedal,
     replacePedal,
@@ -602,6 +606,41 @@
   function moveBoardPedal(id: string, delta: number) {
     board = movePedal(keepControls(board, boardParams), id, delta);
     onBoardEdit(false);
+  }
+
+  /** The first time a box is dragged, all of them are fixed where they are. */
+  function placeBoardNodes(places: Record<string, { x: number; y: number }>) {
+    board = { ...board, places };
+  }
+
+  function placeBoardNode(id: string, at: { x: number; y: number }) {
+    board = placeNode(board, id, at);
+  }
+
+  function connectBoardJacks(from: string, to: string) {
+    const made = connectJacks(keepControls(board, boardParams), from, to);
+    if (!made.ok) {
+      fileMessage = { kind: 'error', text: made.issues[0] ?? '' };
+      return;
+    }
+    board = made.value;
+    onBoardEdit(false);
+  }
+
+  function disconnectBoardJacks(from: string, to: string) {
+    board = disconnectJacks(keepControls(board, boardParams), from, to);
+    onBoardEdit(false);
+  }
+
+  function chainBoardPedals() {
+    board = chainBoard(keepControls(board, boardParams));
+    onBoardEdit(false);
+  }
+
+  function arrangeBoard() {
+    const { places, ...rest } = board;
+    void places;
+    board = rest;
   }
 
   function removeBoardPedal(id: string) {
@@ -1876,6 +1915,12 @@
           onremove={removeBoardPedal}
           onedit={editBoardPedal}
           onupdate={askPedalFile}
+          onplace={placeBoardNode}
+          onplaces={placeBoardNodes}
+          onconnect={connectBoardJacks}
+          ondisconnect={disconnectBoardJacks}
+          onchain={chainBoardPedals}
+          onarrange={arrangeBoard}
           guitarSummary={guitarSummary(board)}
           labels={{
             guitar: t('board.view.guitar'),
@@ -1887,6 +1932,13 @@
             remove: (id) => t('board.remove', { name: id }),
             edit: (id) => t('board.view.edit', { name: id }),
             update: (id) => t('board.view.update', { name: id }),
+            chain: t('board.view.chain'),
+            arrange: t('board.view.arrange'),
+            hint: t('board.view.hint'),
+            removeCable: t('board.view.removeCable'),
+            silent: t('board.view.silent'),
+            jackOut: (name) => t('board.view.jackOut', { name }),
+            jackIn: (name) => t('board.view.jackIn', { name }),
             panel: {
               title: t('panel.title'),
               on: t('panel.on'),

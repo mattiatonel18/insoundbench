@@ -98,8 +98,11 @@ entry with its own id, so that free wiring between pedals can be added later.
 
 ### Saving the board
 
-**Save the board** writes a `pedalboard.board.json` file: the guitar resistance and, for each pedal in
-order, its id, its knob and switch settings and its whole circuit file, so the board does not depend on
+**Save the board** writes a `pedalboard.board.json` file: the guitar and, for each pedal in
+order, its id, its knob and switch settings and its whole circuit file; and, when they were set, the
+`cables` (a list of `{ from, to }`) and the `places` of the boxes (`{ "<id>": { x, y } }`, the guitar
+is `IN1` and the output `OUT1`). Both are optional: a file without `cables` is a chain, and the
+version of the format does not change. so the board does not depend on
 the examples being the same later. **Load a board** reads it back into the list (a file that is not a
 board, is of a newer version or holds a circuit that cannot be a pedal is refused with the reason).
 This is a different file from the circuit that **Open the board** produces, which is an ordinary
@@ -131,8 +134,8 @@ The model follows CAD: a **part** is a pedal, an **assembly** is a pedalboard.
 - **Two modes.** _Pedal_ mode is the schematic editor. _Pedalboard_ mode is the board view. A switch at
   the top changes the mode, and _Edit pedal_ in the board opens the schematic of that pedal and
   brings back the changes to the board (as in-place editing of a part in an assembly).
-- **Free wiring.** The chain is linear for now; cables between any pedals (loops, parallel) come later,
-  and are a step towards a possible Eurorack-style modular section. That idea is on hold for now (phase 9 of the
+- **Free wiring** (done). Cables between any jacks, with Y cables, a mixer and loops (see _Free cables_
+  above and _The cables_ below); it is a step towards a possible Eurorack-style modular section. That idea is on hold for now (phase 9 of the
   roadmap, not scheduled).
 
 ### How the two modes work
@@ -176,3 +179,19 @@ of the guitar to the input of the first pedal, from its output to the next, up t
 a curve that hangs a little, with a plug at each end (`packages/ui/src/cable.ts`); when the boxes
 wrap onto another row the cable follows them. The cable does not carry anything the circuit does not
 have: the chain is the order of the boxes, and moving a pedal moves its cables.
+
+### The cables, by hand
+
+The boxes (guitar, pedals, output) have a round **jack** on their sides: an input on the left (not on the
+guitar) and an output on the right (not on the output box). To plug a cable, drag from a jack to a jack
+of the other kind (from an output to an input, or the other way round); the cable follows the pointer
+and the board is built again when it is dropped. Several cables can leave an output (Y cable) or reach
+an input (a passive mixer, see _Free cables_). **Click a cable** to select it and then its cross (or
+the Delete key) to unplug it. A pedal that is not in the path of the signal is drawn faded.
+
+**Drag a box by its title** to put it where you want: the first time, all the boxes are fixed where they
+are, and the places are saved with the board. _Arrange automatically_ gives the boxes back to the
+flow. Until a cable is drawn or unplugged the board is a chain, and the arrows in the titles (and
+in the list of the side panel) change the order; once there are cables of your own they do not
+(_Chain in order_ goes back to the chain, and removes the cables drawn). Removing a pedal takes its
+cables with it, and a new pedal comes in with no cable (plug it where you want).
