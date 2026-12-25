@@ -10,7 +10,7 @@ registerCorePlugins(registry);
 const SAMPLE_RATE = 48000;
 
 function circuit(
-  components: { id: string; type: string; params?: Record<string, number | string> }[],
+  components: { id: string; type: string; params?: Record<string, number | string | boolean> }[],
   nets: Record<string, string[]>,
 ): CircuitDefinition {
   return {
