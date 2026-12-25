@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- Menu bar (File, Edit, Simulation, View, Help) with keyboard navigation; View > Measure shows or hides the oscilloscope, the spectrum and distortion and the frequency response.
+- Help window with a guide, four short tutorials and the shortcuts, in Italian and English.
+
+### Changed
+- File actions, the Pedal/Pedalboard switch and the theme controls moved from the toolbar and header into the menus.
+
 ## [0.8.0] - 2026-12-25
 ### Added
 - Pedalboard: pedals (from the examples or a circuit file) chained with the guitar and the output in one circuit, each with its own controls on the front panel; save and load it as `*.board.json`; edit a pedal from the board and apply or discard the changes; update a pedal from a file keeping the settings of its controls (`docs/pedalboard.md`).
