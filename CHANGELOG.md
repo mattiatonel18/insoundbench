@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The strings shake and their key number flashes when plucked from the keyboard or the Strum button, and the Strum button animates.
 - Pedalboard engine: free wiring between the jacks (`cables`), with Y cables, a passive mixer when several cables meet at an input, open jacks and `signalPath`.
 - Pedalboard view: boxes can be dragged anywhere, and patch cables are plugged by dragging from jack to jack (Y cables, mixer, loops); click a cable to unplug it. Cables and places are saved in the board file. Pedals that are not in the signal path are faded.
+- Example circuit: a wah filter ("Resonant wah") with an inductor, two NPN stages, a bypass footswitch and LED, and the Wah pot drawn as a treadle; the gain peak moves from about 400 Hz to 2.2 kHz.
 
 ### Changed
 - DC solve falls back to source stepping when the first Newton solve does not converge.
