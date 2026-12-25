@@ -65,6 +65,10 @@
   } from './pedalboard';
   import type { BoardState } from './pedalboard';
   import { loadExamples } from './examples';
+  import HelpDialog from './HelpDialog.svelte';
+  import MenuBar from './MenuBar.svelte';
+  import { HELP } from './helpContent';
+  import type { Menu, MenuItem } from './menu';
   import {
     GUITAR_SAMPLE,
     SAMPLE_COUNT,
@@ -732,8 +736,8 @@
   const themeName = (id: string, name: string) =>
     BUILTIN_THEMES.some((builtin) => builtin.id === id) ? t(`theme.${id}` as MessageKey) : name;
 
-  function onThemeChange(event: Event & { currentTarget: HTMLSelectElement }) {
-    themeChoice = event.currentTarget.value;
+  function setTheme(id: string) {
+    themeChoice = id;
     storeThemeChoice(themeChoice);
   }
 
@@ -1190,6 +1194,254 @@
 
   // The side panel (controls, sound, checks): shown or hidden, and remembered in this browser.
   let sidebarOpen = $state(true);
+
+  // Which measuring instruments are shown (View > Measure), and the help window.
+  let showScope = $state(true);
+  let showSpectrum = $state(true);
+  let showResponse = $state(true);
+  let helpOpen = $state(false);
+  let helpTopic = $state('about');
+
+  function showHelp(topic: string) {
+    helpTopic = topic;
+    helpOpen = true;
+  }
+
+  const DOCS_URL = 'https://github.com/mattiatonel18/insoundbench/tree/main/docs';
+
+  const radio = (
+    id: string,
+    label: string,
+    checked: boolean,
+    onselect: () => void,
+    disabled = false,
+  ): MenuItem => ({ kind: 'check', radio: true, id, label, checked, onselect, disabled });
+
+  const menus: Menu[] = $derived([
+    {
+      id: 'file',
+      label: t('menu.file'),
+      items: [
+        { kind: 'action', id: 'file.new', label: t('file.new'), onselect: newCircuit },
+        { kind: 'action', id: 'file.open', label: t('file.open'), onselect: () => fileInput?.click() },
+        { kind: 'action', id: 'file.save', label: t('file.save'), onselect: saveCircuit },
+        { kind: 'separator' },
+        {
+          kind: 'action',
+          id: 'file.importSpice',
+          label: t('file.importSpice'),
+          onselect: () => spiceInput?.click(),
+        },
+      ],
+    },
+    {
+      id: 'edit',
+      label: t('menu.edit'),
+      items: [
+        {
+          kind: 'action',
+          id: 'edit.undo',
+          label: t('action.undo'),
+          hint: 'Ctrl+Z',
+          disabled: !state.canUndo,
+          onselect: () => editor.undo(),
+        },
+        {
+          kind: 'action',
+          id: 'edit.redo',
+          label: t('action.redo'),
+          disabled: !state.canRedo,
+          onselect: () => editor.redo(),
+        },
+        { kind: 'separator' },
+        {
+          kind: 'action',
+          id: 'edit.rotate',
+          label: t('action.rotate'),
+          hint: 'R',
+          disabled: state.count === 0,
+          onselect: () => controller.rotateSelection(),
+        },
+        {
+          kind: 'action',
+          id: 'edit.mirror',
+          label: t('action.mirror'),
+          hint: 'M',
+          disabled: state.count === 0,
+          onselect: () => controller.mirrorSelection(),
+        },
+        { kind: 'separator' },
+        {
+          kind: 'action',
+          id: 'edit.makeSubcircuit',
+          label: t('action.makeSubcircuit'),
+          disabled: !state.selectedComponents,
+          onselect: onMakeSubcircuit,
+        },
+        {
+          kind: 'action',
+          id: 'edit.openSubcircuit',
+          label: t('action.openSubcircuit'),
+          disabled: !selected || definitionOf(selected.type) === undefined,
+          onselect: openSubcircuit,
+        },
+        { kind: 'separator' },
+        {
+          kind: 'action',
+          id: 'edit.delete',
+          label: t('action.delete'),
+          hint: 'Del',
+          disabled: state.count === 0,
+          onselect: () => controller.deleteSelection(),
+        },
+      ],
+    },
+    {
+      id: 'simulation',
+      label: t('menu.simulation'),
+      items: [
+        playing
+          ? { kind: 'action', id: 'sim.stop', label: t('audio.stop'), onselect: () => void stopSound() }
+          : {
+              kind: 'action',
+              id: 'sim.play',
+              label: starting ? t('audio.starting') : t('audio.play'),
+              disabled: hasErrors || starting,
+              onselect: () => void play(),
+            },
+        { kind: 'separator' },
+        {
+          kind: 'submenu',
+          id: 'sim.oversampling',
+          label: t('audio.oversampling'),
+          items: ([1, 2, 4] as const).map((factor) =>
+            radio(
+              `sim.oversampling.${factor}`,
+              `${factor}x`,
+              oversampling === factor,
+              () => (oversampling = factor),
+              playing || starting,
+            ),
+          ),
+        },
+        {
+          kind: 'submenu',
+          id: 'sim.input',
+          label: t('audio.inputDevice'),
+          disabled: view.ports.input === null,
+          items: [
+            ...(
+              [
+                ['', t('audio.defaultDevice')],
+                [VIRTUAL_GUITAR, t('audio.guitar')],
+                [GUITAR_SAMPLE, t('audio.sample')],
+                [AUDIO_FILE, t('audio.file')],
+                [TEST_TONE, t('audio.testTone')],
+                [WHITE_NOISE, t('audio.whiteNoise')],
+              ] as const
+            ).map(([id, label]) =>
+              radio(`sim.input.${id || 'default'}`, label, inputDevice === id, () => (inputDevice = id), playing || starting),
+            ),
+            ...(inputs.length > 0 ? [{ kind: 'separator' } as MenuItem] : []),
+            ...inputs.map((device, index) =>
+              radio(
+                `sim.input.device.${device.id}`,
+                deviceName(device, index),
+                inputDevice === device.id,
+                () => (inputDevice = device.id),
+                playing || starting,
+              ),
+            ),
+          ],
+        },
+        {
+          kind: 'submenu',
+          id: 'sim.output',
+          label: t('audio.outputDevice'),
+          disabled: !chooseOutput,
+          items: [
+            radio('sim.output.default', t('audio.defaultDevice'), outputDevice === '', () => (outputDevice = ''), playing || starting),
+            ...outputs.map((device, index) =>
+              radio(
+                `sim.output.device.${device.id}`,
+                deviceName(device, index),
+                outputDevice === device.id,
+                () => (outputDevice = device.id),
+                playing || starting,
+              ),
+            ),
+          ],
+        },
+      ],
+    },
+    {
+      id: 'view',
+      label: t('menu.view'),
+      items: [
+        radio('view.pedal', t('mode.pedal'), !isBoard, enterPedal),
+        radio('view.board', t('mode.board'), isBoard, () => {
+          const problem = enterBoard();
+          if (problem !== null) fileMessage = { kind: 'error', text: problem };
+        }),
+        { kind: 'separator' },
+        {
+          kind: 'submenu',
+          id: 'view.theme',
+          label: t('theme.label'),
+          items: [
+            radio('view.theme.auto', t('theme.auto'), themeChoice === 'auto', () => setTheme('auto')),
+            ...BUILTIN_THEMES.map((builtin) =>
+              radio(
+                `view.theme.${builtin.id}`,
+                themeName(builtin.id, builtin.name),
+                themeChoice === builtin.id,
+                () => setTheme(builtin.id),
+              ),
+            ),
+            ...customThemes.map((custom) =>
+              radio(`view.theme.${custom.id}`, custom.name, themeChoice === custom.id, () => setTheme(custom.id)),
+            ),
+            { kind: 'separator' },
+            { kind: 'action', id: 'view.theme.load', label: t('theme.load'), onselect: () => themeInput?.click() },
+            { kind: 'action', id: 'view.theme.export', label: t('theme.export'), onselect: exportTheme },
+          ],
+        },
+        {
+          kind: 'submenu',
+          id: 'view.measure',
+          label: t('menu.measure'),
+          items: [
+            { kind: 'check', id: 'view.measure.scope', label: t('scope.title'), checked: showScope, onselect: () => { showScope = !showScope; scopeDirty = true; } },
+            { kind: 'check', id: 'view.measure.spectrum', label: t('spectrum.title'), checked: showSpectrum, onselect: () => (showSpectrum = !showSpectrum) },
+            { kind: 'check', id: 'view.measure.response', label: t('response.title'), checked: showResponse, onselect: () => (showResponse = !showResponse) },
+          ],
+        },
+        { kind: 'separator' },
+        { kind: 'check', id: 'view.sidebar', label: t('sidebar.title'), checked: sidebarOpen, onselect: () => (sidebarOpen = !sidebarOpen) },
+      ],
+    },
+    {
+      id: 'help',
+      label: t('menu.help'),
+      items: [
+        { kind: 'action', id: 'help.open', label: t('help.open'), onselect: () => showHelp('about') },
+        {
+          kind: 'submenu',
+          id: 'help.tutorials',
+          label: t('help.tutorials'),
+          items: HELP[locale].tutorials.map((topic) => ({
+            kind: 'action' as const,
+            id: `help.tutorial.${topic.id}`,
+            label: topic.title,
+            onselect: () => showHelp(topic.id),
+          })),
+        },
+        { kind: 'action', id: 'help.shortcuts', label: t('help.shortcuts'), onselect: () => showHelp('shortcuts') },
+        { kind: 'separator' },
+        { kind: 'action', id: 'help.docs', label: t('help.docs'), onselect: () => window.open(DOCS_URL, '_blank', 'noreferrer') },
+      ],
+    },
+  ]);
   try {
     sidebarOpen = window.localStorage.getItem('insoundbench.sidebar') !== 'closed';
   } catch {
@@ -1210,6 +1462,7 @@
     const canvas = spectrumCanvas;
     void windowWidth;
     void sidebarOpen;
+    void showSpectrum;
     if (canvas !== null) drawSpectrumScreen(canvas, spectrumResult);
   });
 
@@ -1283,6 +1536,7 @@
     const canvas = responseCanvas;
     void windowWidth;
     void sidebarOpen;
+    void showResponse;
     if (canvas !== null) drawResponseScreen(canvas, responsePoints);
   });
 
@@ -1545,20 +1799,6 @@
       <span class="status">{t('app.status')}</span>
     </div>
     <div class="header-controls">
-      <label>
-        <span>{t('theme.label')}</span>
-        <select value={themeChoice} onchange={onThemeChange}>
-          <option value="auto">{t('theme.auto')}</option>
-          {#each BUILTIN_THEMES as builtin (builtin.id)}
-            <option value={builtin.id}>{themeName(builtin.id, builtin.name)}</option>
-          {/each}
-          {#each customThemes as custom (custom.id)}
-            <option value={custom.id}>{custom.name}</option>
-          {/each}
-        </select>
-      </label>
-      <button type="button" onclick={() => themeInput?.click()}>{t('theme.load')}</button>
-      <button type="button" onclick={exportTheme}>{t('theme.export')}</button>
       <input
         bind:this={themeInput}
         type="file"
@@ -1576,6 +1816,8 @@
       </label>
     </div>
   </header>
+
+  <MenuBar {menus} label={t('menu.label')} />
 
   {#if audioMessage}
     <p class="file-message {audioMessage.kind}" role="status">{audioMessage.text}</p>
@@ -1602,9 +1844,6 @@
       onclick={() => (sidebarOpen = !sidebarOpen)}>{t('sidebar.title')}</button
     >
     <span class="separator"></span>
-    <button type="button" onclick={newCircuit}>{t('file.new')}</button>
-    <button type="button" onclick={() => fileInput?.click()}>{t('file.open')}</button>
-    <button type="button" onclick={() => spiceInput?.click()}>{t('file.importSpice')}</button>
     <input
       bind:this={spiceInput}
       type="file"
@@ -1612,7 +1851,6 @@
       hidden
       onchange={onSpiceChosen}
     />
-    <button type="button" onclick={saveCircuit}>{t('file.save')}</button>
     <input
       bind:this={fileInput}
       type="file"
@@ -1713,17 +1951,6 @@
       aria-label={t('action.redo')}
     ><Icon name="redo" /></button
     >
-    <div class="mode" role="group" aria-label={t('mode.label')}>
-      <button type="button" aria-pressed={!isBoard} onclick={enterPedal}>{t('mode.pedal')}</button>
-      <button
-        type="button"
-        aria-pressed={isBoard}
-        onclick={() => {
-          const problem = enterBoard();
-          if (problem !== null) fileMessage = { kind: 'error', text: problem };
-        }}>{t('mode.board')}</button
-      >
-    </div>
     <span class="separator"></span>
     {#if playing}
       <button type="button" onclick={() => stopSound()}>{t('audio.stop')}</button>
@@ -2477,7 +2704,7 @@
   </div>
 
   <div class="instruments">
-      <section class="scope">
+      <section class="scope" hidden={!showScope}>
         <h2>{t('scope.title')}</h2>
         <p class="note">{t('scope.hint')}</p>
         <div class="scope-nets" role="group" aria-label={t('scope.nets')}>
@@ -2611,7 +2838,7 @@
         {/if}
       </section>
 
-      <section class="scope spectrum">
+      <section class="scope spectrum" hidden={!showSpectrum}>
         <h2>{t('spectrum.title')}</h2>
         <p class="note">{t('spectrum.hint')}</p>
         <div class="scope-controls">
@@ -2702,7 +2929,7 @@
         {/if}
       </section>
 
-      <section class="scope spectrum response">
+      <section class="scope spectrum response" hidden={!showResponse}>
         <h2>{t('response.title')}</h2>
         <p class="note">{t('response.hint')}</p>
         <div class="scope-controls">
@@ -2781,6 +3008,20 @@
     <span>{t('footer.license')}</span>
   </footer>
 </main>
+
+<HelpDialog
+  bind:open={helpOpen}
+  bind:topic={helpTopic}
+  {locale}
+  shortcuts={t('hint.shortcuts')}
+  labels={{
+    title: t('help.title'),
+    guide: t('help.guide'),
+    tutorials: t('help.tutorials'),
+    shortcuts: t('help.shortcuts'),
+    close: t('help.close'),
+  }}
+/>
 
 <style>
   /* The values here are for the first paint: the theme (theme.ts) sets all of them. */
@@ -2878,11 +3119,6 @@
   }
 
   .group {
-    display: inline-flex;
-    gap: 0.25rem;
-  }
-
-  .mode {
     display: inline-flex;
     gap: 0.25rem;
   }
@@ -3023,6 +3259,10 @@
       transform: none;
       box-shadow: 0 0 0 8px transparent;
     }
+  }
+
+  .instruments section[hidden] {
+    display: none;
   }
 
   .instruments {
