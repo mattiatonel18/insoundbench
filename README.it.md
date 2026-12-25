@@ -4,7 +4,7 @@ Italiano · [English](README.md)
 
 **[Insoundbench](https://mattiatonel18.github.io/insoundbench/)** è un simulatore open source, nel browser, di pedali per chitarra e basso. Disegni lo schema di un pedale, suoni il tuo strumento attraverso di esso in tempo reale e senti il suono cambiare mentre giri le manopole.
 
-> **Stato:** pre-alpha, versione `0.4.1`. Puoi disegnare un circuito, salvarlo e aprirlo, e suonarci attraverso una chitarra, un file o un microfono in tempo reale. La prossima è la Fase 5 (pannello frontale). Non è ancora pronto per l'uso generale.
+> **Stato:** pre-alpha, versione `0.8.0`. Puoi disegnare un circuito (con sottocircuiti, pannello frontale e importazione SPICE), suonarci attraverso in tempo reale una chitarra virtuale, una registrazione, un file o un ingresso dal vivo, e mettere più pedali in una pedaliera collegandoli con cavi di patch che colleghi tu. Tra gli esempi ci sono un fuzz, un booster a JFET, un overdrive a MOSFET e un wah con bilanciere. Resta in pre-alpha: non è ancora pronto per l'uso generale.
 
 ## Idea
 
