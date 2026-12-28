@@ -108,6 +108,10 @@ board, is of a newer version or holds a circuit that cannot be a pedal is refuse
 This is a different file from the circuit that **Open the board** produces, which is an ordinary
 circuit file that can also be saved from the toolbar.
 
+**Starter board** replaces the list with a ready chain made from three of the examples: the wah, the
+overdrive and the tremolo, in that order (`starterBoard` in `ui/src/pedalboard.ts`). It is a starting
+point to hear how pedals follow each other; add, remove or rewire pedals as usual.
+
 ### The guitar
 
 The guitar is a pickup model, not an ideal source: the coil (`LG`, henries) and its DC resistance (`RG`)

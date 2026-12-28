@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Help window with a guide, four short tutorials and the shortcuts, in Italian and English.
 - Example circuit: generic op-amp overdrive with clipping diodes in the feedback loop, Drive, Tone and Level controls and a bypass footswitch.
 - Example circuit: JFET tremolo with an op-amp relaxation oscillator, Rate, Depth and Level controls and a bypass footswitch.
+- Pedalboard: a "Starter board" button that loads a ready chain of wah, overdrive and tremolo.
 
 ### Changed
 - File actions, the Pedal/Pedalboard switch and the theme controls moved from the toolbar and header into the menus.
