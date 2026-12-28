@@ -177,6 +177,14 @@ the diodes. **Tone** is a passive low-pass and **Level** sets the output. The sc
 (labels only for ground, supply and the half-supply reference). It is a model of the idea, not a copy
 of a commercial pedal (`ui/test/overdrive.test.ts`).
 
+The tremolo (`circuits/jfet-tremolo.json`, "JFET tremolo") has a slow oscillator in the pedal: an
+op-amp relaxation oscillator (about 2 to 20 Hz with **Rate**) is smoothed by an RC filter and drives
+the gate of a JFET that shunts the signal, so the level swells and fades. **Depth** sets how much of
+the oscillator reaches the gate (from none to about 30 dB of swing) and **Level** the output after a
+recovery op-amp. The oscillator has its own half-supply reference, because sharing one with the audio
+made the oscillation leak into the sound. A JFET shunt is quieter at rest than at the peaks of the
+swing, so the level changes a little with Depth (`ui/test/tremolo.test.ts`).
+
 Done: the front panel draws the look of the pedal (`appearance`, see `docs/file-format.md`) in the
 editor and on the board: the color of the case, the knobs (bare metal, black plastic with a white
 pointer, or a chicken-head pointer), a black plastic or brushed-metal plate behind the controls
