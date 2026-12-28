@@ -9,6 +9,7 @@
   import { translate, type Locale, type MessageKey } from './i18n';
   import {
     addPedal,
+    starterBoard,
     keepControls,
     parseBoard,
     serializeBoard,
@@ -116,6 +117,12 @@
       return;
     }
     board = read.value;
+    message = null;
+    onedit(false);
+  }
+
+  function loadStarter() {
+    board = starterBoard(examples);
     message = null;
     onedit(false);
   }
@@ -262,6 +269,7 @@
       >{t('board.save')}</button
     >
     <button type="button" onclick={() => boardInput?.click()}>{t('board.load')}</button>
+    <button type="button" onclick={loadStarter}>{t('board.starter')}</button>
     <input
       bind:this={boardInput}
       type="file"

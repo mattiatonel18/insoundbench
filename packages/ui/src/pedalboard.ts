@@ -112,6 +112,24 @@ export function addPedal(state: BoardState, file: CircuitFile): BoardResult<Boar
   return { ok: true, value: { ...state, entries: [...state.entries, entry] }, warnings: [] };
 }
 
+/** The examples of the starter board, in the order of the chain: wah, overdrive, tremolo. */
+export const STARTER_BOARD = ['wah-filter', 'op-amp-overdrive', 'jfet-tremolo'] as const;
+
+/**
+ * A board with the pedals of `STARTER_BOARD` chained in that order, taken from the examples. An
+ * example that is missing (or is not a pedal) is left out.
+ */
+export function starterBoard(examples: readonly { id: string; file: CircuitFile }[]): BoardState {
+  let state = emptyBoard;
+  for (const id of STARTER_BOARD) {
+    const example = examples.find((e) => e.id === id);
+    if (example === undefined) continue;
+    const added = addPedal(state, example.file);
+    if (added.ok) state = added.value;
+  }
+  return state;
+}
+
 /**
  * Puts another circuit in place of a pedal (it was edited, or its file was updated). The settings of
  * the controls that the new circuit still has are kept; the others start from the circuit's own.

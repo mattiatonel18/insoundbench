@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import fuzz from '../../../circuits/fuzz-two-transistor.json';
 import boost from '../../../circuits/jfet-booster.json';
+import overdrive from '../../../circuits/op-amp-overdrive.json';
+import tremolo from '../../../circuits/jfet-tremolo.json';
+import wah from '../../../circuits/wah-filter.json';
 import divider from '../../../circuits/relaxation-oscillator.json';
 import { coreKinds } from '../src/core';
 import type { CircuitFile } from '../src/core';
@@ -27,6 +30,8 @@ import {
   pedalIssues,
   removePedal,
   replacePedal,
+  starterBoard,
+  STARTER_BOARD,
 } from '../src/pedalboard';
 import type { BoardState } from '../src/pedalboard';
 import { solveOperatingPoint } from '../src/simulate';
@@ -463,5 +468,30 @@ describe('free cables and places on the board', () => {
     const broken = JSON.parse(serializeBoard(three())) as Record<string, unknown>;
     broken['cables'] = [{ from: 'IN1', to: 'Ghost' }];
     expect(parseBoard(JSON.stringify(broken)).ok).toBe(false);
+  });
+});
+
+describe('the starter board', () => {
+  const examples = [
+    { id: 'jfet-tremolo', file: parseFile(JSON.stringify(tremolo)) },
+    { id: 'wah-filter', file: parseFile(JSON.stringify(wah)) },
+    { id: 'op-amp-overdrive', file: parseFile(JSON.stringify(overdrive)) },
+  ];
+
+  it('chains wah, overdrive and tremolo in that order, whatever the order of the examples', () => {
+    const board = starterBoard(examples);
+    expect(board.entries.map((e) => e.file.meta.name)).toEqual([
+      wah.meta.name,
+      overdrive.meta.name,
+      tremolo.meta.name,
+    ]);
+    expect(STARTER_BOARD.length).toBe(3);
+    const built = buildBoard(board, 'Starter');
+    expect(built.ok).toBe(true);
+  });
+
+  it('leaves out the examples that are missing', () => {
+    expect(starterBoard(examples.slice(0, 1)).entries.length).toBe(1);
+    expect(starterBoard([]).entries.length).toBe(0);
   });
 });
